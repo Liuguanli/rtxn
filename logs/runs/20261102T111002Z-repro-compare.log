@@ -1,0 +1,73 @@
+# Reproduction report
+
+* expected: `demo/results` (cpu: Apple M4; cores: 10; os: macOS-26.5.2-arm64-arm-64bit; python: 3.9.6; git: git version 2.54.0; sqlite: 3.51.0)
+* actual: `build/repro/demo/results` (cpu: Apple M4; cores: 10; os: macOS-26.5.2-arm64-arm-64bit; python: 3.9.6; git: git version 2.54.0; sqlite: 3.51.0)
+
+Counts must match exactly; timings are reported as actual/expected (median, min–max) and do not fail the check.
+
+| file | rows matched | exact cells | mismatches | timing ratio |
+|---|---:|---:|---:|---|
+| overhead_fanout.csv | 4/4 | 12 | 0 | 0.93 (0.88–1.09) |
+| overhead_fanout_raw.csv | 24/24 | 48 | 0 | 0.94 (0.84–1.11) |
+| overhead_repo_size.csv | 4/4 | 0 | 0 | 1.00 (0.90–1.06) |
+| overhead_repo_size_raw.csv | 20/20 | 20 | 0 | 1.00 (0.52–1.77) |
+| workload_agents.csv | 4/4 | 180 | 0 | 0.81 (0.75–0.87) |
+| workload_conflict.csv | 5/5 | 225 | 0 | 0.77 (0.74–0.86) |
+| workload_false.csv | 5/5 | 225 | 0 | 0.78 (0.73–0.85) |
+| workload_raw.csv | 240/240 | 4080 | 0 | 0.79 (0.70–1.23) |
+| workload_timing.csv | 5/5 | 225 | 0 | 0.80 (0.73–1.09) |
+
+| summary file | timing column | ratio |
+|---|---|---|
+| overhead_fanout.csv | full_ms | 0.96 (0.92–1.09) |
+| overhead_fanout.csv | delta_ms | 0.93 (0.88–0.97) |
+| overhead_repo_size.csv | begin_ms | 1.00 (0.99–1.04) |
+| overhead_repo_size.csv | read_ms | 1.00 (0.90–1.01) |
+| overhead_repo_size.csv | search_ms | 0.97 (0.92–0.99) |
+| overhead_repo_size.csv | write_ms | 0.97 (0.92–1.04) |
+| overhead_repo_size.csv | stale_full_ms | 1.01 (0.98–1.04) |
+| overhead_repo_size.csv | stale_delta_ms | 1.04 (0.99–1.06) |
+| overhead_repo_size.csv | commit_ms | 1.01 (0.97–1.03) |
+| overhead_repo_size.csv | validate_ms | 1.00 (0.98–1.03) |
+| workload_agents.csv | serial_validation_s | 0.86 (0.82–0.87) |
+| workload_agents.csv | serial_wall_s | 0.82 (0.79–0.87) |
+| workload_agents.csv | naive_validation_s | 0.80 (0.77–0.84) |
+| workload_agents.csv | naive_wall_s | 0.81 (0.75–0.82) |
+| workload_agents.csv | occ_validation_s | 0.83 (0.77–0.86) |
+| workload_agents.csv | occ_wall_s | 0.81 (0.75–0.86) |
+| workload_agents.csv | notify_validation_s | 0.82 (0.79–0.84) |
+| workload_agents.csv | notify_wall_s | 0.78 (0.75–0.83) |
+| workload_agents.csv | reactive_validation_s | 0.80 (0.78–0.84) |
+| workload_agents.csv | reactive_wall_s | 0.77 (0.75–0.83) |
+| workload_conflict.csv | serial_validation_s | 0.85 (0.81–0.86) |
+| workload_conflict.csv | serial_wall_s | 0.81 (0.79–0.82) |
+| workload_conflict.csv | naive_validation_s | 0.77 (0.76–0.79) |
+| workload_conflict.csv | naive_wall_s | 0.75 (0.74–0.77) |
+| workload_conflict.csv | occ_validation_s | 0.78 (0.77–0.81) |
+| workload_conflict.csv | occ_wall_s | 0.75 (0.75–0.77) |
+| workload_conflict.csv | notify_validation_s | 0.79 (0.77–0.81) |
+| workload_conflict.csv | notify_wall_s | 0.75 (0.74–0.78) |
+| workload_conflict.csv | reactive_validation_s | 0.80 (0.77–0.82) |
+| workload_conflict.csv | reactive_wall_s | 0.76 (0.74–0.76) |
+| workload_false.csv | serial_validation_s | 0.84 (0.80–0.85) |
+| workload_false.csv | serial_wall_s | 0.82 (0.80–0.83) |
+| workload_false.csv | naive_validation_s | 0.77 (0.75–0.78) |
+| workload_false.csv | naive_wall_s | 0.75 (0.75–0.76) |
+| workload_false.csv | occ_validation_s | 0.80 (0.78–0.82) |
+| workload_false.csv | occ_wall_s | 0.76 (0.75–0.77) |
+| workload_false.csv | notify_validation_s | 0.80 (0.77–0.81) |
+| workload_false.csv | notify_wall_s | 0.76 (0.74–0.79) |
+| workload_false.csv | reactive_validation_s | 0.79 (0.77–0.82) |
+| workload_false.csv | reactive_wall_s | 0.76 (0.73–0.78) |
+| workload_timing.csv | serial_validation_s | 0.82 (0.76–0.86) |
+| workload_timing.csv | serial_wall_s | 0.79 (0.73–0.81) |
+| workload_timing.csv | naive_validation_s | 0.80 (0.77–1.04) |
+| workload_timing.csv | naive_wall_s | 0.78 (0.75–1.04) |
+| workload_timing.csv | occ_validation_s | 0.84 (0.77–1.09) |
+| workload_timing.csv | occ_wall_s | 0.80 (0.74–0.95) |
+| workload_timing.csv | notify_validation_s | 0.85 (0.75–0.93) |
+| workload_timing.csv | notify_wall_s | 0.79 (0.75–0.85) |
+| workload_timing.csv | reactive_validation_s | 0.79 (0.74–0.94) |
+| workload_timing.csv | reactive_wall_s | 0.77 (0.74–0.97) |
+
+**PASS: every count matches.**

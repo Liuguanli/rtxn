@@ -49,12 +49,15 @@ make help     # all targets
 
 ## Reproducing the paper's results
 
-| Experiment | Paper | Command | Writes |
-|---|---|---|---|
-| Running example: naive Git, OCC, rtxn, bypass attempts, crash recovery, phantom | Section 5.1, Table 2 | `make demo` | nothing (checks 27 outcomes) |
-| Benchmarks A and B: overhead and scalability of the layer | Section 5.2, Figure 5 | `make bench-overhead` | `demo/results/overhead_*.csv`, `machine.csv` |
-| Benchmark C: five coordination strategies, 240 runs | Section 5.3, Figure 6 | `make bench-workload` | `demo/results/workload_*.csv` |
-| All of the above in a scratch copy, compared with the committed results | | `make repro` | `build/repro/`, verdict in `build/repro/report.md` |
+| Experiment | Paper | Command | Time | Writes |
+|---|---|---|---:|---|
+| Running example: naive Git, OCC, rtxn, bypass attempts, crash recovery, phantom | Section 5.1, Table 2 | `make demo` | 9 s | nothing (checks 27 outcomes) |
+| Benchmarks A and B: overhead and scalability of the layer | Section 5.2, Figure 5 | `make bench-overhead` | 2.7 min | `demo/results/overhead_*.csv`, `machine.csv` |
+| Benchmark C: five coordination strategies, 240 runs | Section 5.3, Figure 6 | `make bench-workload` | 10.5 min | `demo/results/workload_*.csv` |
+| All of the above in a scratch copy, compared with the committed results | | `make repro` | 13.4 min | `build/repro/`, verdict in `build/repro/report.md` |
+
+Times are from a recorded `make repro` on an Apple M4 (10 cores), with Benchmark C
+using 4 worker processes (`JOBS=4`); `make check` takes about one minute.
 
 `make bench-*` overwrites the committed results; run `make figures` afterwards to
 regenerate the figures and the tables below. `make repro` leaves the committed files
@@ -62,6 +65,9 @@ alone. It copies `demo/` to `build/repro/`, re-runs everything there, and compar
 new CSV files with `demo/results`. Every count must match exactly: tool calls,
 rounds, aborts, notifications, examined transactions, and correct tasks. Timings
 depend on the machine, so they are reported as ratios and never fail the check.
+
+Last full reproduction: 2026-11-02 at `de2b48d`, **PASS** (all counts matched,
+including all 240 Benchmark C runs; see [`LOG.md`](LOG.md)).
 
 ## Results
 

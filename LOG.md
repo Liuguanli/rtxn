@@ -12,6 +12,59 @@ Result:   numbers and verdict; links to logs/runs/... and the report
 Next:     follow-up or open question
 ```
 
+## 2026-11-02 22:10  First full reproduction: every count matches
+
+What: `make repro` at `de2b48d` (clean tree). It re-ran the running example and
+Benchmarks A, B, and C (3 seeds, 4 jobs) in a scratch copy, `build/repro/`, and
+compared the new CSV files with `demo/results`.
+
+Why: Check that the committed results, and with them the paper's Figures 5 and 6,
+follow from the committed code.
+
+Result: **PASS.** All 9 result files match on every count with 0 mismatches,
+including all 240 Benchmark C runs (4,080 cells of `workload_raw.csv`); the demo
+passed 27/27 checks. Timings, as re-run/committed medians per column:
+
+* Benchmarks A and B: 0.93 to 1.04, with every value behind Figure 5 within 0.88 to
+  1.09, so Figure 5 reproduces.
+* Benchmark C wall-clock times: 0.75 to 0.86 (this run was faster). The paper and
+  the README report only counts for Benchmark C, so nothing reported changes.
+
+The committed overhead files predate `Session.abort()` (see below). The re-run used
+the current code and matched every count, so the later code does not change
+Benchmarks A and B. Durations on the Apple M4: demo 9.1 s, overhead 161 s, workload
+630 s; 13 min 21 s from start to verdict. The README's reproduce table now lists them. Logs are
+in `logs/runs/20261102T10*` and `logs/runs/20261102T111002Z-repro-compare.log`; the
+compare log contains the full report, since `build/` is not committed.
+
+Next: re-run `make repro` after any change to `demo/rtxn/` or `demo/bench/`.
+
+## 2026-11-02 22:03  Paper folder holds only the plotted CSV files
+
+What: Removed the copy of the code from the paper's Overleaf/Dropbox folder
+(`demo/`'s code and `eval/`). Kept `demo/results/*.csv`, which Figures 5 and 6 read,
+and replaced `demo/README.md` with a pointer to this repository. Before the removal,
+`diff -rq` showed that every removed file was identical to commit `4de8b3b`, so
+nothing was lost. The availability-URL TODO in `VLDB.tex` now names this repository.
+
+Why: One source of truth. The copy had already diverged (it lacked `09271be`), and
+the Overleaf project does not need the code.
+
+Result: The paper still builds: 10 pages, body ending on page 8, with Figures 5 and 6
+drawn from the CSV files. `make check-paper` reports the paper's CSV files up to date.
+
+## 2026-11-02 21:58  Private GitHub repository and CI
+
+What: Created the private repository https://github.com/Liuguanli/rtxn
+(`gh repo create --private`) and pushed `main` at `de2b48d`.
+`.github/workflows/ci.yml` runs `make check` on every push and pull request.
+
+Result: The first CI run (41432834898) passed on ubuntu-24.04 with Python 3.9.25 and
+3.13.17, Git 2.56.0, and SQLite 3.45.1. It ran 7 unit tests, the smoke benchmarks
+(5 runs, 0 violations), the README and figure check, and the demo, each job in under
+a minute. The artifact therefore also runs on Linux, with a newer Git and an older
+SQLite than the measurement machine.
+
 ## 2026-11-02 21:38  Artifact repository created
 
 What: Created this repository at `~/Projects/rtxn` from the paper folder's `demo/` and
