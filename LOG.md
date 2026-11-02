@@ -12,6 +12,36 @@ Result:   numbers and verdict; links to logs/runs/... and the report
 Next:     follow-up or open question
 ```
 
+## 2026-11-02 23:10  Flat layout and MIT license; reproduction passes again
+
+What: Commit `e7341b3` replaced `demo/` with a flat layout and added the MIT
+license (`LICENSE`, "The rtxn authors"). Paths moved: `demo/rtxn` to `rtxn/`,
+`demo/bench` to `bench/`, `demo/results` to `results/`, `demo/agent` to `agent/`,
+`demo/run_demo.py` to `example/__main__.py`, `demo/scenario.py`,
+`demo/schedules.py`, and `demo/acceptance/` to `example/`, and `demo/test_*.py` to
+`tests/`; `make demo` is now `make example`. Older entries keep the old paths.
+Then `make repro` at `e7341b3` (clean tree).
+
+Why: "Demo" read as a toy, but this code is the prototype that the paper measures.
+The paper now names this repository in its PVLDB Artifact Availability block, so
+the code needs a license before the repository is made public.
+
+Result: **PASS.** All 9 result files match on every count with 0 mismatches,
+including all 240 Benchmark C runs; the running example passed 27/27 checks. Timing
+ratios (re-run/committed): every value behind Figure 5 within 0.84 to 1.05;
+Benchmark C wall-clock medians 0.80 to 0.88, and Figure 6 plots only counts.
+Durations: example 8.7 s, overhead 159 s, workload 643 s; 13 min 31 s in total.
+Logs are in `logs/runs/20261102T1155*` and `logs/runs/20261102T115754Z-repro-workload.log`;
+the report is in `logs/runs/20261102T120837Z-repro-compare.log`. CI passed on
+`e7341b3`.
+
+Paper: the availability block pushed two lines of the body onto page 9. Ten small
+cuts to the prose, with no number or claim changed, end the body on page 8 again
+with about five lines to spare.
+
+Next: make the repository public before submitting (GitHub settings, or
+`gh repo edit Liuguanli/rtxn --visibility public --accept-visibility-change-consequences`).
+
 ## 2026-11-02 22:10  First full reproduction: every count matches
 
 What: `make repro` at `de2b48d` (clean tree). It re-ran the running example and
