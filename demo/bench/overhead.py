@@ -208,7 +208,7 @@ def main() -> None:
     write_csv(f"overhead_fanout{suffix}.csv", summary_b,
               ("txns", "full_ms", "delta_ms", "full_candidates", "delta_candidates",
                "notified"))
-    write_machine("machine.csv")
+    write_machine(f"machine{suffix}.csv")
     for row in summary_a + summary_b:
         print(", ".join(f"{k}={v:.3g}" if isinstance(v, float) else f"{k}={v}"
                         for k, v in row.items()))
