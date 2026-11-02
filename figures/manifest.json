@@ -1,0 +1,18 @@
+{
+  "generator": "scripts/make_figures.py",
+  "matplotlib": "3.9.4",
+  "python": "3.11.15",
+  "inputs": {
+    "demo/results/overhead_repo_size.csv": "ff5160feffc2fbd27da3723c612493b03d0629359cd56afa055d144e63a358b4",
+    "demo/results/overhead_fanout.csv": "6d7a222f971f14c23771e847a20fd82569684a5726e8c340cbe14cb1755ae0de",
+    "demo/results/workload_conflict.csv": "fa9a6ff5d9277ceb50f21d75026d1eec8cf6a42b83fc1754facb8b0b10702e27",
+    "demo/results/workload_agents.csv": "39b8ac38b9888b6cb0f7ce9a593faed1bfbf50aa593aae1300207f3ca076a500",
+    "demo/results/workload_timing.csv": "4f78ddb6ec0eb5676178b454c751c6f32825c5795aae6b89c04c2092d7f05ee7",
+    "demo/results/workload_false.csv": "0810414680d3b73a2cfbbc7bc03afa8094584da9c5e3abfdeafab93bec057296",
+    "demo/results/workload_raw.csv": "83ff3e39c1dff27376f39fc4f3aced24a7a38e4e2f13ef83a7727129a4141d57"
+  },
+  "outputs": {
+    "figures/overhead.png": "6ca26661861b6a5e3c39e90017932b2f65356e38f546c1dd2adcc9aa00bce035",
+    "figures/workload.png": "83e06bca832d3dd0fa0387e695c3cf2a24d79ec1917a67eeb29d9015933cff89"
+  }
+}
