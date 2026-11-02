@@ -1,0 +1,16 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+
+# OS / editors
+.DS_Store
+.vscode/
+.idea/
+
+# Smoke-test output (bench.overhead --quick) and scratch reproductions
+*_quick.csv
+build/
+
+# Machine-local settings (e.g. PAPER_DIR for `make sync-paper`)
+local.mk

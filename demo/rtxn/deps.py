@@ -1,0 +1,202 @@
+"""Dependency tracking: which observed versions are no longer current.
+
+Every record of a transaction (point reads, write bases, predicate results) is
+taken at the transaction's snapshot; ``refresh`` re-records all of them at the
+new snapshot. A record can therefore only become stale through a path that
+changed between the snapshot and the commit being validated. Two strategies:
+
+* ``full``  re-reads the whole tree and re-runs every search (reference);
+* ``delta`` (default) inspects only ``diff(snapshot, commit)`` and, on
+  publication, finds affected transactions through the ``path`` indexes.
+Both return the same stale dependencies (see ``test_demo_deps.py``). Diffs, trees,
+search results and blob contents are cached by commit id: Git objects are
+immutable, so a cached entry can never become stale.
+"""
+from __future__ import annotations
+
+import sqlite3
+from collections import OrderedDict
+from dataclasses import dataclass
+from typing import Callable, Dict, Generic, Hashable, List, Mapping, Set, Tuple, TypeVar
+
+from .gitstore import NULL_OID, Repo
+
+FULL = "full"
+DELTA = "delta"
+_ACTIVE = "('ACTIVE','REPAIR')"
+V = TypeVar("V")
+Changed = Mapping[str, Tuple[str, str]]
+
+
+@dataclass(frozen=True)
+class StaleDep:
+    kind: str        # 'file' (point read / write base) or 'search' (predicate read)
+    target: str      # path or search pattern
+    old_value: str   # observed blob id / result set
+    new_value: str   # value in the commit being validated against
+
+    def describe(self) -> str:
+        return self.target if self.kind == "file" else f"search {self.target!r}"
+
+
+class _Lru(Generic[V]):
+    """Bounded memo table; keys name immutable Git objects."""
+
+    def __init__(self, capacity: int) -> None:
+        self.capacity = capacity
+        self._data: "OrderedDict[Hashable, V]" = OrderedDict()
+
+    def get(self, key: Hashable, compute: Callable[[], V]) -> V:
+        if key in self._data:
+            self._data.move_to_end(key)
+            return self._data[key]
+        value = compute()
+        self._data[key] = value
+        if len(self._data) > self.capacity:
+            self._data.popitem(last=False)
+        return value
+
+
+def _incremental(needle: str) -> bool:
+    """Whether ``git grep -F -l`` equals byte-substring containment for ``needle``."""
+    return bool(needle) and "\n" not in needle
+
+
+class DependencyTracker:
+    """Value-based validation of a transaction's read, write and predicate sets."""
+
+    def __init__(self, repo: Repo, strategy: str = DELTA) -> None:
+        if strategy not in (FULL, DELTA):
+            raise ValueError(f"unknown strategy {strategy!r}")
+        self.repo = repo
+        self.strategy = strategy
+        self._diffs: _Lru[Changed] = _Lru(64)
+        self._contents: _Lru[Dict[str, bytes]] = _Lru(64)
+        self._trees: _Lru[Dict[str, str]] = _Lru(2)
+        self._greps: _Lru[str] = _Lru(1024)
+
+    # ------------------------------------------------------------ validation
+    def stale(self, conn: sqlite3.Connection, txn: str, commit: str) -> List[StaleDep]:
+        """Dependencies of ``txn`` whose value in ``commit`` differs from the observed one."""
+        if self.strategy == FULL:
+            return self._stale_full(conn, txn, commit)
+        snapshot = conn.execute("SELECT snapshot FROM txn WHERE id=?", (txn,)).fetchone()[0]
+        return self._stale_delta(conn, txn, snapshot, commit)
+
+    def affected(self, conn: sqlite3.Connection, old: str, new: str) -> List[str]:
+        """Active transactions that may hold a dependency changed by ``old -> new``.
+
+        Transactions not returned have no dependency on the change, so validating
+        them against ``new`` cannot produce a notification they have not received.
+        """
+        if self.strategy == FULL:
+            return [r[0] for r in conn.execute(
+                f"SELECT id FROM txn WHERE state IN {_ACTIVE} ORDER BY id")]
+        changed = self._changed(old, new)
+        if not changed:
+            return []
+        conn.execute("CREATE TEMP TABLE IF NOT EXISTS delta_path(path TEXT PRIMARY KEY)")
+        conn.execute("DELETE FROM delta_path")
+        conn.executemany("INSERT INTO delta_path(path) VALUES (?)", [(p,) for p in changed])
+        hits: Set[str] = {r[0] for r in conn.execute(
+            f"SELECT r.txn FROM read_set r JOIN delta_path d ON d.path = r.path "
+            f"JOIN txn t ON t.id = r.txn WHERE t.state IN {_ACTIVE} UNION "
+            f"SELECT w.txn FROM write_set w JOIN delta_path d ON d.path = w.path "
+            f"JOIN txn t ON t.id = w.txn WHERE t.state IN {_ACTIVE}")}
+        patterns = [r[0] for r in conn.execute(
+            f"SELECT DISTINCT p.pattern FROM predicate_read p JOIN txn t ON t.id = p.txn "
+            f"WHERE t.state IN {_ACTIVE}")]
+        if patterns:
+            contents = self._changed_contents(old, new)
+            moved = [p for p in patterns if not _incremental(p) or any(
+                (p.encode() in contents[a]) != (p.encode() in contents[b])
+                for a, b in changed.values())]
+            for pattern in moved:
+                hits.update(r[0] for r in conn.execute(
+                    f"SELECT p.txn FROM predicate_read p JOIN txn t ON t.id = p.txn "
+                    f"WHERE p.pattern = ? AND t.state IN {_ACTIVE}", (pattern,)))
+        return sorted(hits)
+
+    # ---------------------------------------------------------------- caches
+    def _changed(self, old: str, new: str) -> Changed:
+        return self._diffs.get((old, new), lambda: self.repo.changed(old, new))
+
+    def _changed_contents(self, old: str, new: str) -> Dict[str, bytes]:
+        """Old and new contents of every blob in ``diff(old, new)`` (one batch read)."""
+        return self._contents.get((old, new), lambda: self.repo.cat_blobs(
+            [oid for pair in self._changed(old, new).values() for oid in pair]))
+
+    def _tree_map(self, commit: str) -> Dict[str, str]:
+        return self._trees.get(commit, lambda: self.repo.tree_map(commit))
+
+    def _grep(self, commit: str, pattern: str) -> str:
+        return self._greps.get((commit, pattern),
+                               lambda: "\n".join(self.repo.grep(commit, pattern)))
+
+    # ------------------------------------------------------------ strategies
+    @staticmethod
+    def _records(conn: sqlite3.Connection, txn: str) -> List[Tuple[str, str]]:
+        return conn.execute(
+            "SELECT path, blob FROM read_set WHERE txn=? UNION "
+            "SELECT path, base_blob FROM write_set WHERE txn=? "
+            "AND path NOT IN (SELECT path FROM read_set WHERE txn=?) ORDER BY 1",
+            (txn, txn, txn)).fetchall()
+
+    @staticmethod
+    def _predicates(conn: sqlite3.Connection, txn: str) -> List[Tuple[str, str]]:
+        return conn.execute(
+            "SELECT pattern, result FROM predicate_read WHERE txn=? ORDER BY pattern",
+            (txn,)).fetchall()
+
+    def _stale_full(self, conn: sqlite3.Connection, txn: str, commit: str) -> List[StaleDep]:
+        tree = self._tree_map(commit)
+        found: List[StaleDep] = []
+        for path, observed in self._records(conn, txn):
+            current = tree.get(path, NULL_OID)
+            if current != observed:
+                found.append(StaleDep("file", path, observed, current))
+        for pattern, observed in self._predicates(conn, txn):
+            current = self._grep(commit, pattern)
+            if current != observed:
+                found.append(StaleDep("search", pattern, observed, current))
+        return found
+
+    def _stale_delta(self, conn: sqlite3.Connection, txn: str, snapshot: str,
+                     commit: str) -> List[StaleDep]:
+        changed = self._changed(snapshot, commit)
+        if not changed:
+            return []
+        found: List[StaleDep] = []
+        for path, observed in self._records(conn, txn):
+            if path in changed and changed[path][1] != observed:
+                found.append(StaleDep("file", path, observed, changed[path][1]))
+        predicates = self._predicates(conn, txn)
+        contents: Dict[str, bytes] = {}
+        if predicates:
+            contents = self._changed_contents(snapshot, commit)
+        for pattern, observed in predicates:
+            if _incremental(pattern):
+                needle = pattern.encode()
+                result = {p for p in observed.split("\n") if p and p not in changed}
+                result.update(p for p, (_, new) in changed.items() if needle in contents[new])
+                current = "\n".join(sorted(result))
+            else:
+                current = self._grep(commit, pattern)
+            if current != observed:
+                found.append(StaleDep("search", pattern, observed, current))
+        return found
+
+    # ---------------------------------------------------------- notification
+    @staticmethod
+    def notify(conn: sqlite3.Connection, txn: str, cause: str,
+               deps: List[StaleDep]) -> List[StaleDep]:
+        """Queue one notification per newly stale dependency; returns the new ones."""
+        fresh = []
+        for dep in deps:
+            cur = conn.execute(
+                "INSERT OR IGNORE INTO notification(txn, cause, kind, target, old_value, "
+                "new_value) VALUES (?,?,?,?,?,?)",
+                (txn, cause, dep.kind, dep.target, dep.old_value, dep.new_value))
+            if cur.rowcount == 1:
+                fresh.append(dep)
+        return fresh

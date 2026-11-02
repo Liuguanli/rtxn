@@ -1,0 +1,144 @@
+"""Commit coordinator: OCC validation, independent validation, atomic publication."""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import List, Optional, Tuple
+
+from .deps import StaleDep
+from .env import Environment
+from .gitstore import MAIN_REF
+
+OCC = "occ"            # baseline: stale dependency => abort, agent restarts
+REACTIVE = "reactive"  # ours: stale dependency => notify, agent repairs
+_MAX_ATTEMPTS = 3
+
+
+class SimulatedCrash(RuntimeError):
+    """Injected failure of the trusted process at a named point."""
+
+
+@dataclass(frozen=True)
+class CommitOutcome:
+    status: str  # PUBLISHED | ABORTED | STALE | REJECTED | CONFLICT | RETRY_LATER
+    commit: Optional[str] = None
+    detail: str = ""
+    notified: Tuple[str, ...] = ()
+
+    def render(self) -> str:
+        text = f"{self.status} {self.detail}".strip()
+        return text + (f"; notify {', '.join(self.notified)}" if self.notified else "")
+
+
+def _describe(deps: List[StaleDep]) -> str:
+    return ", ".join(dep.describe() for dep in deps)
+
+
+class Coordinator:
+    """The only component allowed to move protected refs."""
+
+    def __init__(self, env: Environment, mode: str, crash_at: Optional[str] = None) -> None:
+        self.env = env
+        self.mode = mode
+        self.crash_at = crash_at
+
+    def commit(self, txn: str) -> CommitOutcome:
+        for _ in range(_MAX_ATTEMPTS):
+            outcome = self._attempt(txn)
+            if outcome is not None:
+                return outcome
+        return CommitOutcome("RETRY_LATER", detail="main kept moving")
+
+    def _attempt(self, txn: str) -> Optional[CommitOutcome]:
+        env, conn = self.env, self.env.store.conn
+        row = conn.execute("SELECT * FROM txn WHERE id=?", (txn,)).fetchone()
+        if row is None or row["state"] not in ("ACTIVE", "REPAIR"):
+            return CommitOutcome("REJECTED", detail=f"{txn} is not an active transaction")
+        main = env.repo.resolve(MAIN_REF)
+        stale = env.tracker.stale(conn, txn, main) if main != row["snapshot"] else []
+        if stale:
+            return self._on_stale(txn, main, stale)
+        conflicts = [r[0] for r in conn.execute(
+            "SELECT path FROM write_set WHERE txn=? AND conflict=1", (txn,))]
+        if conflicts:
+            return CommitOutcome("CONFLICT", detail="unresolved merge in " + ", ".join(conflicts))
+        writes = {r["path"]: r["new_blob"] for r in conn.execute(
+            "SELECT path, new_blob FROM write_set WHERE txn=?", (txn,))}
+        candidate = env.repo.build_commit(main, writes, f"{txn}: task {row['task']}")
+        tasks = [row["task"]] + [r[0] for r in conn.execute(
+            "SELECT task FROM txn WHERE state='COMMITTED'")]
+        report = env.validator.validate(env.repo, candidate, tasks)
+        if not report.passed:
+            return CommitOutcome("REJECTED", detail=f"validation: {report.render()}")
+        with env.store.tx() as c:
+            pub = c.execute(
+                "INSERT INTO publication(txn, ref, old_oid, new_oid, state) "
+                "VALUES (?,?,?,?, 'VALIDATED')", (txn, MAIN_REF, main, candidate)).lastrowid
+        self._maybe_crash("after_intent")
+        ok, err = env.repo.cas_ref(MAIN_REF, candidate, main)
+        if not ok:
+            with env.store.tx() as c:
+                c.execute("UPDATE publication SET state='FAILED' WHERE id=?", (pub,))
+            if env.repo.resolve(MAIN_REF) != main:
+                return None  # lost the CAS race: re-validate against the new main
+            return CommitOutcome("REJECTED", detail=f"ref update refused: {err}")
+        self._maybe_crash("after_ref")
+        notified = self.finalize(pub)
+        label = env.labels.name(candidate)
+        return CommitOutcome("PUBLISHED", candidate, f"{label} ({report.render()})", notified)
+
+    def _on_stale(self, txn: str, main: str, stale: List[StaleDep]) -> CommitOutcome:
+        label = self.env.labels.name(main)
+        with self.env.store.tx() as c:
+            if self.mode == OCC:
+                c.execute("UPDATE txn SET state='ABORTED' WHERE id=?", (txn,))
+                return CommitOutcome("ABORTED", detail=f"stale read {_describe(stale)} ({label})")
+            self.env.tracker.notify(c, txn, main, stale)
+            c.execute("UPDATE txn SET state='REPAIR' WHERE id=?", (txn,))
+        return CommitOutcome("STALE", detail=f"{_describe(stale)} changed in {label}; repair first")
+
+    def finalize(self, pub: int) -> Tuple[str, ...]:
+        """Record a publication whose ref update is durable; notify dependents."""
+        env = self.env
+        row = env.store.conn.execute("SELECT * FROM publication WHERE id=?", (pub,)).fetchone()
+        new = row["new_oid"]
+        env.labels.sync(env.repo)
+        env.labels.assign(new)
+        notified = []
+        with env.store.tx() as c:
+            c.execute("UPDATE publication SET state='PUBLISHED' WHERE id=?", (pub,))
+            c.execute("UPDATE txn SET state='COMMITTED', commit_oid=? WHERE id=?",
+                      (new, row["txn"]))
+            if self.mode == REACTIVE:
+                for other in env.tracker.affected(c, row["old_oid"], new):
+                    fresh = env.tracker.notify(c, other, new, env.tracker.stale(c, other, new))
+                    if fresh:
+                        c.execute("UPDATE txn SET state='REPAIR' WHERE id=?", (other,))
+                        notified.append(f"{other}[{_describe(fresh)}]")
+        return tuple(notified)
+
+    def recover(self) -> List[str]:
+        """Reconcile VALIDATED intents with the Git ref (the single commit point)."""
+        env, actions = self.env, []
+        pending = env.store.conn.execute(
+            "SELECT * FROM publication WHERE state='VALIDATED' ORDER BY id").fetchall()
+        for pub in pending:
+            current = env.repo.resolve(pub["ref"])
+            new, old = pub["new_oid"], pub["old_oid"]
+            if current == new or env.repo.is_ancestor(new, current):
+                self.finalize(pub["id"])
+                actions.append(f"{pub['txn']}: ref already at {env.labels.name(new)}; "
+                               "roll metadata forward")
+            elif current == old and env.repo.cas_ref(pub["ref"], new, old)[0]:
+                self.finalize(pub["id"])
+                actions.append(f"{pub['txn']}: redo ref CAS -> {env.labels.name(new)}")
+            else:
+                with env.store.tx() as c:
+                    c.execute("UPDATE publication SET state='FAILED' WHERE id=?", (pub["id"],))
+                    c.execute("UPDATE txn SET state='REPAIR' WHERE id=?", (pub["txn"],))
+                actions.append(f"{pub['txn']}: main moved; intent dropped, revalidate")
+        return actions
+
+    def _maybe_crash(self, point: str) -> None:
+        if self.crash_at == point:
+            self.crash_at = None
+            raise SimulatedCrash(point)
