@@ -2,7 +2,7 @@
 
 Research artifact for the paper *Beyond Abort and Retry: Database-Enforced Reactive
 Transactions for Collaborative AI Agents* (VLDB, Scalable Data Science track; in
-preparation). The repository is private.
+preparation).
 
 rtxn puts a trusted gateway and a SQLite transaction manager between coding agents
 and a shared Git repository. Each agent works on an MVCC snapshot (a Git commit) in a
@@ -21,17 +21,18 @@ updates the branch with a Git ref compare-and-swap.
 
 | Path | What it is |
 |---|---|
-| [`demo/rtxn/`](demo/rtxn/) | The prototype: tool gateway, SQLite store (7 tables), dependency checks, commit coordinator, validator, Git environment with a ref guard, MCP server (10 tools), and agent configuration. See [components](demo/README.md#components-rtxn). |
-| `demo/run_demo.py`, `scenario.py`, `schedules.py` | The paper's running example in six modes with 27 checked outcomes (paper Table 2) |
-| [`demo/bench/`](demo/bench/) | Benchmarks A and B (overhead of the layer) and C (coordination strategies) |
-| [`demo/results/`](demo/results/) | The CSV files behind paper Figures 5 and 6 and the tables below. The paper's plots read copies of these files. |
-| `demo/agent/SKILL.md`, `demo/acceptance/` | The skill given to agents; hidden acceptance tests run by the validator |
-| `demo/test_demo*.py` | Unit tests (standard-library `unittest`) |
+| [`rtxn/`](rtxn/) | The prototype: tool gateway, SQLite store (7 tables), dependency checks, commit coordinator, validator, Git environment with a ref guard, MCP server (10 tools), and agent configuration. See [components](rtxn/README.md#components). |
+| [`example/`](example/) | The paper's running example in six modes with 27 checked outcomes (paper Table 2), with its hidden acceptance tests |
+| [`bench/`](bench/) | Benchmarks A and B (overhead of the layer) and C (coordination strategies) |
+| [`results/`](results/) | The CSV files behind paper Figures 5 and 6 and the tables below. The paper's plots read copies of these files. |
+| [`agent/SKILL.md`](agent/SKILL.md) | The skill given to agents |
+| [`tests/`](tests/) | Unit and end-to-end tests (standard-library `unittest`) |
 | [`eval/`](eval/) | Setup of the LLM-agent study on AsynCodeBench and CooperBench (prepared, not run) |
 | [`scripts/`](scripts/) | Run logging, figure and README generation, reproduction check, sync with the paper |
-| [`figures/`](figures/) | Figures generated from `demo/results`; `manifest.json` holds their checksums |
+| [`figures/`](figures/) | Figures generated from `results/`; `manifest.json` holds their checksums |
 | [`logs/`](logs/) | Machine-readable record of every recorded run |
 | [`LOG.md`](LOG.md) | Research log: what was run and decided, when, and why |
+| [`LICENSE`](LICENSE) | MIT License |
 
 ## Quick start
 
@@ -41,9 +42,9 @@ needed only by `make figures`; it installs the pinned matplotlib in a cached
 environment.
 
 ```bash
-make test     # unit tests
-make demo     # the running example: six modes, 27 checks; exit code 1 on any failure
-make check    # what CI runs: tests, smoke benchmarks, README/figure check, demo
+make test     # unit and end-to-end tests
+make example  # the running example: six modes, 27 checks; exit code 1 on any failure
+make check    # what CI runs: tests, smoke benchmarks, README/figure check, running example
 make help     # all targets
 ```
 
@@ -51,9 +52,9 @@ make help     # all targets
 
 | Experiment | Paper | Command | Time | Writes |
 |---|---|---|---:|---|
-| Running example: naive Git, OCC, rtxn, bypass attempts, crash recovery, phantom | Section 5.1, Table 2 | `make demo` | 9 s | nothing (checks 27 outcomes) |
-| Benchmarks A and B: overhead and scalability of the layer | Section 5.2, Figure 5 | `make bench-overhead` | 2.7 min | `demo/results/overhead_*.csv`, `machine.csv` |
-| Benchmark C: five coordination strategies, 240 runs | Section 5.3, Figure 6 | `make bench-workload` | 10.5 min | `demo/results/workload_*.csv` |
+| Running example: naive Git, OCC, rtxn, bypass attempts, crash recovery, phantom | Section 5.1, Table 2 | `make example` | 9 s | nothing (checks 27 outcomes) |
+| Benchmarks A and B: overhead and scalability of the layer | Section 5.2, Figure 5 | `make bench-overhead` | 2.7 min | `results/overhead_*.csv`, `machine.csv` |
+| Benchmark C: five coordination strategies, 240 runs | Section 5.3, Figure 6 | `make bench-workload` | 10.5 min | `results/workload_*.csv` |
 | All of the above in a scratch copy, compared with the committed results | | `make repro` | 13.4 min | `build/repro/`, verdict in `build/repro/report.md` |
 
 Times are from a recorded `make repro` on an Apple M4 (10 cores), with Benchmark C
@@ -61,10 +62,11 @@ using 4 worker processes (`JOBS=4`); `make check` takes about one minute.
 
 `make bench-*` overwrites the committed results; run `make figures` afterwards to
 regenerate the figures and the tables below. `make repro` leaves the committed files
-alone. It copies `demo/` to `build/repro/`, re-runs everything there, and compares the
-new CSV files with `demo/results`. Every count must match exactly: tool calls,
-rounds, aborts, notifications, examined transactions, and correct tasks. Timings
-depend on the machine, so they are reported as ratios and never fail the check.
+alone. It copies the code (`rtxn/`, `bench/`, `example/`, `agent/`) to `build/repro/`,
+re-runs everything there, and compares the new CSV files with `results/`. Every count
+must match exactly: tool calls, rounds, aborts, notifications, examined transactions,
+and correct tasks. Timings depend on the machine, so they are reported as ratios and
+never fail the check.
 
 Last full reproduction: 2026-11-02 at `de2b48d`, **PASS** (all counts matched,
 including all 240 Benchmark C runs; see [`LOG.md`](LOG.md)).
@@ -72,7 +74,7 @@ including all 240 Benchmark C runs; see [`LOG.md`](LOG.md)).
 ## Results
 
 <!-- results:begin -->
-<!-- generated by scripts/update_readme.py from demo/results; do not edit -->
+<!-- generated by scripts/update_readme.py from results/; do not edit -->
 
 Measured on Apple M4 (10 cores), macOS-26.5.2-arm64-arm-64bit, Python 3.9.6, Git 2.54.0, SQLite 3.51.0. Timings depend on the machine; counts (tool calls, rounds, aborts, notifications, examined transactions) are deterministic.
 
@@ -129,17 +131,17 @@ An agent needs no code change. It reaches the gateway as an MCP server, and a sk
 plus a settings file steer it to the transaction tools:
 
 ```bash
-cd demo && python3 -B -m rtxn.agent_config --root ENV --agent B --task b
+python3 -B -m rtxn.agent_config --root ENV --agent B --task b   # from the repository root
 # writes ENV/agents/B/{mcp.json, settings.json, .claude/skills/rtxn-shared-repo/SKILL.md}
 ```
 
-See [Connecting a coding agent](demo/README.md#connecting-a-coding-agent-mcp--skill--settings)
+See [Connecting a coding agent](rtxn/README.md#connecting-a-coding-agent-mcp--skill--settings)
 for what each file does and why `main` stays protected even if an agent ignores
 them.
 
 ## Logs and provenance
 
-* `make demo`, `make bench-*`, and `make repro` run through
+* `make example`, `make bench-*`, and `make repro` run through
   [`scripts/record.py`](scripts/record.py). It saves the full console output to
   `logs/runs/<UTC time>-<name>.log` and appends one JSON line to
   [`logs/runs.jsonl`](logs/runs.jsonl) with the command, start and end time,
@@ -160,7 +162,7 @@ them.
 3. `make figures` regenerates `figures/` and the results section of this README.
 4. Add an entry to `LOG.md`, then commit and `git push`. CI runs `make check` on
    Python 3.9 and 3.13.
-5. `make sync-paper` copies `demo/results/*.csv` into the paper's folder, set as
+5. `make sync-paper` copies `results/*.csv` into the paper's folder, set as
    `PAPER_DIR` in a git-ignored `local.mk`. The paper's Figures 5 and 6 are drawn
    from those copies. `make check-paper` verifies that both sets of files agree.
 
@@ -174,4 +176,8 @@ them.
 * rtxn is a research prototype. It has not been deployed. Passing trusted tests
   approximates correctness; it does not guarantee it.
 
-See [Scope and limitations](demo/README.md#scope-and-limitations) for details.
+See [Scope and limitations](rtxn/README.md#scope-and-limitations) for details.
+
+## License
+
+[MIT](LICENSE).

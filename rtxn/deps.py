@@ -8,7 +8,7 @@ changed between the snapshot and the commit being validated. Two strategies:
 * ``full``  re-reads the whole tree and re-runs every search (reference);
 * ``delta`` (default) inspects only ``diff(snapshot, commit)`` and, on
   publication, finds affected transactions through the ``path`` indexes.
-Both return the same stale dependencies (see ``test_demo_deps.py``). Diffs, trees,
+Both return the same stale dependencies (see ``tests/test_deps.py``). Diffs, trees,
 search results and blob contents are cached by commit id: Git objects are
 immutable, so a cached entry can never become stale.
 """

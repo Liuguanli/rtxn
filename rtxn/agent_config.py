@@ -26,10 +26,11 @@ from .coordinator import OCC, REACTIVE
 
 logger = logging.getLogger("rtxn.agent_config")
 
-DEMO_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-ACCEPTANCE = os.path.join(DEMO_DIR, "acceptance")
+# Trusted code: this package, the agent skill, and the example's hidden acceptance tests.
+CODE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ACCEPTANCE = os.path.join(CODE_DIR, "example", "acceptance")
 SKILL_NAME = "rtxn-shared-repo"
-SKILL_SOURCE = os.path.join(DEMO_DIR, "agent", "SKILL.md")
+SKILL_SOURCE = os.path.join(CODE_DIR, "agent", "SKILL.md")
 _IDENTIFIER = re.compile(r"[A-Za-z0-9_-]{1,32}")
 
 
@@ -52,7 +53,7 @@ def mcp_servers(root: str, agent: str, task: str, mode: str,
         "command": sys.executable,
         "args": ["-B", "-m", "rtxn.mcp_server", "--root", root, "--agent", agent,
                  "--task", task, "--mode", mode, "--acceptance", acceptance],
-        "env": {"PYTHONPATH": DEMO_DIR}}}}
+        "env": {"PYTHONPATH": CODE_DIR}}}}
 
 
 def agent_settings(root: str, acceptance: str) -> Dict[str, Any]:
@@ -66,7 +67,7 @@ def agent_settings(root: str, acceptance: str) -> Dict[str, Any]:
             "enabled": True,
             "failIfUnavailable": True,
             "allowUnsandboxedCommands": False,
-            "filesystem": {"denyWrite": [root, DEMO_DIR],
+            "filesystem": {"denyWrite": [root, CODE_DIR],
                            "denyRead": [acceptance, os.path.join(root, "validator")]},
         },
     }

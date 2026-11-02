@@ -1,6 +1,6 @@
 """Benchmarks A and B: gateway overhead vs repository size; publication fan-out.
 
-    cd demo && python3 -B -m bench.overhead [--quick]
+    python3 -B -m bench.overhead [--quick]
 
 A  For repositories of 1k-64k files, one transaction begins, reads 50 files,
    runs 2 searches, writes 2 files and commits. Its dependencies are checked

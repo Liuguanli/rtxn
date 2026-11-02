@@ -12,8 +12,8 @@ import tempfile
 import time
 from typing import Callable, Dict, Iterable, List, Mapping, Sequence, Tuple, TypeVar
 
-DEMO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-RESULTS = os.path.join(DEMO, "results")
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+RESULTS = os.path.join(ROOT, "results")
 T = TypeVar("T")
 
 

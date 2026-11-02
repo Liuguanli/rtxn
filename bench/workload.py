@@ -36,12 +36,12 @@ from concurrent.futures import ProcessPoolExecutor, as_completed
 from dataclasses import asdict, dataclass, replace
 from typing import Callable, Dict, Generator, List, Mapping, Optional, Sequence, Tuple
 
+from example.schedules import PlainWorkspace
 from rtxn.coordinator import OCC, REACTIVE, Coordinator
 from rtxn.env import Trace, bootstrap
 from rtxn.gateway import Delta, Session
 from rtxn.gitstore import MAIN_REF, Repo, git
 from rtxn.validator import Validator
-from schedules import PlainWorkspace
 
 from .common import TimedValidator, scratch, timed, write_csv
 

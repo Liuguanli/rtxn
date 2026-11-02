@@ -1,4 +1,6 @@
-"""Run the demo: ``python3 -B demo/run_demo.py [naive|occ|reactive|bypass|recovery|phantom|all]``.
+"""Replay the paper's running example in one mode or in all six.
+
+    python3 -B -m example [naive|occ|reactive|bypass|recovery|phantom|all] [--workdir DIR]
 
 Each mode runs the two-agent example in a fresh temporary directory (or under
 ``--workdir`` to keep the Git repositories and the SQLite metadata for inspection),
@@ -14,9 +16,9 @@ import sys
 import tempfile
 from typing import List, Optional, Sequence
 
-from schedules import RUNNERS, ModeResult
+from .schedules import RUNNERS, ModeResult
 
-logger = logging.getLogger("rtxn.demo")
+logger = logging.getLogger("rtxn.example")
 
 DESCRIPTIONS = {
     "naive": "Naive multi-agent: Git worktrees + late three-way merge",
@@ -56,7 +58,8 @@ def summarize(results: Sequence[ModeResult]) -> None:
 
 
 def main(argv: Optional[List[str]] = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(prog="python3 -m example",
+                                     description=__doc__.splitlines()[0])
     parser.add_argument("mode", nargs="?", default="all", choices=sorted(RUNNERS) + ["all"])
     parser.add_argument("--workdir", help="keep repositories and txn.db under this new directory")
     args = parser.parse_args(argv)

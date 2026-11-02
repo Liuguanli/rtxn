@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Copy the CSV files that the paper's plots read (demo/results/*.csv) into the
+# Copy the CSV files that the paper's plots read (results/*.csv) into the
 # paper folder, or with --check only list the files that differ.
 #
 #   scripts/sync_paper.sh [--check] PAPER_DIR      (or: make sync-paper / make check-paper)
@@ -12,8 +12,8 @@ if [[ "${1:-}" == "--check" ]]; then
 fi
 paper_dir="${1:?usage: scripts/sync_paper.sh [--check] PAPER_DIR}"
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-src="$repo_root/demo/results"
-dst="$paper_dir/demo/results"
+src="$repo_root/results"
+dst="$paper_dir/results"
 
 if [[ ! -f "$paper_dir/VLDB.tex" ]]; then
   echo "error: $paper_dir does not contain VLDB.tex" >&2

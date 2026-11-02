@@ -2,8 +2,8 @@
 
 This folder prepares the study planned in Section 5.4 of the paper.
 **No agent has been run, and there are no results here.** The scripted-agent
-experiments reported in Section 5 are in `../demo` (see "Benchmarks" in
-`demo/README.md`).
+experiments reported in Section 5 are in [`../example`](../example/) and
+[`../bench`](../bench/) (see [`bench/README.md`](../bench/README.md)).
 
 `setup.sh` installs both benchmarks into `EVAL_ROOT` (default
 `~/Projects/metamirror-eval`). That directory is outside Dropbox/Overleaf because
@@ -69,7 +69,7 @@ All arms share the model, harness, and budgets; only coordination differs.
 | Naive worktrees + merge | `async_private` | `--setting coop --no-messaging` |
 | OCC (abort and retry) | `caid_manager`, after its rejection rule (scope violations) is replaced by read-set validation | new external agent |
 | CoAgent's protocol over our tools | new agent adapter | new external agent |
-| rtxn | new protocol modeled on `async_manager`, with tools from `demo/rtxn/mcp_server.py` and publication by rtxn's commit | new external agent |
+| rtxn | new protocol modeled on `async_manager`, with tools from `rtxn/mcp_server.py` and publication by rtxn's commit | new external agent |
 
 Only the serial and naive arms exist today. Before any run, the other three
 need an agent adapter in AsynCodeBench and an external agent in CooperBench.

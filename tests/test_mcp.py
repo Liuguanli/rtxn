@@ -9,13 +9,14 @@ import tempfile
 import unittest
 from typing import IO, Any, Dict, List, Optional
 
-import scenario as wl
+from example import scenario as wl
+from example.schedules import ACCEPTANCE, ALL_TASKS
 from rtxn.agent_config import write_agent_config
 from rtxn.env import bootstrap
 from rtxn.gitstore import MAIN_REF
-from schedules import ACCEPTANCE, ALL_TASKS
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+# Repository root: the server processes import rtxn from their working directory.
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MODERN = "2026-07-28"
 MODERN_META = {"_meta": {"io.modelcontextprotocol/protocolVersion": MODERN,
                          "io.modelcontextprotocol/clientCapabilities": {}}}
@@ -38,7 +39,7 @@ def load_json(path: str) -> Dict[str, Any]:
 class McpAgent:
     """A minimal stdio MCP client; it also satisfies ``scenario.Workspace``."""
 
-    def __init__(self, command: List[str], log: IO[str], cwd: str = HERE,
+    def __init__(self, command: List[str], log: IO[str], cwd: str = ROOT,
                  env: Optional[Dict[str, str]] = None) -> None:
         self.proc = subprocess.Popen(command, cwd=cwd, env=env, stdin=subprocess.PIPE,
                                      stdout=subprocess.PIPE, stderr=log, text=True)

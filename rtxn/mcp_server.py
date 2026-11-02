@@ -31,7 +31,7 @@ _VERSION = "io.modelcontextprotocol/protocolVersion"
 _CLIENT_CAPS = "io.modelcontextprotocol/clientCapabilities"
 _SERVER_INFO = "io.modelcontextprotocol/serverInfo"
 _ACCEPTANCE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-                           "acceptance")
+                           "example", "acceptance")
 
 INSTRUCTIONS = (
     "Shared-repository transactions. Call begin once per task, then use read/search to "

@@ -1,10 +1,10 @@
-"""End-to-end tests: ``python3 -B -m unittest discover -s demo -p 'test_demo*.py'``."""
+"""End-to-end tests of the running example (``make test`` runs all tests)."""
 from __future__ import annotations
 
 import tempfile
 import unittest
 
-from schedules import RUNNERS, ModeResult
+from example.schedules import RUNNERS, ModeResult
 
 
 def run(mode: str) -> ModeResult:
@@ -12,7 +12,7 @@ def run(mode: str) -> ModeResult:
         return RUNNERS[mode](root)
 
 
-class DemoScenarios(unittest.TestCase):
+class ExampleModes(unittest.TestCase):
     def test_every_mode_meets_its_expected_outcomes(self) -> None:
         for mode in RUNNERS:
             with self.subTest(mode=mode):

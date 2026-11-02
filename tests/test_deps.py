@@ -1,6 +1,6 @@
 """Delta validation and fan-out agree with full re-validation on random histories.
 
-Run with the other tests: ``python3 -B -m unittest discover -s demo -p 'test_demo*.py'``.
+Run with the other tests: ``python3 -B -m unittest discover -s tests -t .``.
 """
 from __future__ import annotations
 

@@ -10,12 +10,13 @@ import os
 from dataclasses import dataclass
 from typing import Callable, Dict, List, Sequence, Tuple
 
-import scenario as wl
 from rtxn.coordinator import OCC, REACTIVE, CommitOutcome, Coordinator, SimulatedCrash
 from rtxn.env import Environment, Trace, TraceRow, bootstrap
 from rtxn.gateway import ProtocolError, Session
 from rtxn.gitstore import MAIN_REF, Repo, git
 from rtxn.validator import ValidationReport, Validator
+
+from . import scenario as wl
 
 ACCEPTANCE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "acceptance")
 ALL_TASKS = ("a", "b")

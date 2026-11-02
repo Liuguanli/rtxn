@@ -1,7 +1,7 @@
-"""Workload for the demo: seed repository S0 and two scripted coding agents.
+"""Workload of the running example: seed repository S0 and two scripted coding agents.
 
 The agents are deterministic stand-ins for LLM agents. Their *policies* mirror what
-an LLM agent would do (inspect, implement, and repair from a delta), so the demo
+an LLM agent would do (inspect, implement, and repair from a delta), so the example
 isolates the transaction protocol from model behaviour. They work against any
 workspace exposing read/search/write/edit (the gateway Session or a plain worktree).
 """

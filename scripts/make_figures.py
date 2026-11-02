@@ -5,7 +5,7 @@
 # [tool.uv]
 # exclude-newer = "2026-11-01T00:00:00Z"
 # ///
-"""Draw the README figures from demo/results; they mirror the paper's Figures 5 and 6.
+"""Draw the README figures from results/; they mirror the paper's Figures 5 and 6.
 
     uv run --script scripts/make_figures.py        (or: make figures)
 
@@ -33,7 +33,7 @@ from matplotlib.lines import Line2D  # noqa: E402
 from matplotlib.ticker import NullLocator  # noqa: E402
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-RESULTS = os.path.join(REPO, "demo", "results")
+RESULTS = os.path.join(REPO, "results")
 FIGURES = os.path.join(REPO, "figures")
 INPUTS = ("overhead_repo_size.csv", "overhead_fanout.csv", "workload_conflict.csv",
           "workload_agents.csv", "workload_timing.csv", "workload_false.csv",
@@ -64,7 +64,7 @@ Table = Dict[str, List[float]]
 
 def workload_setup() -> Tuple[int, object]:
     """Number of seeds in the raw results and the default configuration of Benchmark C."""
-    sys.path.insert(0, os.path.join(REPO, "demo"))
+    sys.path.insert(0, REPO)
     from bench.workload import BASE
 
     with open(os.path.join(RESULTS, "workload_raw.csv"), newline="", encoding="utf-8") as handle:
@@ -245,7 +245,7 @@ def main() -> None:
         "generator": "scripts/make_figures.py",
         "matplotlib": matplotlib.__version__,
         "python": platform.python_version(),
-        "inputs": {f"demo/results/{n}": sha256(os.path.join(RESULTS, n)) for n in INPUTS},
+        "inputs": {f"results/{n}": sha256(os.path.join(RESULTS, n)) for n in INPUTS},
         "outputs": dict(outputs),
     }
     with open(os.path.join(FIGURES, "manifest.json"), "w", encoding="utf-8") as handle:

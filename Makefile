@@ -8,63 +8,65 @@ REPRO  ?= build/repro
 -include local.mk
 
 RECORD  := $(PYTHON) scripts/record.py
-RESULTS := 'demo/results/*.csv'
+RESULTS := 'results/*.csv'
+# Code that `make repro` copies into its scratch directory.
+CODE    := rtxn bench example agent
 NEED_PAPER_DIR = @test -n "$(PAPER_DIR)" || { echo "set PAPER_DIR, e.g. in local.mk" >&2; exit 2; }
 
-.PHONY: help check test demo smoke bench-overhead bench-workload bench figures \
+.PHONY: help check test example smoke bench-overhead bench-workload bench figures \
 	check-readme repro sync-paper check-paper clean
 
 help: ## List the targets
 	@grep -hE '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-15s %s\n", $$1, $$2}'
 
-check: test smoke check-readme ## What CI runs: tests, smoke benchmarks, README check, demo
-	cd demo && $(PYTHON) -B run_demo.py all
+check: test smoke check-readme ## What CI runs: tests, smoke benchmarks, README check, running example
+	$(PYTHON) -B -m example all
 
-test: ## Unit tests (standard-library unittest)
-	$(PYTHON) -B -m unittest discover -s demo -p 'test_demo*.py'
+test: ## Unit and end-to-end tests (standard-library unittest)
+	$(PYTHON) -B -m unittest discover -s tests -t .
 
-demo: ## Running example, 6 modes and 27 checks (paper Table 2); recorded in logs/
-	$(RECORD) --name demo --cwd demo -- $(PYTHON) -B run_demo.py all
+example: ## Running example, 6 modes and 27 checks (paper Table 2); recorded in logs/
+	$(RECORD) --name example -- $(PYTHON) -B -m example all
 
 smoke: ## Small benchmark configurations; writes only git-ignored *_quick.csv files
-	cd demo && $(PYTHON) -B -m bench.overhead --quick && $(PYTHON) -B -m bench.workload --quick
+	$(PYTHON) -B -m bench.overhead --quick && $(PYTHON) -B -m bench.workload --quick
 
-bench-overhead: ## Benchmarks A and B -> demo/results/overhead_*.csv (paper Fig. 5); recorded
-	$(RECORD) --name bench-overhead --cwd demo --outputs $(RESULTS) -- \
+bench-overhead: ## Benchmarks A and B -> results/overhead_*.csv (paper Fig. 5); recorded
+	$(RECORD) --name bench-overhead --outputs $(RESULTS) -- \
 		$(PYTHON) -B -m bench.overhead
 
-bench-workload: ## Benchmark C -> demo/results/workload_*.csv (paper Fig. 6); recorded
-	$(RECORD) --name bench-workload --cwd demo --outputs $(RESULTS) -- \
+bench-workload: ## Benchmark C -> results/workload_*.csv (paper Fig. 6); recorded
+	$(RECORD) --name bench-workload --outputs $(RESULTS) -- \
 		$(PYTHON) -B -m bench.workload --seeds $(SEEDS) --jobs $(JOBS)
 
 bench: bench-overhead bench-workload ## Both benchmarks (overwrites the committed results)
 
-figures: ## figures/*.png and the README results block, from demo/results
+figures: ## figures/*.png and the README results block, from results/
 	$(UV) run --script scripts/make_figures.py
 	$(PYTHON) scripts/update_readme.py
 
 check-readme: ## Fail if the README results block is stale; re-checks all Benchmark C runs
 	$(PYTHON) scripts/update_readme.py --check
 
-repro: ## Re-run the demo and both benchmarks in $(REPRO) and compare with demo/results
-	rm -rf $(REPRO) && mkdir -p $(REPRO)
-	rsync -a --exclude __pycache__ --exclude 'results/*' demo/ $(REPRO)/demo/
-	$(RECORD) --name repro-demo --cwd $(REPRO)/demo -- $(PYTHON) -B run_demo.py all
-	$(RECORD) --name repro-overhead --cwd $(REPRO)/demo --outputs '$(REPRO)/demo/results/*.csv' -- \
+repro: ## Re-run the example and both benchmarks in $(REPRO); compare with results/
+	rm -rf $(REPRO) && mkdir -p $(REPRO)/results
+	rsync -a --exclude __pycache__ $(CODE) $(REPRO)/
+	$(RECORD) --name repro-example --cwd $(REPRO) -- $(PYTHON) -B -m example all
+	$(RECORD) --name repro-overhead --cwd $(REPRO) --outputs '$(REPRO)/results/*.csv' -- \
 		$(PYTHON) -B -m bench.overhead
-	$(RECORD) --name repro-workload --cwd $(REPRO)/demo --outputs '$(REPRO)/demo/results/*.csv' -- \
+	$(RECORD) --name repro-workload --cwd $(REPRO) --outputs '$(REPRO)/results/*.csv' -- \
 		$(PYTHON) -B -m bench.workload --seeds $(SEEDS) --jobs $(JOBS)
 	$(RECORD) --name repro-compare -- $(PYTHON) scripts/compare_results.py \
-		demo/results $(REPRO)/demo/results --out $(REPRO)/report.md
+		results $(REPRO)/results --out $(REPRO)/report.md
 
-sync-paper: ## Copy demo/results/*.csv into $(PAPER_DIR)/demo/results
+sync-paper: ## Copy results/*.csv into $(PAPER_DIR)/results
 	$(NEED_PAPER_DIR)
 	scripts/sync_paper.sh "$(PAPER_DIR)"
 
-check-paper: ## Fail if the paper's CSV files differ from demo/results
+check-paper: ## Fail if the paper's CSV files differ from results/
 	$(NEED_PAPER_DIR)
 	scripts/sync_paper.sh --check "$(PAPER_DIR)"
 
 clean: ## Remove scratch output: build/, *_quick.csv, __pycache__
-	rm -rf build demo/results/*_quick.csv
+	rm -rf build results/*_quick.csv
 	find . -name __pycache__ -type d -prune -exec rm -rf {} +
