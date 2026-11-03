@@ -22,7 +22,7 @@ The recorded runs used an Apple M4 (10 cores), macOS 26.5.2, Python 3.9.6, Git
 git clone https://github.com/Liuguanli/rtxn && cd rtxn && git checkout v0.1.0
 git archive --format=tar --prefix=rtxn-v0.1.0/ v0.1.0 | shasum -a 256   # or sha256sum; compare with LOG.md
 make check    # about 1.5 minutes: 17 tests, smoke benchmarks, README check, example, stress cases
-make repro    # about 17 minutes: everything below except new LLM sessions, compared with results/
+make repro    # 15 to 17 minutes: everything below except new LLM sessions, compared with results/
 ```
 
 `make repro` re-runs the experiments in `build/repro/`, leaves the committed files

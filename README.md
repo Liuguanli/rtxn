@@ -65,7 +65,7 @@ make help     # all targets
 | Benchmark C: six coordination strategies, 288 runs | Section 5.3, Figure 5 | `make bench-workload` | 13.9 min | `results/workload_*.csv` |
 | LLM pilot: tables from the recorded sessions | Section 5.4, Table 3 | `make pilot-summary` | 0.1 s | `results/pilot.csv`, `pilot_runs.csv`, `pilot_traces.md` |
 | LLM pilot: new sessions (needs the Copilot CLI; costs AI credits) | Section 5.4 | `make pilot PILOT=all` | 14 min | `logs/pilot/<run>/` |
-| All of the above except new pilot sessions, in a scratch copy, compared with the committed results | | `make repro` | 17 min | `build/repro/`, verdict in `build/repro/report.md` |
+| All of the above except new pilot sessions, in a scratch copy, compared with the committed results | | `make repro` | 15–17 min | `build/repro/`, verdict in `build/repro/report.md` |
 
 Times are from recorded runs on an Apple M4 (10 cores), with Benchmark C using 4
 worker processes (`JOBS=4`); `make check` takes about 1.5 minutes.
