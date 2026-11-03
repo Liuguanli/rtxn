@@ -12,6 +12,28 @@ Result:   numbers and verdict; links to logs/runs/... and the report
 Next:     follow-up or open question
 ```
 
+## 2026-11-03 14:21  Tag v0.1.0: the version that the paper reports
+
+What: Annotated tag `v0.1.0` on `0cd2071` (clean tree), pushed to GitHub. This
+entry is committed after the tag, since a file cannot contain its own hash.
+
+Why: A fixed version that reviewers can check out and verify (`ARTIFACT.md`).
+
+Result: commit `0cd2071c167a50cae0f1f98b8d3e1a951e6624cb`, tree
+`41bebd911e7f0116de4631c5a559f50867918840`, tag object
+`5870f3facea2964e6b481e19cabeede9993bfd90`. Source archive:
+`git archive --format=tar --prefix=rtxn-v0.1.0/ v0.1.0 | shasum -a 256` gives
+`c7a1cbee6bf9f4f17c05a8f45f158c60f599c10cc09f775a95a9c36a91889424` (4,577,280
+bytes, Git 2.54.0), both here and in a fresh clone from GitHub. At this commit,
+`make check` passes locally (17 tests, 64 of 64 checks) and in CI (run 41571217586,
+Python 3.9 and 3.13). `make repro` passed at `e2317ba` (entry below); the two later
+commits, `a41a01e` and `0cd2071`, change only the logs, the documentation, and a
+docstring.
+
+Next: before submission, make the repository public or archive the tag elsewhere
+(author's decision); the paper's availability URL is
+`https://github.com/Liuguanli/rtxn`.
+
 ## 2026-11-03 14:15  Full reproduction at e2317ba, after the publication-gate fix
 
 What: `make repro` at `e2317ba` (clean tree), 13:59 to 14:14. It re-ran the running
