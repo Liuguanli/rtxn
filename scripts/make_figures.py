@@ -9,7 +9,8 @@
 
     uv run --script scripts/make_figures.py        (or: make figures)
 
-Writes figures/overhead.png and figures/workload.png, plus figures/manifest.json
+Writes figures/overhead.png and figures/scale.png (Figure 4), figures/workload.png
+and figures/dependents.png (Figure 5), plus figures/manifest.json
 with the SHA-256 of every input CSV and output PNG, which lets
 ``scripts/update_readme.py --check`` detect stale figures without matplotlib.
 The paper draws the same data with pgfplots, so the two never disagree on values.
@@ -29,15 +30,18 @@ import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
+from matplotlib.colors import LinearSegmentedColormap, to_hex, to_rgb  # noqa: E402
 from matplotlib.lines import Line2D  # noqa: E402
+from matplotlib.patches import Patch  # noqa: E402
 from matplotlib.ticker import NullLocator  # noqa: E402
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RESULTS = os.path.join(REPO, "results")
 FIGURES = os.path.join(REPO, "figures")
-INPUTS = ("overhead_repo_size.csv", "overhead_fanout.csv", "workload_conflict.csv",
-          "workload_agents.csv", "workload_timing.csv", "workload_false.csv",
-          "workload_raw.csv")
+INPUTS = ("overhead_repo_size.csv", "overhead_fanout.csv", "scale.csv", "pilot_runs.csv",
+          "workload_conflict.csv", "workload_agents.csv", "workload_timing.csv",
+          "workload_false.csv", "workload_deps.csv", "workload_grid.csv",
+          "workload_breakdown.csv", "workload_raw.csv")
 
 # Okabe-Ito palette, the same styles as the paper's pgfplots (rx, occ, ntf, nav, ser, rep).
 BLUE, VERMILION, ORANGE, GREEN, PURPLE = "#0072B2", "#D55E00", "#CF8F00", "#009E73", "#CC79A7"
@@ -60,14 +64,31 @@ STYLE: Dict[str, dict] = {
 STRATEGIES = (("serial", "serial", "serial"), ("naive", "naive", "naive Git"),
               ("occ", "occ", "MVCC+OCC"), ("notify", "notify", "OCC+notify (no repair)"),
               ("ctr", "ctr", "commit-time repair (CTR)"), ("reactive", "rtxn", "rtxn"))
+SHORT = {"serial": "serial", "naive": "naive Git", "occ": "MVCC+OCC", "notify": "OCC+notify",
+         "ctr": "CTR", "reactive": "rtxn"}
+BACKENDS = (("sqlite", "SQLite", BLUE, "o"), ("postgresql", "PostgreSQL", PURPLE, "s"))
 UP, DOWN = "\u2191", "\u2193"
 P_TRUE, P_FALSE = r"$p_{\mathrm{true}}$", r"$p_{\mathrm{false}}$"
 Table = Dict[str, List[float]]
 
 
+def tint(color: str, share: float) -> str:
+    """``color`` mixed with white, like xcolor's ``color!share``."""
+    return to_hex([share * c + (1 - share) for c in to_rgb(color)])
+
+
+TASK, WASTED, REPAIRED = "#C7C7C7", tint(VERMILION, 0.8), tint(BLUE, 0.75)
+HEAT = LinearSegmentedColormap.from_list("heat", ["white", tint(BLUE, 0.55)])
+
+
+def import_repo() -> None:
+    if REPO not in sys.path:
+        sys.path.insert(0, REPO)
+
+
 def workload_setup() -> Tuple[int, object]:
     """Number of seeds in the raw results and the default configuration of Benchmark C."""
-    sys.path.insert(0, REPO)
+    import_repo()
     from bench.workload import BASE
 
     with open(os.path.join(RESULTS, "workload_raw.csv"), newline="", encoding="utf-8") as handle:
@@ -75,9 +96,13 @@ def workload_setup() -> Tuple[int, object]:
     return len(seeds), BASE
 
 
-def load(name: str) -> Table:
+def records(name: str) -> List[Dict[str, str]]:
     with open(os.path.join(RESULTS, name), newline="", encoding="utf-8") as handle:
-        rows = list(csv.DictReader(handle))
+        return list(csv.DictReader(handle))
+
+
+def load(name: str) -> Table:
+    rows = records(name)
     return {column: [float(row[column]) for row in rows] for column in rows[0]}
 
 
@@ -161,6 +186,53 @@ def overhead_figure(path: str) -> None:
     plt.close(fig)
 
 
+def scale_figure(path: str) -> None:
+    import_repo()
+    from bench.scale import llm_pace
+
+    rows = records("scale.csv")
+    pace = llm_pace(os.path.join(RESULTS, "pilot_runs.csv"))
+    agents = sorted({int(r["agents"]) for r in rows})
+    present = [b for b in BACKENDS if any(r["backend"] == b[0] for r in rows)]
+    fig, (left, right) = plt.subplots(1, 2, figsize=(8.0, 3.0))
+    width = 0.8 / len(present)
+    calls, waits = [], []
+    for i, (key, label, color, marker) in enumerate(present):
+        mine = {int(r["agents"]): r for r in rows if r["backend"] == key}
+        ks = sorted(mine)
+        calls += [float(mine[k]["calls_per_s"]) for k in ks]
+        left.plot(ks, [float(mine[k]["calls_per_s"]) for k in ks], color=color, marker=marker,
+                  ms=4.2, lw=1.6, label=label, zorder=5)
+        xs = [j + (i - (len(present) - 1) / 2) * width for j, k in enumerate(agents) if k in mine]
+        heights = [100 * float(mine[k]["acquire_share"]) for k in agents if k in mine]
+        waits += heights
+        right.bar(xs, heights, width=0.9 * width, color=color, zorder=3)
+        for x, h in zip(xs, heights):
+            if h >= 10:
+                right.text(x, h + 1.2, f"{h:.0f}", ha="center", va="bottom", fontsize=7,
+                           color="#404040")
+    demand = [pace * k for k in agents]
+    left.plot(agents, demand, color="#8C8C8C", ls=DASHED, lw=1.2, zorder=4,
+              label=f"LLM demand ({pace:.2f} calls/s per agent, the pilot's pace)")
+    left.text(agents[-1], demand[-1] + 7, "LLM demand", ha="right", va="bottom", fontsize=7.5,
+              color="#666666")
+    left.set_xscale("log", base=2)
+    ticks(left, "x", agents, [str(k) for k in agents])
+    left.set_ylim(0, max(230, 1.1 * max(calls)))
+    style_axes(left, f"(c) throughput {UP}", "agent processes", "tool calls/s")
+    ticks(right, "x", range(len(agents)), [str(k) for k in agents])
+    right.tick_params(axis="x", length=0)
+    right.set_ylim(0, max(80, 1.12 * max(waits)))
+    style_axes(right, f"(d) waiting for the store's write lock {DOWN}", "agent processes",
+               "% of call time")
+    handles, labels = left.get_legend_handles_labels()
+    fig.legend(handles, labels, loc="lower center", ncol=3, frameon=False,
+               columnspacing=1.8, handlelength=2.4)
+    fig.tight_layout(rect=(0, 0.09, 1, 1), w_pad=2.0)
+    fig.savefig(path, dpi=200, metadata={"Software": None})
+    plt.close(fig)
+
+
 def strategy_lines(ax, table: Table, metric: str, keep: Sequence[str]) -> List[List[float]]:
     return [plot(ax, table["x"], table[f"{name}_{metric}"], key)
             for name, key, _ in STRATEGIES if name in keep]
@@ -233,6 +305,106 @@ def workload_figure(path: str) -> None:
     plt.close(fig)
 
 
+def breakdown_panel(ax) -> None:
+    """Stacked task, wasted, and repair calls per strategy at the largest k."""
+    rows = records("workload_breakdown.csv")
+    k = max(int(r["deps"]) for r in rows)
+    by = {r["strategy"]: r for r in rows if int(r["deps"]) == k}
+    order = [name for name, _, _ in STRATEGIES]
+    ys = list(range(len(order)))
+    lefts = [0.0] * len(order)
+    for part, color in (("task", TASK), ("wasted", WASTED), ("repair", REPAIRED)):
+        widths = [float(by[s][part]) for s in order]
+        ax.barh(ys, widths, left=lefts, height=0.62, color=color, zorder=3)
+        lefts = [a + b for a, b in zip(lefts, widths)]
+    for y, s in zip(ys, order):
+        note = f"{float(by[s]['calls']):.0f}"
+        if float(by[s]["success"]) < 100:
+            note += f"   {100 - float(by[s]['success']):.0f}% wrong"
+        ax.text(lefts[y] + 6, y, note, va="center", fontsize=7.5,
+                color=VERMILION if "wrong" in note else "#262626")
+    ax.set_yticks(ys)
+    ax.set_yticklabels([SHORT[s] for s in order])
+    ax.tick_params(axis="y", length=0)
+    ax.invert_yaxis()
+    ax.set_xlim(0, max(460, 1.35 * max(lefts)))
+    style_axes(ax, f"(f) tool calls per run at k = {k} {DOWN}", "tool calls")
+    ax.grid(axis="y", visible=False)
+    ax.grid(axis="x", color="#E6E6E6", lw=0.6)
+
+
+def heat_panel(ax, metric: str, title: str, ylabel: str) -> None:
+    """rtxn's saving over CTR in percent, per dependent files k and provider work."""
+    rows = records("workload_grid.csv")
+    xs = sorted({float(r["x"]) for r in rows})
+    ys = sorted({float(r["y"]) for r in rows})
+    cell = {(float(r["x"]), float(r["y"])):
+            100 * (float(r[f"ctr_{metric}"]) - float(r[f"reactive_{metric}"]))
+            / float(r[f"ctr_{metric}"]) for r in rows}
+    matrix = [[cell[(x, y)] for x in xs] for y in ys]
+    ax.imshow(matrix, cmap=HEAT, vmin=0, vmax=40, origin="lower", aspect="auto")
+    for i, row in enumerate(matrix):
+        for j, value in enumerate(row):
+            ax.text(j, i, f"{value:.0f}" if round(value) else "0", ha="center", va="center",
+                    fontsize=7.5, color="#1A1A1A")
+    ticks(ax, "x", range(len(xs)), [f"{x:g}" for x in xs])
+    ticks(ax, "y", range(len(ys)), [f"{y:g}".replace("0.", ".", 1) for y in ys])
+    ax.tick_params(length=0)
+    ax.set_title(title, fontsize=9, fontweight="bold", pad=5)
+    ax.set_xlabel("dependent files k")
+    if ylabel:
+        ax.set_ylabel(ylabel)
+    for spine in ax.spines.values():
+        spine.set_color("#BFBFBF")
+
+
+def dependents_figure(path: str) -> None:
+    deps = load("workload_deps.csv")
+    fig, grid = plt.subplots(2, 3, figsize=(9.2, 5.9))
+    breakdown_panel(grid[0][0])
+    kx = (1, 2, 4, 8, 16)
+
+    ax = grid[0][1]
+    waste_panel(ax, deps, f"(g) wasted calls {DOWN}", "dependent files k", -5, 90)
+    ax.set_xscale("log", base=2)
+    ticks(ax, "x", kx, [str(k) for k in kx])
+
+    ax = grid[0][2]
+    series = strategy_lines(ax, deps, "makespan", ("naive", "occ", "notify", "ctr", "reactive"))
+    style_axes(ax, f"(h) makespan (rounds) {DOWN}", "dependent files k")
+    ylimits(ax, 25, 95, series)
+    ax.set_xscale("log", base=2)
+    ticks(ax, "x", kx, [str(k) for k in kx])
+
+    heat_panel(grid[1][0], "calls", "(i) calls saved vs. CTR (%)",
+               "provider work (timing factor)")
+    heat_panel(grid[1][1], "makespan", "(j) rounds saved vs. CTR (%)", "")
+
+    legend = grid[1][2]
+    legend.axis("off")
+    handles = [Line2D([], [], **STYLE[key], label=label) for name, key, label in STRATEGIES
+               if name != "serial"]
+    handles.append(Line2D([], [], **STYLE["ctr_repair"], label="repair calls of CTR"))
+    handles.append(Line2D([], [], **STYLE["repair"], label="repair calls of rtxn"))
+    handles += [Patch(color=TASK, label="(f) task calls"),
+                Patch(color=WASTED, label="(f) wasted calls"),
+                Patch(color=REPAIRED, label="(f) repair calls")]
+    legend.legend(handles=handles, loc="upper left", frameon=False, handlelength=2.6,
+                  borderaxespad=0.0, labelspacing=0.36, fontsize=7.8)
+    seeds, base = workload_setup()
+    legend.text(0.02, -0.06,
+                f"Scripted agents; means of {seeds} seeds; N = {base.agents},\n"
+                f"{P_TRUE} = {base.p_true:g}, {P_FALSE} = {base.p_false:g}; (f\u2013h) timing "
+                f"factor {base.timing:g}.\n"
+                f"CTR and rtxn waste no calls (lines at 0).\n"
+                f"(i, j): 100 \u00d7 (CTR \u2212 rtxn) / CTR.",
+                transform=legend.transAxes, fontsize=7.5, color="#404040", va="bottom",
+                linespacing=1.45)
+    fig.tight_layout(h_pad=1.8, w_pad=1.6)
+    fig.savefig(path, dpi=200, metadata={"Software": None})
+    plt.close(fig)
+
+
 def main() -> None:
     plt.rcParams.update({
         "font.family": "DejaVu Sans", "font.size": 8.5, "axes.labelsize": 8.5,
@@ -243,7 +415,9 @@ def main() -> None:
     })
     os.makedirs(FIGURES, exist_ok=True)
     outputs: List[Tuple[str, str]] = []
-    for name, draw in (("overhead.png", overhead_figure), ("workload.png", workload_figure)):
+    for name, draw in (("overhead.png", overhead_figure), ("scale.png", scale_figure),
+                       ("workload.png", workload_figure),
+                       ("dependents.png", dependents_figure)):
         path = os.path.join(FIGURES, name)
         draw(path)
         outputs.append((f"figures/{name}", sha256(path)))

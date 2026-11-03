@@ -5,7 +5,7 @@
     python3 scripts/update_readme.py --check    # exit 1 if anything is stale (CI)
 
 The block holds the tables and key numbers of the paper's Section 5 (stress cases,
-Benchmarks A to C, and the LLM pilot), all computed from results/, and the result of
+Benchmarks A to D, and the LLM pilot), all computed from results/, and the result of
 re-running the Benchmark C outcome checker on workload_raw.csv. ``--check`` also
 compares figures/manifest.json with the CSV and PNG files, so CI detects stale
 figures without matplotlib. Standard library only.
@@ -38,6 +38,7 @@ STRESS_VARIANTS = {"reactive": "**rtxn**", "reactive-r1": "rtxn, repair budget 1
                    "ctr": "commit-time repair", "occ": "MVCC+OCC",
                    "fix": "**rtxn**, B fixes its patch", "fallback": "rtxn, B restarts"}
 DEPENDENCIES = {"dep": "true", "unrelated": "false", "none": "none"}
+STORES = {"sqlite": "SQLite", "postgresql": "PostgreSQL"}
 # A pilot.csv cell: "mean [min-max]", or "mean" alone when all runs agree.
 SPAN = re.compile(r"^(-?\d+(?:\.\d+)?)(?: \[(-?\d+(?:\.\d+)?)-(-?\d+(?:\.\d+)?)\])?$")
 logger = logging.getLogger("update_readme")
@@ -45,6 +46,7 @@ Numbers = Dict[str, float]
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, REPO)
+from bench import scale  # noqa: E402
 from bench.workload import BASE, STRATEGIES, check  # noqa: E402
 from rtxn.agent_config import COPILOT_TOOLS  # noqa: E402
 
@@ -93,15 +95,26 @@ def files(value: float) -> str:
 def machine() -> str:
     m = table("machine.csv")[0]
     git = m["git"].replace("git version ", "")
+    servers = sorted({r["version"] for r in table("scale.csv") if r["backend"] != scale.SQLITE})
     return (f"{m['cpu']} ({m['cores']} cores), {m['os']}, Python {m['python']}, "
-            f"Git {git}, SQLite {m['sqlite']}")
+            f"Git {git}, SQLite {m['sqlite']}" + "".join(f", {v}" for v in servers))
+
+
+def joined(parts: Sequence[str]) -> str:
+    return parts[0] if len(parts) == 1 else ", ".join(parts[:-1]) + " and " + parts[-1]
+
+
+def saving(row: Numbers, metric: str) -> float:
+    """rtxn's saving over commit-time repair, in percent of commit-time repair's value."""
+    return 100 * (row[f"ctr_{metric}"] - row[f"reactive_{metric}"]) / row[f"ctr_{metric}"]
 
 
 def overhead_section() -> List[str]:
     size, fanout = numbers("overhead_repo_size.csv"), numbers("overhead_fanout.csv")
     reps_a = len({row["rep"] for row in table("overhead_repo_size_raw.csv")})
     reps_b = len({row["rep"] for row in table("overhead_fanout_raw.csv")})
-    lines = ["### Overhead of the transaction layer (Benchmarks A and B, paper §5.2, Fig. 4)",
+    lines = ["### Overhead of the transaction layer (Benchmarks A and B, paper §5.2, "
+             "Fig. 4 a, b)",
              "",
              "![Benchmarks A and B: latency of each operation versus repository size, and "
              "time to find the affected transactions versus active transactions]"
@@ -146,6 +159,107 @@ def overhead_section() -> List[str]:
     return lines
 
 
+SCALE_COLUMNS = (
+    ("tool calls/s", lambda r: f"{r['calls_per_s']:.0f}"),
+    ("median call (ms)", lambda r: ms(r["p50_ms"])),
+    ("median `begin` (ms)", lambda r: ms(r["begin_p50_ms"])),
+    ("waiting for the write lock (% of call time)",
+     lambda r: f"{100 * r['acquire_share']:.0f}"),
+    ("publications in the window", lambda r: count(r["publications"])),
+    ("median publication (s)", lambda r: f"{r['publish_p50_ms'] / 1000:.1f}"),
+    ("notified transactions", lambda r: count(r["notified"])),
+)
+
+
+def scale_section() -> List[str]:
+    rows = table("scale.csv")
+    stores = [b for b in STORES if any(r["backend"] == b for r in rows)]
+    agents = sorted({int(r["agents"]) for r in rows})
+    get = {(r["backend"], int(r["agents"])): {k: float(v) for k, v in r.items()
+                                               if k not in ("backend", "version")}
+           for r in rows}
+    pace = scale.llm_pace(os.path.join(RESULTS, "pilot_runs.csv"))
+    reps = sorted({count(get[key]["reps"]) for key in get})
+    cores = table("machine.csv")[0]["cores"]
+    per_txn = 1 + scale.READS + scale.READS // scale.SEARCH_EVERY + scale.WRITES + 2
+    one, top = agents[0], agents[-1]
+    knee = 16 if 16 in agents else agents[len(agents) // 2]
+    near = agents[-2] if len(agents) > 1 else top
+    first = scale.SQLITE if scale.SQLITE in stores else stores[0]
+
+    def cell(k: int, fmt, unit: str = "") -> str:
+        return " / ".join(fmt(get[(b, k)]) for b in stores) + unit
+
+    calls_s, call_ms, begin_ms, wait, pubs, pub_s, _ = (fmt for _, fmt in SCALE_COLUMNS)
+    calm = max(100 * get[(first, k)]["acquire_share"] for k in agents if k <= near)
+    told = [get[key]["notified"] for key in get]
+    quiet = [str(k) for k in agents if k > knee
+             and all(get[(b, k)]["notified"] == 0 for b in stores)]
+    done = max(get[(b, top)]["txns"] for b in stores)
+    per_process = [get[(b, top)]["calls"] / top for b in stores]
+    ratios = [get[(b, top)]["calls_per_s"] / (pace * top) for b in stores]
+    peak = {b: max(agents, key=lambda k: get[(b, k)]["calls_per_s"]) for b in stores}
+
+    header = ["agent processes"] + [name for name, _ in SCALE_COLUMNS] + ["LLM demand (calls/s)"]
+    lines = ["### Concurrent agent processes (Benchmark D, paper §5.2, Fig. 4 c, d)", "",
+             "![Benchmark D: tool calls per second and the share of call time spent waiting "
+             "for the store's write lock versus agent processes, on SQLite and PostgreSQL]"
+             "(figures/scale.png)", "",
+             f"Benchmark D: K agent processes share one gateway, one {scale.FILES:,}-module "
+             f"repository, and one metadata store. Each repeats a transaction without think "
+             f"time: `begin`, {scale.READS} reads with a search after every "
+             f"{scale.SEARCH_EVERY}, {scale.WRITES} writes, a poll for notifications (and "
+             f"`refresh` if any arrived), and `abort`. A publisher commits a "
+             f"{scale.PUBLISH_FILES}-file change through the coordinator every "
+             f"{scale.PUBLISH_EVERY:g} s. A call, transaction, or publication counts if it "
+             f"starts and ends inside the {scale.FULL.window:g}-s window that follows a "
+             f"{scale.FULL.warmup:g}-s warm-up after all processes start; each value is the "
+             f"median of "
+             f"{' or '.join(reps)} runs. Cells give {' / '.join(STORES[b] for b in stores)}. "
+             f"LLM demand is K agents calling at the pilot's pace of {pace:.2f} calls/s "
+             f"(agent B's calls over its active session time in `results/pilot_runs.csv`).",
+             "",
+             "| " + " | ".join(header) + " |", "|" + "---:|" * len(header)]
+    for k in agents:
+        cells = [str(k)] + [cell(k, fmt) for _, fmt in SCALE_COLUMNS] + [f"{pace * k:.1f}"]
+        lines.append("| " + " | ".join(cells) + " |")
+    lines += [
+        "",
+        f"* Throughput rises from {cell(one, calls_s)} tool calls/s with one process to "
+        f"{cell(knee, calls_s)} with {knee}, then flattens: {cell(near, calls_s)} with "
+        f"{near} and {cell(top, calls_s)} with {top} (peak at "
+        f"{' / '.join(str(peak[b]) for b in stores)} processes). Through {near} processes, "
+        f"{STORES[first]} calls wait at most {calm:.0f}% of their time for the write lock, "
+        f"while `begin`'s worktree checkout slows from {cell(one, begin_ms, ' ms')} with one "
+        f"process to {cell(knee, begin_ms, ' ms')} with {knee}. The processes share "
+        f"{cores} cores with Git and the store; we did not profile the plateau.",
+        f"* At {top} processes, calls wait for the write lock {cell(top, wait, '%')} of their "
+        f"time and the median call takes {cell(top, call_ms, ' ms')}, against "
+        f"{cell(one, call_ms, ' ms')} with one process. Every metadata write takes one "
+        f"store-wide lock (SQLite `BEGIN IMMEDIATE`; a transaction-scoped PostgreSQL advisory "
+        f"lock), so more processes need a finer-grained lock.",
+        f"* The publisher's median commit slows from {cell(one, pub_s, ' s')} with one "
+        f"process to {cell(top, pub_s, ' s')} with {top}, and the window holds "
+        f"{cell(one, pubs)} publications with one process but {cell(top, pubs)} with {top}. "
+        f"Per window, the median number of notified transactions ranges from "
+        f"{count(min(told))} to {count(max(told))}"
+        + (f" and is 0 at {joined(quiet)} processes, so these points load the call path "
+           f"rather than `refresh`" if quiet else "")
+        + ". Every run is in `results/scale_raw.csv`.",
+        f"* At {top} processes, `begin` alone takes "
+        f"{cell(top, lambda r: format(r['begin_p50_ms'] / 1000, '.1f'), ' s')}, and the "
+        f"median run completes {count(done) if done else 'no'} whole transaction"
+        f"{'' if done == 1 else 's'} inside the window: each process issues about "
+        f"{min(per_process):.0f} to {max(per_process):.0f} calls there, the length of one "
+        f"transaction ({per_txn} calls without `refresh`). Throughput at {top} thus counts "
+        f"about one transaction per process, not a steady state.",
+        f"* At the pilot's pace, {top} LLM agents would issue {pace * top:.1f} calls/s, "
+        f"{min(ratios):.1f} to {max(ratios):.1f} times fewer than the stores served to {top} "
+        f"processes. The scripted agents never think, so each loads the layer far more than "
+        f"an LLM agent would; all numbers come from one machine and one repository."]
+    return lines
+
+
 def workload_section() -> Tuple[List[str], List[str]]:
     sweeps = {name: numbers(f"workload_{name}.csv")
               for name in ("conflict", "agents", "timing", "false")}
@@ -154,12 +268,13 @@ def workload_section() -> Tuple[List[str], List[str]]:
     seeds = len({row["seed"] for row in raw})
     conflict = sweeps["conflict"]
     default = next(r for r in conflict if r["x"] == BASE.p_true)
-    lines = ["### Coordination strategies (Benchmark C, paper §5.3, Fig. 5)", "",
+    lines = ["### Coordination strategies (Benchmark C, paper §5.3, Fig. 5 a\u2013e)", "",
              f"![Benchmark C: correct tasks, wasted calls, and makespan of "
              f"{WORDS.get(len(STRATEGIES), len(STRATEGIES))} "
              f"coordination strategies](figures/workload.png)", "",
              f"Default configuration: N = {BASE.agents} agents, p_true = {BASE.p_true:g}, "
-             f"p_false = {BASE.p_false:g}, timing factor {BASE.timing:g}; mean of {seeds} "
+             f"p_false = {BASE.p_false:g}, timing factor {BASE.timing:g}, k = {BASE.deps} "
+             f"dependent file per consumer; mean of {seeds} "
              f"seeds. Makespan is in rounds (one tool call per agent per round); for serial "
              f"execution it is the total number of calls.", "",
              "| strategy | correct tasks (%) | tool calls | wasted calls | repair calls "
@@ -191,8 +306,8 @@ def workload_section() -> Tuple[List[str], List[str]]:
                       for r in every)
     extra_repair = max(r["ctr_repair"] - r["reactive_repair"] for r in every)
     extra_rounds = max(r["ctr_makespan"] - r["reactive_makespan"] for r in every)
-    kept = min(100 * (r["occ_calls"] - r["ctr_calls"]) / (r["occ_calls"] - r["reactive_calls"])
-               for r in every if r["occ_calls"] > r["reactive_calls"])
+    kept = [100 * (r["occ_calls"] - r["ctr_calls"]) / (r["occ_calls"] - r["reactive_calls"])
+            for r in every if r["occ_calls"] > r["reactive_calls"]]
     lines += [
         "",
         f"* As p_true grows from 0 to 1, naive Git's correct tasks fall from {max(naive):g}% "
@@ -210,10 +325,11 @@ def workload_section() -> Tuple[List[str], List[str]]:
         f"{count(crowd['naive_success'])}% of the tasks correctly.",
         f"* {robust}.",
         f"* Commit-time repair keeps the patch and repairs it only when commit reports a stale "
-        f"read. It already obtains at least {kept:.0f}% of rtxn's call savings over MVCC+OCC "
-        f"in every configuration; rtxn's early notification saves at most "
-        f"{extra_calls:.1f}% of the calls, {count(extra_repair)} repair calls, and "
-        f"{count(extra_rounds)} rounds of makespan on top of it.",
+        f"read. With one dependent file per consumer, it obtains {min(kept):.0f}\u2013"
+        f"{max(kept):.0f}% of rtxn's call savings over MVCC+OCC in each of the {len(kept)} "
+        f"configurations where rtxn saves calls, and uses at most {extra_calls:.1f}% more "
+        f"calls, {count(extra_repair)} more repair calls, and {count(extra_rounds)} more rounds "
+        f"than rtxn. With more dependent files, the gap grows (next section).",
         "",
         f"Outcome checker (`bench.workload.check`, re-run on `workload_raw.csv` by this "
         f"script): **{len(raw)} runs, {len(problems)} violation(s)**. It requires that every "
@@ -222,6 +338,78 @@ def workload_section() -> Tuple[List[str], List[str]]:
         f"rtxn and commit-time repair never restart a transaction and judge the relevance "
         f"of every notification correctly."]
     return lines, problems
+
+
+def dependents_section() -> List[str]:
+    rows = table("workload_breakdown.csv")
+    ks = sorted({int(r["deps"]) for r in rows})
+    lo, hi = ks[0], ks[-1]
+    get = {(int(r["deps"]), r["strategy"]): {k: float(v) for k, v in r.items()
+                                              if k != "strategy"} for r in rows}
+    sweep = {int(r["x"]): r for r in numbers("workload_deps.csv")}
+    grid = numbers("workload_grid.csv")
+    seeds = len({row["seed"] for row in table("workload_raw.csv")})
+
+    def arrow(strategy: str, metric: str) -> str:
+        a, b = (count(get[(k, strategy)][metric]) for k in (lo, hi))
+        return a if a == b else f"{a} \u2192 {b}"
+
+    def share(k: int) -> float:
+        r = sweep[k]
+        return 100 * (r["occ_calls"] - r["ctr_calls"]) / (r["occ_calls"] - r["reactive_calls"])
+
+    best = max(grid, key=lambda r: saving(r, "calls"))
+    late = [r for r in grid if r["y"] >= 2]
+    timings = sorted({r["y"] for r in grid})
+    naive = sorted({sweep[k]["naive_success"] for k in sweep}
+                   | {r["naive_success"] for r in grid})
+    others = min(min(r[f"{s}_success"] for s in STRATEGIES if s != "naive")
+                 for r in list(sweep.values()) + grid)
+    lines = ["### Many dependent files (Benchmark C, paper §5.3, Fig. 5 f\u2013j)", "",
+             "![Benchmark C with k dependent files per consumer: where each strategy's calls "
+             "go, wasted calls and makespan versus k, and rtxn's savings over commit-time "
+             "repair across k and provider timing](figures/dependents.png)", "",
+             f"Each consumer now writes k files that call the function it read (k = {BASE.deps} "
+             f"above); the rest of the configuration is the default. Cells give k = {lo} \u2192 "
+             f"{hi}, means of {seeds} seeds; tool calls include the wasted and repair calls.",
+             "",
+             "| strategy | tool calls | wasted calls | repair calls | makespan | "
+             "correct tasks (%) |",
+             "|---|---:|---:|---:|---:|---:|"]
+    for s in STRATEGIES:
+        lines.append(f"| {LABELS[s]} | {arrow(s, 'calls')} | {arrow(s, 'wasted')} | "
+                     f"{arrow(s, 'repair')} | {arrow(s, 'makespan')} | {arrow(s, 'success')} |")
+
+    def val(strategy: str, metric: str, k: int) -> str:
+        return count(get[(k, strategy)][metric])
+
+    lines += [
+        "",
+        f"* Under commit-time repair, a consumer learns of the API change at commit and "
+        f"migrates all k files; a notified rtxn consumer migrates only the files it has "
+        f"already written. From k = {lo} to {hi}, commit-time repair's repair calls grow from "
+        f"{val('ctr', 'repair', lo)} to {val('ctr', 'repair', hi)} and rtxn's from "
+        f"{val('reactive', 'repair', lo)} to {val('reactive', 'repair', hi)}; commit-time "
+        f"repair's makespan grows from {val('ctr', 'makespan', lo)} to "
+        f"{val('ctr', 'makespan', hi)} rounds, close to MVCC+OCC's "
+        f"{val('occ', 'makespan', hi)}, and rtxn's from {val('reactive', 'makespan', lo)} to "
+        f"{val('reactive', 'makespan', hi)}.",
+        f"* Commit-time repair's share of rtxn's call savings over MVCC+OCC falls from "
+        f"{share(lo):.0f}% at k = {lo} to {share(hi):.0f}% at k = {hi}. Serial execution's "
+        f"calls also grow with k: a provider that runs after a consumer migrates that "
+        f"consumer's k files.",
+        f"* Across k \u2208 {{{', '.join(str(k) for k in sorted(sweep))}}} and provider timing "
+        f"\u2208 {{{', '.join(f'{t:g}' for t in timings)}}}, rtxn needs up to "
+        f"{saving(best, 'calls'):.1f}% fewer calls and {saving(best, 'makespan'):.1f}% fewer "
+        f"rounds than commit-time repair (k = {int(best['x'])}, timing {best['y']:g}: providers "
+        f"publish early). When providers work two or four times longer, the savings are at "
+        f"most {max(saving(r, 'calls') for r in late):.1f}% and "
+        f"{max(saving(r, 'makespan') for r in late):.1f}%: consumers then publish first, and "
+        f"providers migrate their callers.",
+        f"* Correctness does not depend on k or timing: naive Git completes "
+        f"{'/'.join(f'{v:g}' for v in naive)}% of the tasks correctly and every other "
+        f"strategy {others:g}%. The outcome checker above covers these runs."]
+    return lines
 
 
 def checks(text: str) -> Tuple[int, int]:
@@ -432,8 +620,9 @@ def block() -> Tuple[str, List[str]]:
              "",
              f"Measured on {machine()}. Timings depend on the machine; counts (tool calls, "
              f"rounds, aborts, notifications, examined transactions) are deterministic, "
-             f"except in the LLM pilot.",
-             ""] + stress + [""] + overhead_section() + [""] + workload + [""] + pilot + [END]
+             f"except in Benchmark D's time window and the LLM pilot.",
+             ""] + stress + [""] + overhead_section() + [""] + scale_section() + [""] \
+        + workload + [""] + dependents_section() + [""] + pilot + [END]
     return "\n".join(lines), problems + more + most
 
 
