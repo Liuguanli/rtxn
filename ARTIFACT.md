@@ -2,27 +2,35 @@
 
 This repository holds the code, results, and logs behind Section 5 of *Beyond Abort
 and Retry: Database-Enforced Reactive Transactions for Collaborative AI Agents*. The
-version that the paper reports is the tag `v0.1.0`. [`LOG.md`](LOG.md) records the
+version that the paper reports is the tag `v0.2.0`. [`LOG.md`](LOG.md) records the
 tag's commit id and the SHA-256 of its source archive; a file cannot contain its own
 hash.
 
 ## Requirements
 
 * macOS or Linux with Python >= 3.9, Git >= 2.28, `make`, and `rsync` (for
-  `make repro`). The prototype uses only the Python standard library.
-* Optional: [uv](https://docs.astral.sh/uv/) for `make figures` (it installs the
-  pinned matplotlib), and the GitHub Copilot CLI with AI credits for new pilot
-  sessions (`make pilot`). No other check needs a network connection or a model.
+  `make repro`). The prototype uses only the Python standard library, except
+  psycopg 3 for its PostgreSQL store.
+* For Benchmark D, `make check-pg`, and `make repro`: PostgreSQL and
+  [uv](https://docs.astral.sh/uv/), which installs the pinned psycopg 3.2.13.
+  `make pg-start` starts a throwaway server in `/tmp/rtxn-pg` from the binaries in
+  `pg_config --bindir` (or in `PG_BIN`); to use another server, set `PG_URL`.
+* Optional: uv for `make figures` (it installs the pinned matplotlib), and the
+  GitHub Copilot CLI with AI credits for new pilot sessions (`make pilot`). Apart
+  from uv's first download of a pinned package, no check needs a network
+  connection or a model.
 
 The recorded runs used an Apple M4 (10 cores), macOS 26.5.2, Python 3.9.6, Git
-2.54.0, and SQLite 3.51.0. CI runs `make check` on Ubuntu 24.04 with Python 3.9 and
-3.13.
+2.54.0, SQLite 3.51.0, PostgreSQL 18.6, and psycopg 3.2.13. CI runs `make check`
+(SQLite only) on Ubuntu 24.04 with Python 3.9 and 3.13.
 
 ```bash
-git clone https://github.com/Liuguanli/rtxn && cd rtxn && git checkout v0.1.0
-git archive --format=tar --prefix=rtxn-v0.1.0/ v0.1.0 | shasum -a 256   # or sha256sum; compare with LOG.md
-make check    # about 1.5 minutes: 17 tests, smoke benchmarks, README check, example, stress cases
-make repro    # 15 to 17 minutes: everything below except new LLM sessions, compared with results/
+git clone https://github.com/Liuguanli/rtxn && cd rtxn && git checkout v0.2.0
+git archive --format=tar --prefix=rtxn-v0.2.0/ v0.2.0 | shasum -a 256   # or sha256sum; compare with LOG.md
+make check     # about 2 minutes: 21 tests, smoke benchmarks, README check, example, stress cases
+make pg-start  # a throwaway PostgreSQL server (make pg-stop removes it)
+make check-pg  # about 1.5 minutes: the tests, example, and stress cases on PostgreSQL
+make repro     # about 45 minutes: everything below except new LLM sessions, compared with results/
 ```
 
 `make repro` re-runs the experiments in `build/repro/`, leaves the committed files
@@ -33,7 +41,8 @@ them.
 
 ## Claims and how to check them
 
-Counts are deterministic except in new LLM sessions. Times are from the recorded runs.
+Counts are deterministic except in Benchmark D's time window and in new LLM sessions.
+Times are from the recorded runs.
 
 | Paper | Claim | Command | Expected output | Time |
 |---|---|---|---|---:|
@@ -43,14 +52,17 @@ Counts are deterministic except in new LLM sessions. Times are from the recorded
 | §4.3 | A commit validates with the hidden tests of a publication that has moved `main` but is not yet finalized | `python3 -B -m unittest tests.test_coordinator -v` | `OK`; the test prints no trace unless it fails | 1 s |
 | §4.2 | The fixed profile: the operator fixes identity and task; the ten tools; protected paths denied; a failing commit leaves `main` | `python3 -B -m unittest tests.test_mcp -v` | `Ran 3 tests ... OK` | 3 s |
 | §4.4 | The delta check notifies exactly the transactions that the full check does | `python3 -B -m unittest tests.test_deps -v` | `OK` (random histories) | 4 s |
-| §5.2, Figure 4 | The delta check stays under 15 ms from 1k to 64k files and takes 75 ms with 10,000 active transactions; both checks notify the same 1, 6, 66, and 687 transactions | `make repro` (or `make bench-overhead`) | counts match exactly; times vary by machine | 2.7 min |
-| §5.3, Figure 5 | 288 runs of six strategies: every strategy except naive Git produces the serial result; naive Git fails exactly the true dependencies; rtxn and commit-time repair never restart | `make repro` (or `make bench-workload`) | `288 runs, 0 violation(s)` | 14 min |
+| §4.4 | SQLite and PostgreSQL share one schema: on PostgreSQL the tests and the running example pass, and the stress cases give SQLite's results | `make check-pg` | `check-pg: stress results identical to results/stress.csv (SQLite)` | 1.4 min |
+| §5.2, Figure 4 (a, b) | The delta check stays at 12 to 15 ms from 1k to 64k files and takes 76 ms with 10,000 active transactions; both checks notify the same 1, 6, 66, and 687 transactions | `make repro` (or `make bench-overhead`) | counts match exactly; times vary by machine | 2.8 min |
+| §5.2, Figure 4 (c, d) | 1 to 64 agent processes on each store: throughput rises from about 50 to about 190 tool calls/s and flattens above 16 processes; at 64, calls wait for the write lock 37% (SQLite) and 73% (PostgreSQL) of their time | `make repro` (or `make bench-scale`) | `results/scale.csv`; the report lists every column as a ratio, since speed sets the counts in the 8-s window | 9 min |
+| §5.3, Figure 5 (a–e) | 648 runs of six strategies: every strategy except naive Git produces the serial result; naive Git fails exactly the true dependencies; rtxn and commit-time repair never restart | `make repro` (or `make bench-workload`) | `648 runs, 0 violation(s)`; the `workload_*.csv` counts match exactly | 32 min |
+| §5.3, Figure 5 (f–j) | From 1 to 16 dependent files per consumer, CTR's repair calls grow from 11 to 70 and rtxn's from 8 to 32, and CTR's share of rtxn's saving over OCC falls from 95% to 15%; rtxn needs up to 22% fewer calls and 39% fewer rounds than CTR when providers publish early | the same run | `workload_deps.csv`, `workload_grid.csv`, `workload_breakdown.csv` match exactly | |
 | §5.4, Table 3 | 21 of 21 pair runs published correct code; all 309 tool calls in the 43 sessions were gateway calls; the bypass session left `main` at S0 | `make pilot-summary` | `results/pilot*.csv` and `results/pilot_traces.md` unchanged; `problems` is `none` in every row of `results/pilot_runs.csv` | 0.1 s |
 
-`make bench-overhead`, `make bench-workload`, `make stress`, and `make pilot-summary`
-overwrite files in `results/`. Prefer `make repro`; otherwise use `git diff` to
-compare and `git checkout results/` to restore. [`README.md`](README.md#results)
-shows the tables generated from `results/`.
+`make bench-overhead`, `make bench-workload`, `make bench-scale`, `make stress`, and
+`make pilot-summary` overwrite files in `results/`. Prefer `make repro`; otherwise
+use `git diff` to compare and `git checkout results/` to restore.
+[`README.md`](README.md#results) shows the tables generated from `results/`.
 
 ## The fixed agent profile
 
@@ -103,8 +115,11 @@ without that directory. LLM sessions are not deterministic: expect correct code 
 
 ## Limitations
 
-* The running example, the stress cases, and Benchmarks A to C use scripted agents;
+* The running example, the stress cases, and Benchmarks A to D use scripted agents;
   their call counts are those of the scripts.
+* Benchmark D runs on one machine, with agents that never pause to think. Every
+  metadata write takes one store-wide lock, which dominates at 64 processes, and
+  we did not profile the plateau above 16 processes.
 * The pilot covers one model, one harness, one task, and a forced schedule, with
   three runs per cell. It shows feasibility, not cost differences.
 * All processes run as one operating-system user. The profile above restricts what

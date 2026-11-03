@@ -12,6 +12,129 @@ Result:   numbers and verdict; links to logs/runs/... and the report
 Next:     follow-up or open question
 ```
 
+## 2026-11-03 22:00  Full reproduction at df25a10: PASS after fixing the compare's key
+
+What: `make repro` at `df25a10` on a clean tree, 21:06 to 21:51 (44.4 min): example
+9.2 s, stress 13.7 s, Benchmarks A and B 166 s, Benchmark C 32.6 min, Benchmark D
+8.7 min, pilot summary 0.2 s (runs `20261103T100628Z-repro-example` to
+`20261103T105054Z-repro-compare`; logs committed in `79af7da`).
+
+Why: Every count that `v0.2.0` reports should be reproduced from a clean tree.
+
+Result: Benchmark C printed `648 runs, 0 violation(s)`, but the first verdict was
+FAIL, with 20 problems, all in `workload_breakdown.csv`. The compare keys a file
+without an entry in `KEYS` by its first column; `97bf0cc` made `deps` the first
+column of that file, so the six strategies at each k collided. `cmp` showed the
+regenerated file byte-identical to `results/`. `342b1f6` keys the file by deps and
+strategy, fails with one message when a key repeats, and adds
+`tests/test_compare.py`, which fails on the old script. The fixed compare on the same
+outputs (run `20261103T105458Z-repro-compare`): **PASS**. Every count matches,
+including all 648 Benchmark C runs (11,664 cells), the 7 rows of the stress cases,
+and the 22 pilot runs. Median timing ratios per file are 0.96 to 1.07; single raw
+timings range from 0.43 to 3.78 times. In Benchmark D, calls/s is 0.97 to 1.13 times
+the committed value; the medians of notifications, deltas, and refreshes per 8-s
+window are 0 to 3 and differ by up to three between the two runs. Between `df25a10`
+and `v0.2.0`, the experiment code changes only in `bench/scale.py`, which names its
+two timing settings (same values) and gains `llm_pace()` for the figures.
+`make check` with the README and figure changes: 21 tests and 64 checks pass in
+114 s.
+
+Next: commit the figures and documents, run `make check-pg`, and tag `v0.2.0`.
+
+## 2026-11-03 21:40  README: figures and sections for Benchmark D and dependent files
+
+What: `scripts/make_figures.py` draws two more README figures from `results/`, with
+the paper's panel letters. `figures/scale.png` (Benchmark D): (c) tool calls/s per
+store against the demand of LLM agents at the pilot's pace, and (d) the share of call
+time spent waiting for the store's write lock. `figures/dependents.png` (Benchmark C,
+1 to 16 dependent files per consumer): (f) task, wasted, and repair calls per
+strategy at k = 16; (g) wasted and repair calls and (h) makespan versus k; (i, j)
+rtxn's saving over CTR in calls and rounds over k x provider timing.
+`scripts/update_readme.py` adds a table and findings for each, computed from the CSV
+files, and `make check-readme` fails if they are stale. README, ARTIFACT, and
+`rtxn/README.md` now describe the PostgreSQL store, `make check-pg`, and Benchmark D.
+`make repro` now stops at once if no PostgreSQL server runs, instead of after
+Benchmark C.
+
+Why: The README should show every result that the paper reports, from the same files.
+
+Result: Every number in the new sections matches `results/` and the paper. Writing
+them exposed a caveat that the paper's numbers do not show: with 64 processes,
+`begin` alone takes 2.7 s (SQLite) and 2.8 s (PostgreSQL), and each process issues
+23 to 24 calls in the 8-s window, about one transaction. The 64-process point thus
+counts roughly one transaction per process, not a steady state; the README says so.
+
+Next: a full `make repro`, then tag `v0.2.0`.
+
+## 2026-11-03 21:05  Paper: Figure 4 (c, d) and Figure 5 (f-j)
+
+What: `make sync-paper` copied `scale.csv` and `workload_{deps,grid,breakdown}.csv`
+to the paper. Figure 4 gains (c) throughput and (d) lock-wait share per store;
+Figure 5 gains a second row: (f) calls per run at k = 16, (g) wasted and repair
+calls and (h) makespan versus k, and (i, j) rtxn's saving over CTR. Section 5 was
+shortened to keep the body within 8 pages.
+
+Why: The two questions that the earlier results left open: does the metadata store
+limit concurrency (Benchmark D), and when does early notification beat commit-time
+repair (k sweep and grid)?
+
+Result: The paper builds: 10 pages, body ending on page 8, no overfull boxes or
+undefined references; `make check-paper` reports its CSV files up to date.
+
+## 2026-11-03 21:03  Benchmark C rerun on a clean tree; version label without a comma
+
+What: `make bench-workload` at `f335c20` (run `20261103T083921Z-bench-workload`, 3
+seeds, 4 jobs, 31.7 min, clean tree). `rtxn.pgstore.server_version()` now returns
+"PostgreSQL 18.6 with psycopg 3.2.13" (`124d281`).
+
+Why: The 18:27 results came from an uncommitted tree, before the worktree-race and
+transaction-id fixes. The paper's plots read `results/*.csv` with pgfplots, which
+splits fields at every comma, even inside quotes, so the old label added a column.
+
+Result: `648 runs, 0 violation(s)`. Calls, waste, repair, rounds, and correct tasks
+are identical to the 18:27 run; only `wall_s` and `validation_s` moved (rtxn's wall
+time is 0.84 to 1.00 times OCC's). `results/scale.csv` was relabelled; its
+measurements are unchanged.
+
+## 2026-11-03 19:39  Benchmarks A and B rerun; call breakdown at 16 dependent files
+
+What: `make bench-overhead` at `97bf0cc` (run `20261103T083552Z-bench-overhead`,
+171.5 s, clean tree). `workload_breakdown.csv` gains rows for k = 16, recomputed
+from `workload_raw.csv` (`97bf0cc`).
+
+Why: The store (now shared with PostgreSQL) and `begin` (now taking the worktree
+lock) changed after the last run of Benchmarks A and B. The breakdown at k = 16
+shows where commit-time repair and rtxn differ most.
+
+Result: Medians moved within run-to-run noise: the delta check stays at 12 to 15 ms,
+and takes 76 ms with 10,000 active transactions. At k = 16, every strategy does 263
+task calls; OCC wastes 77, notify+restart 51; CTR spends 70 repair calls and rtxn 32;
+naive Git leaves 25% of tasks wrong.
+
+## 2026-11-03 19:35  Benchmark D: 1 to 64 agent processes on SQLite and PostgreSQL
+
+What: `make bench-scale` at `4be18c5` (run `20261103T082200Z-bench-scale`, 8.8 min,
+clean tree): 7 process counts x 2 stores x 3 repetitions. Each process runs
+transactions back to back (begin, 16 reads, 2 searches, 2 writes, a poll, a refresh
+if notified, an abort) while a publisher commits a 10-file change every 0.5 s;
+calls count in an 8-s window after a 2-s warm-up.
+
+Why: Both stores run metadata writes one at a time (Section 4.4). This measures what
+that simple choice costs as agents are added, and whether a server DBMS changes it.
+
+Result: Medians of 3 (SQLite / PostgreSQL). Throughput: 54 / 51 tool calls/s with one
+process, 179 / 183 with 16, 190 / 198 with 32, 194 / 184 with 64. Through 32
+processes, SQLite calls wait at most 8% of their time for the write lock; at 64,
+37% / 73%, and the median call takes 96 / 189 ms (13 / 14 ms alone). `begin`'s
+checkout slows from 89 / 95 ms to 691 / 627 ms at 16. The publisher's commit slows
+from 0.6 / 0.7 s to 3.0 / 2.5 s, so publications per window fall from 9 / 7 to 1 / 1,
+and the median run at 32 and 64 notifies no transaction. At the pilot's pace (0.31
+calls/s per agent), 64 LLM agents would issue 20 calls/s, about a tenth of either
+store's throughput. No PostgreSQL schema was left over.
+
+Next: The plateau above 16 processes is not profiled; more agents need a split write
+lock.
+
 ## 2026-11-03 19:20  Benchmark D found a Git worktree race; fix and regression tests
 
 What: The first full `make bench-scale` (run `20261103T075838Z-bench-scale`, tree
