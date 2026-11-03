@@ -1,0 +1,43 @@
+    sqlite K=1   rep=0:    54.6 calls/s, p50   12.4 ms, p99    98.3 ms, lock 2%+4%, 8 pubs
+postgresql K=1   rep=0:    49.4 calls/s, p50   13.8 ms, p99   144.3 ms, lock 3%+3%, 7 pubs
+    sqlite K=2   rep=0:    98.5 calls/s, p50   13.1 ms, p99   142.8 ms, lock 2%+4%, 8 pubs
+postgresql K=2   rep=0:    89.1 calls/s, p50   14.7 ms, p99   147.6 ms, lock 3%+3%, 7 pubs
+    sqlite K=4   rep=0:   129.6 calls/s, p50   15.8 ms, p99   270.0 ms, lock 3%+4%, 6 pubs
+postgresql K=4   rep=0:   136.9 calls/s, p50   17.7 ms, p99   242.6 ms, lock 4%+3%, 5 pubs
+    sqlite K=8   rep=0:   177.0 calls/s, p50   25.0 ms, p99   385.1 ms, lock 4%+4%, 4 pubs
+postgresql K=8   rep=0:   161.1 calls/s, p50   30.1 ms, p99   398.5 ms, lock 7%+4%, 4 pubs
+    sqlite K=16  rep=0:   186.5 calls/s, p50   33.9 ms, p99   732.9 ms, lock 6%+2%, 2 pubs
+postgresql K=16  rep=0:   161.4 calls/s, p50   42.4 ms, p99   883.9 ms, lock 17%+4%, 2 pubs
+    sqlite K=32  rep=0:   186.8 calls/s, p50   38.2 ms, p99  1869.9 ms, lock 5%+1%, 2 pubs
+postgresql K=32  rep=0:   196.8 calls/s, p50   78.4 ms, p99  1826.7 ms, lock 29%+2%, 1 pubs
+    sqlite K=64  rep=0:   189.1 calls/s, p50   91.2 ms, p99   537.4 ms, lock 35%+2%, 1 pubs
+postgresql K=64  rep=0:   188.9 calls/s, p50  181.5 ms, p99   515.6 ms, lock 75%+1%, 1 pubs
+    sqlite K=1   rep=1:    58.4 calls/s, p50   11.9 ms, p99    92.2 ms, lock 1%+4%, 9 pubs
+postgresql K=1   rep=1:    52.4 calls/s, p50   13.2 ms, p99    94.9 ms, lock 3%+4%, 8 pubs
+    sqlite K=2   rep=1:   102.0 calls/s, p50   12.8 ms, p99   120.8 ms, lock 2%+3%, 8 pubs
+postgresql K=2   rep=1:    99.1 calls/s, p50   14.2 ms, p99   110.3 ms, lock 4%+3%, 7 pubs
+    sqlite K=4   rep=1:   142.0 calls/s, p50   15.2 ms, p99   249.4 ms, lock 2%+4%, 6 pubs
+postgresql K=4   rep=1:   136.5 calls/s, p50   18.2 ms, p99   216.3 ms, lock 5%+4%, 5 pubs
+    sqlite K=8   rep=1:   175.5 calls/s, p50   27.0 ms, p99   319.0 ms, lock 5%+4%, 4 pubs
+postgresql K=8   rep=1:   174.5 calls/s, p50   28.0 ms, p99   378.4 ms, lock 6%+3%, 4 pubs
+    sqlite K=16  rep=1:   180.6 calls/s, p50   31.4 ms, p99   782.3 ms, lock 5%+3%, 2 pubs
+postgresql K=16  rep=1:   194.4 calls/s, p50   39.2 ms, p99   640.5 ms, lock 11%+3%, 2 pubs
+    sqlite K=32  rep=1:   185.0 calls/s, p50   41.3 ms, p99  1801.1 ms, lock 5%+2%, 2 pubs
+postgresql K=32  rep=1:   203.1 calls/s, p50   63.4 ms, p99  1704.8 ms, lock 26%+2%, 2 pubs
+    sqlite K=64  rep=1:   192.5 calls/s, p50   98.4 ms, p99   624.1 ms, lock 29%+1%, 1 pubs
+postgresql K=64  rep=1:   179.2 calls/s, p50  181.8 ms, p99   411.7 ms, lock 75%+1%, 1 pubs
+    sqlite K=1   rep=2:    57.1 calls/s, p50   12.1 ms, p99    93.7 ms, lock 1%+4%, 9 pubs
+postgresql K=1   rep=2:    51.0 calls/s, p50   13.4 ms, p99   103.1 ms, lock 3%+3%, 8 pubs
+    sqlite K=2   rep=2:   107.2 calls/s, p50   12.8 ms, p99    96.2 ms, lock 2%+5%, 8 pubs
+postgresql K=2   rep=2:   100.5 calls/s, p50   14.1 ms, p99    99.9 ms, lock 4%+4%, 7 pubs
+    sqlite K=4   rep=2:   130.4 calls/s, p50   15.3 ms, p99   281.3 ms, lock 2%+4%, 6 pubs
+postgresql K=4   rep=2:   134.1 calls/s, p50   17.4 ms, p99   239.0 ms, lock 4%+3%, 5 pubs
+    sqlite K=8   rep=2:   169.6 calls/s, p50   25.2 ms, p99   384.9 ms, lock 5%+4%, 5 pubs
+postgresql K=8   rep=2:   173.9 calls/s, p50   28.5 ms, p99   362.7 ms, lock 7%+4%, 4 pubs
+    sqlite K=16  rep=2:   186.2 calls/s, p50   33.7 ms, p99   713.5 ms, lock 5%+2%, 3 pubs
+postgresql K=16  rep=2:   179.5 calls/s, p50   45.4 ms, p99   793.8 ms, lock 14%+3%, 2 pubs
+    sqlite K=32  rep=2:   195.8 calls/s, p50   44.3 ms, p99  1777.7 ms, lock 8%+2%, 2 pubs
+postgresql K=32  rep=2:   194.2 calls/s, p50   68.1 ms, p99  1914.0 ms, lock 25%+2%, 2 pubs
+    sqlite K=64  rep=2:   190.2 calls/s, p50   86.5 ms, p99   498.3 ms, lock 40%+2%, 1 pubs
+postgresql K=64  rep=2:   178.6 calls/s, p50  194.1 ms, p99   401.3 ms, lock 77%+1%, 1 pubs
+wrote results/scale.csv (42 runs)

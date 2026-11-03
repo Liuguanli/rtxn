@@ -1,0 +1,8 @@
+files=1000, begin_ms=78.1, read_ms=11.8, search_ms=9.19, write_ms=11.9, stale_full_ms=29.2, stale_delta_ms=13.2, commit_ms=505, validate_ms=378
+files=4000, begin_ms=243, read_ms=9.89, search_ms=17.1, write_ms=10.5, stale_full_ms=41.6, stale_delta_ms=13, commit_ms=988, validate_ms=887
+files=16000, begin_ms=995, read_ms=11.2, search_ms=52.2, write_ms=13.5, stale_full_ms=111, stale_delta_ms=12.5, commit_ms=3.25e+03, validate_ms=3.14e+03
+files=64000, begin_ms=4.19e+03, read_ms=10.2, search_ms=163, write_ms=11.4, stale_full_ms=426, stale_delta_ms=15.5, commit_ms=1.17e+04, validate_ms=1.15e+04
+txns=10, full_ms=182, full_candidates=10, notified=1, delta_ms=17.8, delta_candidates=1
+txns=100, full_ms=808, full_candidates=100, notified=6, delta_ms=14.7, delta_candidates=6
+txns=1000, full_ms=896, full_candidates=1000, notified=66, delta_ms=22, delta_candidates=66
+txns=10000, full_ms=1.2e+03, full_candidates=10000, notified=687, delta_ms=69.3, delta_candidates=687
