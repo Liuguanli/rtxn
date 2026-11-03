@@ -17,14 +17,14 @@ import sys
 from dataclasses import dataclass
 from typing import IO, Any, Callable, Dict, List, Optional, Tuple
 
-from .coordinator import OCC, REACTIVE, Coordinator
+from .coordinator import MODES, REACTIVE, Coordinator
 from .deps import DELTA, FULL
 from .env import Environment, open_environment
 from .gateway import ProtocolError, Session
 
 logger = logging.getLogger("rtxn.mcp")
 
-SERVER_INFO = {"name": "rtxn", "version": "0.2.0"}
+SERVER_INFO = {"name": "rtxn", "version": "0.3.0"}
 MODERN_VERSIONS = ("2026-07-28",)
 LEGACY_VERSIONS = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")
 _VERSION = "io.modelcontextprotocol/protocolVersion"
@@ -46,6 +46,8 @@ _HINTS = {
     "REJECTED": "validation failed; fix the code (tests are protected) and commit again",
     "CONFLICT": "resolve the conflict markers with edit, then commit again",
     "RETRY_LATER": "main kept moving; commit again",
+    "PAUSED": "publication is paused until the operator recovers the coordinator; keep "
+              "your work and commit again later",
 }
 
 
@@ -267,13 +269,15 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser.add_argument("--root", required=True, help="environment created by bootstrap()")
     parser.add_argument("--agent", required=True, help="agent identity (set by the operator)")
     parser.add_argument("--task", required=True, help="task id; selects acceptance tests")
-    parser.add_argument("--mode", choices=(REACTIVE, OCC), default=REACTIVE)
+    parser.add_argument("--mode", choices=MODES, default=REACTIVE)
     parser.add_argument("--strategy", choices=(DELTA, FULL), default=DELTA)
     parser.add_argument("--acceptance", default=_ACCEPTANCE)
     args = parser.parse_args(argv)
     logging.basicConfig(stream=sys.stderr, level=logging.INFO, format="%(name)s %(message)s")
     protocol_out, sys.stdout = sys.stdout, sys.stderr  # stray prints must not corrupt stdio
     env = open_environment(os.path.abspath(args.root), args.acceptance, args.strategy)
+    for action in Coordinator(env, args.mode).recover():  # intents of a crashed publisher
+        logger.info("recovered: %s", action)
     server = Server(env, open_session(env, args.mode, args.agent), args.task)
     serve(server, sys.stdin.buffer, protocol_out)
     return 0

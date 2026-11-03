@@ -1,4 +1,4 @@
-"""Benchmark C: a concurrent multi-agent coding workload under five strategies.
+"""Benchmark C: a concurrent multi-agent coding workload under six strategies.
 
     python3 -B -m bench.workload [--quick] [--jobs N] [--seeds K]
 
@@ -15,6 +15,9 @@ serial    one agent at a time through the gateway (the reference result)
 naive     private Git worktrees, own tests per branch, late three-way merge
 occ       gateway with MVCC + OCC: a stale dependency aborts; the agent restarts
 notify    gateway notifications, but the agent restarts on any notification
+ctr       commit-time repair: no notifications while working; a commit that hits a
+          stale dependency returns STALE with the changes, the agent keeps its
+          patch, repairs it, and commits again (same gate, tests, and budget)
 reactive  gateway notifications + incremental repair (the proposed design)
 
 The agents are deterministic scripts, not LLMs: a tool call stands in for an
@@ -37,7 +40,7 @@ from dataclasses import asdict, dataclass, replace
 from typing import Callable, Dict, Generator, List, Mapping, Optional, Sequence, Tuple
 
 from example.schedules import PlainWorkspace
-from rtxn.coordinator import OCC, REACTIVE, Coordinator
+from rtxn.coordinator import CTR, OCC, REACTIVE, Coordinator
 from rtxn.env import Trace, bootstrap
 from rtxn.gateway import Delta, Session
 from rtxn.gitstore import MAIN_REF, Repo, git
@@ -46,7 +49,7 @@ from rtxn.validator import Validator
 from .common import TimedValidator, scratch, timed, write_csv
 
 SERIAL, NAIVE, NOTIFY = "serial", "naive", "notify"
-STRATEGIES = (SERIAL, NAIVE, OCC, NOTIFY, REACTIVE)
+STRATEGIES = (SERIAL, NAIVE, OCC, NOTIFY, CTR, REACTIVE)
 PROVIDER, TRUE, FALSE, NONE = "provider", "true", "false", "none"
 WORK = (10, 30)       # independent work units per agent (tool calls)
 MAX_ATTEMPTS = 20     # restarts before an agent gives up
@@ -207,7 +210,7 @@ class Agent:
     def __init__(self, spec: Spec, ws, strategy: str, commit: Callable[[], str]) -> None:
         self.spec, self.ws, self.strategy, self.commit = spec, ws, strategy, commit
         self.status = ""
-        self.wasted = self.repair = self.aborts = 0
+        self.wasted = self.repair = self.aborts = self.stale = 0
         self.notifications = self.irrelevant = 0
         self.written = False
 
@@ -280,6 +283,7 @@ class Agent:
             yield from self._check()
             status = yield from self._call(self.commit)
             if status == "STALE":
+                self.stale += 1
                 if self.strategy == NOTIFY:
                     yield from self._restart(self.ws.pending())
                 self.repair += 1
@@ -436,7 +440,7 @@ def run_gateway(root: str, specs: Sequence[Spec], strategy: str, acceptance: str
     env = bootstrap(root, seed_files(specs), acceptance)
     try:
         timer = TimedValidator(env.validator)
-        coordinator = Coordinator(env, OCC if strategy == OCC else REACTIVE)
+        coordinator = Coordinator(env, strategy if strategy in (OCC, CTR) else REACTIVE)
         agents = []
         for spec in specs:
             session = Session(env, coordinator, spec.task)
@@ -511,6 +515,7 @@ def run_one(cfg: Config, strategy: str) -> Dict[str, object]:
         false_deps=sum(s.kind == FALSE for s in specs),
         tool_calls=sum(calls), wasted_calls=sum(a.wasted for a in agents),
         repair_calls=sum(a.repair for a in agents), aborts=sum(a.aborts for a in agents),
+        stale_commits=sum(a.stale for a in agents),
         notifications=sum(a.notifications for a in agents),
         irrelevant=sum(a.irrelevant for a in agents),
         false_notifications=sum(a.notifications for a in agents if a.spec.kind == FALSE),
@@ -528,13 +533,15 @@ def _job(job: Tuple[Config, str]) -> Dict[str, object]:
 # ------------------------------------------------------------------- reports
 RAW_FIELDS = ("strategy", "agents", "p_true", "p_false", "timing", "seed", "tasks",
               "tasks_ok", "integrated", "true_deps", "false_deps", "tool_calls",
-              "wasted_calls", "repair_calls", "aborts", "notifications", "irrelevant",
+              "wasted_calls", "repair_calls", "aborts", "stale_commits", "notifications",
+              "irrelevant",
               "false_notifications", "validations", "validation_s", "makespan", "wall_s",
               "unfinished", "clean_merge", "tree")
 METRICS = {"success": lambda r: 100.0 * r["tasks_ok"] / r["tasks"],
            "calls": lambda r: r["tool_calls"], "wasted": lambda r: r["wasted_calls"],
            "repair": lambda r: r["repair_calls"], "makespan": lambda r: r["makespan"],
-           "aborts": lambda r: r["aborts"], "notifications": lambda r: r["notifications"],
+           "aborts": lambda r: r["aborts"], "stale": lambda r: r["stale_commits"],
+           "notifications": lambda r: r["notifications"],
            "irrelevant": lambda r: r["irrelevant"], "validations": lambda r: r["validations"],
            "validation_s": lambda r: r["validation_s"], "wall_s": lambda r: r["wall_s"]}
 BASE = Config(agents=8, p_true=0.5)
@@ -575,9 +582,9 @@ def check(rows: Sequence[Mapping[str, object]]) -> List[str]:
             problems.append(f"{tag}: serial execution saw a conflict")
         if r["strategy"] == OCC and r["notifications"]:
             problems.append(f"{tag}: OCC sent notifications")
-        if r["strategy"] == REACTIVE and r["aborts"]:
-            problems.append(f"{tag}: reactive transactions restarted")
-        if r["strategy"] == REACTIVE and r["irrelevant"] != r["false_notifications"]:
+        if r["strategy"] in (CTR, REACTIVE) and r["aborts"]:
+            problems.append(f"{tag}: {r['strategy']} transactions restarted")
+        if r["strategy"] in (CTR, REACTIVE) and r["irrelevant"] != r["false_notifications"]:
             problems.append(f"{tag}: repair policy misjudged notification relevance")
     return problems
 
@@ -600,7 +607,8 @@ def summarize(rows: Sequence[Mapping[str, object]], name: str,
 
 def print_rows(rows: Sequence[Mapping[str, object]]) -> None:
     cols = ("strategy", "tasks_ok", "tasks", "tool_calls", "wasted_calls", "repair_calls",
-            "aborts", "notifications", "irrelevant", "validations", "makespan")
+            "aborts", "stale_commits", "notifications", "irrelevant", "validations",
+            "makespan")
     print(" ".join(f"{c:>13}" for c in cols))
     for r in rows:
         print(" ".join(f"{r[c]:>13}" for c in cols))

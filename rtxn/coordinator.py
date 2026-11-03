@@ -1,8 +1,11 @@
 """Commit coordinator: OCC validation, independent validation, atomic publication."""
 from __future__ import annotations
 
+import fcntl
+import os
+from contextlib import contextmanager
 from dataclasses import dataclass
-from typing import List, Optional, Tuple
+from typing import Iterator, List, Optional, Tuple
 
 from .deps import StaleDep
 from .env import Environment
@@ -10,7 +13,11 @@ from .gitstore import MAIN_REF
 
 OCC = "occ"            # baseline: stale dependency => abort, agent restarts
 REACTIVE = "reactive"  # ours: stale dependency => notify, agent repairs
+CTR = "ctr"            # baseline: commit-time repair; the agent keeps its patch and
+#                        learns of a stale dependency only when its commit returns STALE
+MODES = (REACTIVE, CTR, OCC)
 _MAX_ATTEMPTS = 3
+_LOCK_FILE = "publish.lock"
 
 
 class SimulatedCrash(RuntimeError):
@@ -19,7 +26,7 @@ class SimulatedCrash(RuntimeError):
 
 @dataclass(frozen=True)
 class CommitOutcome:
-    status: str  # PUBLISHED | ABORTED | STALE | REJECTED | CONFLICT | RETRY_LATER
+    status: str  # PUBLISHED | ABORTED | STALE | REJECTED | CONFLICT | RETRY_LATER | PAUSED
     commit: Optional[str] = None
     detail: str = ""
     notified: Tuple[str, ...] = ()
@@ -37,6 +44,8 @@ class Coordinator:
     """The only component allowed to move protected refs."""
 
     def __init__(self, env: Environment, mode: str, crash_at: Optional[str] = None) -> None:
+        if mode not in MODES:
+            raise ValueError(f"unknown mode: {mode!r}")
         self.env = env
         self.mode = mode
         self.crash_at = crash_at
@@ -53,6 +62,10 @@ class Coordinator:
         row = conn.execute("SELECT * FROM txn WHERE id=?", (txn,)).fetchone()
         if row is None or row["state"] not in ("ACTIVE", "REPAIR"):
             return CommitOutcome("REJECTED", detail=f"{txn} is not an active transaction")
+        with self._publication_lock():
+            paused = self._paused()
+        if paused:
+            return paused
         main = env.repo.resolve(MAIN_REF)
         stale = env.tracker.stale(conn, txn, main) if main != row["snapshot"] else []
         if stale:
@@ -69,6 +82,18 @@ class Coordinator:
         report = env.validator.validate(env.repo, candidate, tasks)
         if not report.passed:
             return CommitOutcome("REJECTED", detail=f"validation: {report.render()}")
+        with self._publication_lock():
+            paused = self._paused()
+            if paused:
+                return paused
+            if env.repo.resolve(MAIN_REF) != main:
+                return None  # another publication won during validation: re-validate
+            return self._publish(txn, main, candidate, report.render())
+
+    def _publish(self, txn: str, main: str, candidate: str,
+                 tests: str) -> Optional[CommitOutcome]:
+        """Intent, ref CAS, finalize; the caller holds the publication lock."""
+        env = self.env
         with env.store.tx() as c:
             pub = c.execute(
                 "INSERT INTO publication(txn, ref, old_oid, new_oid, state) "
@@ -83,8 +108,30 @@ class Coordinator:
             return CommitOutcome("REJECTED", detail=f"ref update refused: {err}")
         self._maybe_crash("after_ref")
         notified = self.finalize(pub)
-        label = env.labels.name(candidate)
-        return CommitOutcome("PUBLISHED", candidate, f"{label} ({report.render()})", notified)
+        return CommitOutcome("PUBLISHED", candidate,
+                             f"{env.labels.name(candidate)} ({tests})", notified)
+
+    @contextmanager
+    def _publication_lock(self) -> Iterator[None]:
+        """Serializes intent, ref CAS, and finalize across processes.
+
+        The OS releases the lock when its holder dies, so a VALIDATED intent seen
+        under the lock belongs to a crashed publisher and must be recovered first.
+        """
+        fd = os.open(os.path.join(self.env.root, _LOCK_FILE), os.O_RDWR | os.O_CREAT, 0o600)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX)
+            yield
+        finally:
+            os.close(fd)
+
+    def _paused(self) -> Optional[CommitOutcome]:
+        unresolved = self.env.store.conn.execute(
+            "SELECT COUNT(*) FROM publication WHERE state='VALIDATED'").fetchone()[0]
+        if not unresolved:
+            return None
+        return CommitOutcome("PAUSED", detail=f"{unresolved} unresolved publication "
+                             "intent(s) after a crash; main unchanged until recovery")
 
     def _on_stale(self, txn: str, main: str, stale: List[StaleDep]) -> CommitOutcome:
         label = self.env.labels.name(main)
@@ -118,6 +165,10 @@ class Coordinator:
 
     def recover(self) -> List[str]:
         """Reconcile VALIDATED intents with the Git ref (the single commit point)."""
+        with self._publication_lock():
+            return self._recover()
+
+    def _recover(self) -> List[str]:
         env, actions = self.env, []
         pending = env.store.conn.execute(
             "SELECT * FROM publication WHERE state='VALIDATED' ORDER BY id").fetchall()

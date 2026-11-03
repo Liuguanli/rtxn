@@ -25,6 +25,8 @@ observed and validated with protected tests before it reaches `main`.
    Tests are protected: do not modify, skip, or special-case them.
 6. When `commit` returns `ABORTED`, call `begin` and redo the task. When it
    returns `CONFLICT`, remove the conflict markers with `edit`, then `commit`.
+   When it returns `PAUSED`, publication waits for an operator recovery: keep
+   your work and `commit` again later.
 7. Call `status` to see your transaction, its snapshot, and your tentative
    writes. Call `abort` only to abandon the task; nothing is published.
 

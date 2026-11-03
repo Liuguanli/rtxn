@@ -11,7 +11,7 @@ from typing import IO, Any, Dict, List, Optional
 
 from example import scenario as wl
 from example.schedules import ACCEPTANCE, ALL_TASKS
-from rtxn.agent_config import write_agent_config
+from rtxn.agent_config import COPILOT_TOOLS, write_agent_config
 from rtxn.env import bootstrap
 from rtxn.gitstore import MAIN_REF
 
@@ -163,8 +163,13 @@ class McpFrontEnd(unittest.TestCase):
         self.assertEqual(names, ["begin", "read", "search", "write", "edit",
                                  "notifications", "refresh", "commit", "abort", "status"])
         self.assertTrue(b.call("commit")["content"][0]["text"].startswith("DENIED"))
+        forged = b.call("begin", agent="A")  # the operator fixed the identity to B
+        self.assertTrue(forged["isError"])
+        self.assertEqual(forged["content"][0]["text"], "begin expects string arguments []")
         b.text("begin")
-        for path in ("tests/test_api.py", "../outside.py", ".git/config"):
+        for path in ("tests/test_api.py", "../outside.py", ".git/config", "/tmp/x.py",
+                     "_acceptance/test_task_b.py", "a/../tests/test_api.py", "evil.pth",
+                     "sitecustomize.py", ".gitattributes"):
             denied = b.call("write", path=path, content="")
             self.assertTrue(denied["isError"], path)
             self.assertTrue(denied["content"][0]["text"].startswith("DENIED"), path)
@@ -206,6 +211,17 @@ class McpFrontEnd(unittest.TestCase):
         self.assertIn(root, settings["sandbox"]["filesystem"]["denyWrite"])
         with open(config.skill, encoding="utf-8") as handle:
             self.assertTrue(handle.read().startswith("---\nname: rtxn-shared-repo\n"))
+
+        copilot = load_json(config.copilot_mcp_config)["mcpServers"]["rtxn"]
+        self.assertEqual((copilot["type"], copilot["tools"], copilot["args"]),
+                         ("local", ["*"], server["args"]))
+        self.assertEqual(server["args"][server["args"].index("--agent") + 1], "B")
+        argv = config.copilot_argv("task", "some-model")
+        tools = argv[argv.index("--available-tools") + 1:argv.index("--allow-all-tools")]
+        names = [t["name"] for t in b.request("tools/list")["result"]["tools"]]
+        self.assertEqual(tools, list(COPILOT_TOOLS))
+        self.assertEqual(tools, [f"rtxn-{name}" for name in names])  # no shell or file tools
+        self.assertIn("--disable-builtin-mcps", argv)
 
 
 if __name__ == "__main__":

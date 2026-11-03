@@ -4,7 +4,9 @@
 
 writes ``ENV/agents/B/`` with ``mcp.json`` (starts this agent's MCP server),
 ``settings.json`` (permission rules and sandbox), and the ``rtxn-shared-repo``
-skill, then logs the command that starts the agent there. The configuration is
+skill for Claude Code, plus ``copilot-mcp.json`` for GitHub Copilot CLI, whose
+profile exposes only the rtxn tools (no shell, file, or web tools), then logs
+the commands that start the agent there. The configuration is
 the cooperation layer: it steers a well-behaved agent to the transaction tools
 and closes the obvious side doors. Publication integrity does not depend on it;
 the coordinator, the reference-transaction hook, and the validator enforce it.
@@ -22,7 +24,8 @@ import sys
 from dataclasses import dataclass
 from typing import Any, Dict, List, Optional
 
-from .coordinator import OCC, REACTIVE
+from .coordinator import MODES, REACTIVE
+from .mcp_server import TOOLS
 
 logger = logging.getLogger("rtxn.agent_config")
 
@@ -32,6 +35,8 @@ ACCEPTANCE = os.path.join(CODE_DIR, "example", "acceptance")
 SKILL_NAME = "rtxn-shared-repo"
 SKILL_SOURCE = os.path.join(CODE_DIR, "agent", "SKILL.md")
 _IDENTIFIER = re.compile(r"[A-Za-z0-9_-]{1,32}")
+COPILOT_TOOLS = tuple(f"rtxn-{tool.name}" for tool in TOOLS)
+_TOOL_TIMEOUT_MS = 600000  # a tool call may wait for a publication in flight
 
 
 @dataclass(frozen=True)
@@ -40,10 +45,19 @@ class AgentConfig:
     mcp_config: str
     settings: str
     skill: str
+    copilot_mcp_config: str
 
     def launch_command(self, prompt: str) -> str:
         return (f"cd {shlex.quote(self.home)} && claude -p {shlex.quote(prompt)} "
                 "--mcp-config mcp.json --strict-mcp-config --settings settings.json")
+
+    def copilot_argv(self, prompt: str, model: str) -> List[str]:
+        """Copilot CLI restricted to the rtxn tools; built-in tools and MCPs are off."""
+        return ["copilot", "-p", prompt, "--model", model,
+                "--additional-mcp-config", "@" + self.copilot_mcp_config,
+                "--available-tools", *COPILOT_TOOLS, "--allow-all-tools",
+                "--disable-builtin-mcps", "--no-custom-instructions", "--no-ask-user",
+                "--no-auto-update"]
 
 
 def mcp_servers(root: str, agent: str, task: str, mode: str,
@@ -54,6 +68,13 @@ def mcp_servers(root: str, agent: str, task: str, mode: str,
         "args": ["-B", "-m", "rtxn.mcp_server", "--root", root, "--agent", agent,
                  "--task", task, "--mode", mode, "--acceptance", acceptance],
         "env": {"PYTHONPATH": CODE_DIR}}}}
+
+
+def copilot_mcp_servers(root: str, agent: str, task: str, mode: str,
+                        acceptance: str) -> Dict[str, Any]:
+    server = mcp_servers(root, agent, task, mode, acceptance)["mcpServers"]["rtxn"]
+    return {"mcpServers": {"rtxn": dict(server, type="local", tools=["*"],
+                                        timeout=_TOOL_TIMEOUT_MS)}}
 
 
 def agent_settings(root: str, acceptance: str) -> Dict[str, Any]:
@@ -78,7 +99,7 @@ def write_agent_config(root: str, agent: str, task: str, mode: str = REACTIVE,
     for label, value in (("agent", agent), ("task", task)):
         if not _IDENTIFIER.fullmatch(value):
             raise ValueError(f"{label} must match {_IDENTIFIER.pattern}: {value!r}")
-    if mode not in (REACTIVE, OCC):
+    if mode not in MODES:
         raise ValueError(f"unknown mode: {mode!r}")
     root, acceptance = os.path.realpath(root), os.path.realpath(acceptance)
     if not os.path.isdir(os.path.join(root, "protected.git")):
@@ -88,8 +109,10 @@ def write_agent_config(root: str, agent: str, task: str, mode: str = REACTIVE,
     os.makedirs(skill_dir, exist_ok=True)
     config = AgentConfig(home, os.path.join(home, "mcp.json"),
                          os.path.join(home, "settings.json"),
-                         os.path.join(skill_dir, "SKILL.md"))
+                         os.path.join(skill_dir, "SKILL.md"),
+                         os.path.join(home, "copilot-mcp.json"))
     _dump(config.mcp_config, mcp_servers(root, agent, task, mode, acceptance))
+    _dump(config.copilot_mcp_config, copilot_mcp_servers(root, agent, task, mode, acceptance))
     _dump(config.settings, agent_settings(root, acceptance))
     shutil.copyfile(SKILL_SOURCE, config.skill)
     return config
@@ -106,7 +129,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser.add_argument("--root", required=True, help="environment created by bootstrap()")
     parser.add_argument("--agent", required=True, help="agent identity, e.g. B")
     parser.add_argument("--task", required=True, help="task id; selects acceptance tests")
-    parser.add_argument("--mode", choices=(REACTIVE, OCC), default=REACTIVE)
+    parser.add_argument("--mode", choices=MODES, default=REACTIVE)
     parser.add_argument("--acceptance", default=ACCEPTANCE)
     args = parser.parse_args(argv)
     logging.basicConfig(stream=sys.stderr, level=logging.INFO, format="%(message)s")
@@ -115,9 +138,11 @@ def main(argv: Optional[List[str]] = None) -> int:
                                     args.acceptance)
     except ValueError as exc:
         parser.error(str(exc))
-    logger.info("wrote %s\n      %s\n      %s", config.mcp_config, config.settings,
-                config.skill)
+    logger.info("wrote %s\n      %s\n      %s\n      %s", config.mcp_config, config.settings,
+                config.skill, config.copilot_mcp_config)
     logger.info("start the agent with:\n  %s", config.launch_command("<task description>"))
+    logger.info("or with Copilot CLI (from %s):\n  %s", config.home, " ".join(
+        shlex.quote(a) for a in config.copilot_argv("<task description>", "<model>")))
     return 0
 
 

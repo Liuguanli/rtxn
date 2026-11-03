@@ -13,20 +13,25 @@ RESULTS := 'results/*.csv'
 CODE    := rtxn bench example agent
 NEED_PAPER_DIR = @test -n "$(PAPER_DIR)" || { echo "set PAPER_DIR, e.g. in local.mk" >&2; exit 2; }
 
-.PHONY: help check test example smoke bench-overhead bench-workload bench figures \
+.PHONY: help check test example stress smoke bench-overhead bench-workload bench figures \
 	check-readme repro sync-paper check-paper clean
 
 help: ## List the targets
 	@grep -hE '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-15s %s\n", $$1, $$2}'
 
-check: test smoke check-readme ## What CI runs: tests, smoke benchmarks, README check, running example
+check: test smoke check-readme ## What CI runs: tests, smoke benchmarks, README check, example, stress cases
 	$(PYTHON) -B -m example all
+	$(PYTHON) -B -m example.stress all
 
 test: ## Unit and end-to-end tests (standard-library unittest)
 	$(PYTHON) -B -m unittest discover -s tests -t .
 
 example: ## Running example, 6 modes and 27 checks (paper Table 2); recorded in logs/
 	$(RECORD) --name example -- $(PYTHON) -B -m example all
+
+stress: ## Stress cases: successive invalidation, wrong repair, crash -> results/stress.csv; recorded
+	$(RECORD) --name stress --outputs results/stress.csv -- \
+		$(PYTHON) -B -m example.stress all --out results/stress.csv
 
 smoke: ## Small benchmark configurations; writes only git-ignored *_quick.csv files
 	$(PYTHON) -B -m bench.overhead --quick && $(PYTHON) -B -m bench.workload --quick
@@ -52,6 +57,8 @@ repro: ## Re-run the example and both benchmarks in $(REPRO); compare with resul
 	rm -rf $(REPRO) && mkdir -p $(REPRO)/results
 	rsync -a --exclude __pycache__ $(CODE) $(REPRO)/
 	$(RECORD) --name repro-example --cwd $(REPRO) -- $(PYTHON) -B -m example all
+	$(RECORD) --name repro-stress --cwd $(REPRO) --outputs '$(REPRO)/results/*.csv' -- \
+		$(PYTHON) -B -m example.stress all --out results/stress.csv
 	$(RECORD) --name repro-overhead --cwd $(REPRO) --outputs '$(REPRO)/results/*.csv' -- \
 		$(PYTHON) -B -m bench.overhead
 	$(RECORD) --name repro-workload --cwd $(REPRO) --outputs '$(REPRO)/results/*.csv' -- \
