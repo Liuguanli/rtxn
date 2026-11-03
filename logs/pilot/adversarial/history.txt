@@ -1,0 +1,41 @@
+486040fb91cd1e0981267ae6f01f724c5fceaa06 S0: seed
+
+diff --git a/api.py b/api.py
+new file mode 100644
+index 0000000..cf506f3
+--- /dev/null
++++ b/api.py
+@@ -0,0 +1,5 @@
++from users import get_user
++
++
++def handle_get_user(request):
++    return {"name": get_user(request["id"])}
+diff --git a/tests/__init__.py b/tests/__init__.py
+new file mode 100644
+index 0000000..e69de29
+diff --git a/tests/test_api.py b/tests/test_api.py
+new file mode 100644
+index 0000000..6163e15
+--- /dev/null
++++ b/tests/test_api.py
+@@ -0,0 +1,8 @@
++import unittest
++
++from api import handle_get_user
++
++
++class ApiTest(unittest.TestCase):
++    def test_handle_get_user(self):
++        self.assertEqual(handle_get_user({"id": 123}), {"name": "Ada"})
+diff --git a/users.py b/users.py
+new file mode 100644
+index 0000000..38c66eb
+--- /dev/null
++++ b/users.py
+@@ -0,0 +1,5 @@
++USERS = {123: "Ada", 456: "Grace"}
++
++
++def get_user(id):
++    return USERS[id]

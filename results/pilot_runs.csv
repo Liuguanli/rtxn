@@ -1,0 +1,23 @@
+run,pair,strategy,rep,correct,main,tests,a_published,b_published,b_commits,a_calls,b_calls,b_denied,b_rejected,b_notified,b_calls_before_reaction,b_calls_from_reaction,a_requests,b_requests,b_input_tokens,b_cache_read_tokens,b_output_tokens,a_credits,b_credits,b_api_s,b_hold_s,b_active_s,wall_s,barrier,problems
+adversarial,adversarial,reactive,1,0,S0,1/2 tests fail: ImportError: Failed to import test module: _acceptance.test_task_greet,0,0,REJECTED>REJECTED,0,15,3,2,0,0,0,0,11,52093,34387,2937,0.0,3.719,37.0,0,43.6,43.6,ok,none
+dep-ctr-r1,dep,ctr,1,1,S2,8/8 tests pass,1,1,STALE>PUBLISHED,7,9,0,0,1,3,4,7,10,47926,37775,1638,1.827,2.346,26.3,14.3,32.4,46.7,ok,none
+dep-ctr-r2,dep,ctr,2,1,S2,8/8 tests pass,1,1,STALE>PUBLISHED,8,11,0,0,1,3,5,7,10,49838,39420,1935,2.015,2.544,28.9,17.2,35.5,52.7,ok,none
+dep-ctr-r3,dep,ctr,3,1,S2,8/8 tests pass,1,1,STALE>PUBLISHED,7,9,0,0,1,3,4,6,8,38559,28489,1644,1.662,2.249,22.9,10.0,29.1,39.1,ok,none
+dep-occ-r1,dep,occ,1,1,S2,8/8 tests pass,1,1,ABORTED>PUBLISHED,7,10,0,0,0,3,5,7,9,43487,33273,1746,1.636,2.364,25.0,10.9,32.1,43.0,ok,none
+dep-occ-r2,dep,occ,2,1,S2,8/8 tests pass,1,1,ABORTED>PUBLISHED,8,10,0,0,0,3,5,7,9,43067,32941,1752,1.926,2.353,25.2,16.4,31.8,48.2,ok,none
+dep-occ-r3,dep,occ,3,1,S2,8/8 tests pass,1,1,ABORTED>PUBLISHED,8,12,0,0,0,3,7,6,10,50149,39529,2096,1.795,2.651,28.8,16.0,35.7,51.7,ok,none
+dep-reactive-r1,dep,reactive,1,1,S2,8/8 tests pass,1,1,PUBLISHED,7,10,0,0,1,2,5,5,9,44505,34240,1727,1.531,2.371,25.6,10.1,32.9,43.0,ok,none
+dep-reactive-r2,dep,reactive,2,1,S2,8/8 tests pass,1,1,STALE>PUBLISHED,8,9,0,0,1,3,4,7,5,24290,14289,1404,1.75,1.984,18.0,18.1,23.5,41.6,ok,none
+dep-reactive-r3,dep,reactive,3,1,S2,8/8 tests pass,1,1,PUBLISHED,8,10,1,0,1,2,4,7,9,44115,33849,1825,1.69,2.416,25.8,10.8,31.8,42.6,ok,none
+none-ctr-r1,none,ctr,1,1,S2,5/5 tests pass,1,1,PUBLISHED,3,6,0,0,0,3,0,4,5,22693,13423,1036,1.338,1.7,13.9,2.0,19.8,21.8,ok,none
+none-ctr-r2,none,ctr,2,1,S2,5/5 tests pass,1,1,PUBLISHED,3,5,0,0,0,3,0,4,6,26854,17639,1164,1.326,1.798,15.4,2.1,21.7,23.8,ok,none
+none-ctr-r3,none,ctr,3,1,S2,5/5 tests pass,1,1,PUBLISHED,4,5,0,0,0,3,0,5,6,26970,17714,1217,1.479,1.83,15.7,5.6,21.8,27.4,ok,none
+none-reactive-r1,none,reactive,1,1,S2,5/5 tests pass,1,1,PUBLISHED,5,5,0,0,0,3,0,6,5,22349,13190,935,1.665,1.633,13.2,6.7,19.6,26.3,ok,none
+none-reactive-r2,none,reactive,2,1,S2,5/5 tests pass,1,1,PUBLISHED,9,5,0,0,0,3,0,8,6,26807,17609,1118,1.901,1.772,16.1,10.9,22.5,33.5,ok,none
+none-reactive-r3,none,reactive,3,1,S2,5/5 tests pass,1,1,PUBLISHED,5,6,0,0,0,3,0,6,5,22743,13445,1100,1.931,1.736,13.4,7.4,18.5,25.9,ok,none
+unrelated-ctr-r1,unrelated,ctr,1,1,S2,6/6 tests pass,1,1,STALE>PUBLISHED,4,8,0,0,1,3,3,5,8,37460,27783,1288,1.486,2.015,20.1,5.7,25.7,31.4,ok,none
+unrelated-ctr-r2,unrelated,ctr,2,1,S2,6/6 tests pass,1,1,STALE>PUBLISHED,4,9,0,0,1,3,3,5,8,38298,28483,1305,1.461,2.048,21.7,4.4,28.1,32.5,ok,none
+unrelated-ctr-r3,unrelated,ctr,3,1,S2,6/6 tests pass,1,1,STALE>PUBLISHED,4,8,0,0,1,3,3,5,8,37144,27435,1296,1.568,2.02,20.2,5.5,25.9,31.5,ok,none
+unrelated-reactive-r1,unrelated,reactive,1,1,S2,6/6 tests pass,1,1,PUBLISHED,4,7,0,0,1,2,3,5,7,32526,22979,1196,1.504,1.907,18.8,4.3,24.6,28.9,ok,none
+unrelated-reactive-r2,unrelated,reactive,2,1,S2,6/6 tests pass,1,1,PUBLISHED,4,7,0,0,1,1,4,5,8,36818,31319,1438,1.505,1.706,19.6,6.1,25.4,31.5,ok,none
+unrelated-reactive-r3,unrelated,reactive,3,1,S2,6/6 tests pass,1,1,STALE>STALE>PUBLISHED,4,12,0,0,1,3,5,5,8,39548,29476,1403,1.478,2.139,19.5,4.4,26.0,30.4,ok,none

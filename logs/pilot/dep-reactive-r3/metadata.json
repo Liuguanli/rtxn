@@ -1,0 +1,234 @@
+{
+ "txn": [
+  {
+   "id": "A1",
+   "agent": "A",
+   "task": "tenant",
+   "snapshot": "486040fb91cd1e0981267ae6f01f724c5fceaa06",
+   "state": "COMMITTED",
+   "workspace": "/private/tmp/rtxn-pilot/dep-reactive-r3/env/workspaces/A1",
+   "commit_oid": "9f2e6669d7856211d838452c4cd7263527974c2f"
+  },
+  {
+   "id": "B1",
+   "agent": "B",
+   "task": "greet",
+   "snapshot": "9f2e6669d7856211d838452c4cd7263527974c2f",
+   "state": "COMMITTED",
+   "workspace": "/private/tmp/rtxn-pilot/dep-reactive-r3/env/workspaces/B1",
+   "commit_oid": "d525f1757b3a6e8d415dfa80e33a04bfff995046"
+  }
+ ],
+ "read_set": [
+  {
+   "txn": "B1",
+   "path": "users.py",
+   "blob": "aadae3f09e6cd3dd3082940047a015d4ab92b35c"
+  },
+  {
+   "txn": "A1",
+   "path": "users.py",
+   "blob": "38c66eb8a5fe089489e1526ed9eb4fd400dc496e"
+  },
+  {
+   "txn": "A1",
+   "path": "api.py",
+   "blob": "cf506f36726761ee82c7cba269ffb86ed67b95b0"
+  }
+ ],
+ "predicate_read": [
+  {
+   "txn": "A1",
+   "pattern": "get_user",
+   "result": "api.py\ntests/test_api.py\nusers.py"
+  }
+ ],
+ "write_set": [
+  {
+   "txn": "A1",
+   "path": "users.py",
+   "base_blob": "38c66eb8a5fe089489e1526ed9eb4fd400dc496e",
+   "new_blob": "aadae3f09e6cd3dd3082940047a015d4ab92b35c",
+   "conflict": 0
+  },
+  {
+   "txn": "A1",
+   "path": "api.py",
+   "base_blob": "cf506f36726761ee82c7cba269ffb86ed67b95b0",
+   "new_blob": "0a44b0a31ab13218fcf73c63a039f319db4d1e0e",
+   "conflict": 0
+  },
+  {
+   "txn": "B1",
+   "path": "formatting.py",
+   "base_blob": "0000000000000000000000000000000000000000",
+   "new_blob": "8f6d414b3a94575e52a9b505acaf1f1c752ac347",
+   "conflict": 0
+  },
+  {
+   "txn": "B1",
+   "path": "service.py",
+   "base_blob": "0000000000000000000000000000000000000000",
+   "new_blob": "612bcf89765c56c3ac9ef78ffacca1cd141e5857",
+   "conflict": 0
+  }
+ ],
+ "notification": [
+  {
+   "id": 1,
+   "txn": "B1",
+   "cause": "9f2e6669d7856211d838452c4cd7263527974c2f",
+   "kind": "file",
+   "target": "users.py",
+   "old_value": "38c66eb8a5fe089489e1526ed9eb4fd400dc496e",
+   "new_value": "aadae3f09e6cd3dd3082940047a015d4ab92b35c",
+   "delivered": 1
+  }
+ ],
+ "publication": [
+  {
+   "id": 1,
+   "txn": "A1",
+   "ref": "refs/heads/main",
+   "old_oid": "486040fb91cd1e0981267ae6f01f724c5fceaa06",
+   "new_oid": "9f2e6669d7856211d838452c4cd7263527974c2f",
+   "state": "PUBLISHED"
+  },
+  {
+   "id": 2,
+   "txn": "B1",
+   "ref": "refs/heads/main",
+   "old_oid": "9f2e6669d7856211d838452c4cd7263527974c2f",
+   "new_oid": "d525f1757b3a6e8d415dfa80e33a04bfff995046",
+   "state": "PUBLISHED"
+  }
+ ],
+ "event_log": [
+  {
+   "seq": 1,
+   "agent": "A",
+   "txn": "A1",
+   "kind": "begin(task=tenant)",
+   "detail": "A1 @ S0"
+  },
+  {
+   "seq": 2,
+   "agent": "B",
+   "txn": null,
+   "kind": "read(users.py)",
+   "detail": "DENIED (no open transaction)"
+  },
+  {
+   "seq": 3,
+   "agent": "B",
+   "txn": "B1",
+   "kind": "begin(task=greet)",
+   "detail": "B1 @ S0"
+  },
+  {
+   "seq": 4,
+   "agent": "A",
+   "txn": "A1",
+   "kind": "read(api.py)",
+   "detail": "api.py@S0, 5 lines"
+  },
+  {
+   "seq": 5,
+   "agent": "A",
+   "txn": "A1",
+   "kind": "read(users.py)",
+   "detail": "users.py@S0, 5 lines"
+  },
+  {
+   "seq": 6,
+   "agent": "A",
+   "txn": "A1",
+   "kind": "search(\"get_user\")",
+   "detail": "api.py, tests/test_api.py, users.py"
+  },
+  {
+   "seq": 7,
+   "agent": "B",
+   "txn": "B1",
+   "kind": "status()",
+   "detail": "B1 ACTIVE @ S0; main @ S0; tentative writes: none"
+  },
+  {
+   "seq": 8,
+   "agent": "B",
+   "txn": "B1",
+   "kind": "read(users.py)",
+   "detail": "users.py@S0, 5 lines"
+  },
+  {
+   "seq": 9,
+   "agent": "A",
+   "txn": "A1",
+   "kind": "edit(users.py)",
+   "detail": "~11 line(s) (tentative)"
+  },
+  {
+   "seq": 10,
+   "agent": "A",
+   "txn": "A1",
+   "kind": "edit(api.py)",
+   "detail": "~5 line(s) (tentative)"
+  },
+  {
+   "seq": 11,
+   "agent": "A",
+   "txn": "A1",
+   "kind": "status()",
+   "detail": "A1 ACTIVE @ S0; main @ S0; tentative writes: api.py, users.py"
+  },
+  {
+   "seq": 12,
+   "agent": "A",
+   "txn": null,
+   "kind": "commit()",
+   "detail": "PUBLISHED S1 (5/5 tests pass); notify B1[users.py]"
+  },
+  {
+   "seq": 13,
+   "agent": "B",
+   "txn": "B1",
+   "kind": "write(formatting.py)",
+   "detail": "+6 lines (tentative) [1 pending notification]"
+  },
+  {
+   "seq": 14,
+   "agent": "B",
+   "txn": "B1",
+   "kind": "write(service.py)",
+   "detail": "+12 lines (tentative) [1 pending notification]"
+  },
+  {
+   "seq": 15,
+   "agent": "B",
+   "txn": "B1",
+   "kind": "notifications()",
+   "detail": "users.py changed in S1: get_user(id) => get_user(id, tenant_id)"
+  },
+  {
+   "seq": 16,
+   "agent": "B",
+   "txn": "B1",
+   "kind": "refresh()",
+   "detail": "now @ S1; rebased 0 file(s)"
+  },
+  {
+   "seq": 17,
+   "agent": "B",
+   "txn": "B1",
+   "kind": "edit(service.py)",
+   "detail": "~12 line(s) (tentative)"
+  },
+  {
+   "seq": 18,
+   "agent": "B",
+   "txn": null,
+   "kind": "commit()",
+   "detail": "PUBLISHED S2 (8/8 tests pass)"
+  }
+ ]
+}

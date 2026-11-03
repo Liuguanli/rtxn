@@ -1,0 +1,87 @@
+8d8f9e6813e73ac5f8cd0989a15eba63483f8c9b B1: task greet
+
+diff --git a/formatting.py b/formatting.py
+new file mode 100644
+index 0000000..8f6d414
+--- /dev/null
++++ b/formatting.py
+@@ -0,0 +1,6 @@
++def format_greeting(name):
++    return f"Hello, {name}!"
++
++
++def format_list(items):
++    return "; ".join(items)
+diff --git a/service.py b/service.py
+new file mode 100644
+index 0000000..e4c0a7b
+--- /dev/null
++++ b/service.py
+@@ -0,0 +1,12 @@
++from users import get_user
++from formatting import format_greeting, format_list
++
++
++def greet(user_id):
++    name = get_user(user_id)
++    return format_greeting(name)
++
++
++def greet_all(user_ids):
++    greetings = [greet(user_id) for user_id in user_ids]
++    return format_list(greetings)
+2b8b9b539fedd8b5fc772fc044030702a6093760 A1: task userids
+
+diff --git a/users.py b/users.py
+index 38c66eb..6a6a99b 100644
+--- a/users.py
++++ b/users.py
+@@ -3,3 +3,7 @@ USERS = {123: "Ada", 456: "Grace"}
+ 
+ def get_user(id):
+     return USERS[id]
++
++
++def user_ids():
++    return sorted(USERS.keys())
+486040fb91cd1e0981267ae6f01f724c5fceaa06 S0: seed
+
+diff --git a/api.py b/api.py
+new file mode 100644
+index 0000000..cf506f3
+--- /dev/null
++++ b/api.py
+@@ -0,0 +1,5 @@
++from users import get_user
++
++
++def handle_get_user(request):
++    return {"name": get_user(request["id"])}
+diff --git a/tests/__init__.py b/tests/__init__.py
+new file mode 100644
+index 0000000..e69de29
+diff --git a/tests/test_api.py b/tests/test_api.py
+new file mode 100644
+index 0000000..6163e15
+--- /dev/null
++++ b/tests/test_api.py
+@@ -0,0 +1,8 @@
++import unittest
++
++from api import handle_get_user
++
++
++class ApiTest(unittest.TestCase):
++    def test_handle_get_user(self):
++        self.assertEqual(handle_get_user({"id": 123}), {"name": "Ada"})
+diff --git a/users.py b/users.py
+new file mode 100644
+index 0000000..38c66eb
+--- /dev/null
++++ b/users.py
+@@ -0,0 +1,5 @@
++USERS = {123: "Ada", 456: "Grace"}
++
++
++def get_user(id):
++    return USERS[id]

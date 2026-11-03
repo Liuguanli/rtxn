@@ -1,0 +1,18 @@
+{
+ "main": "S2",
+ "oid": "8d8f9e6813e73ac5f8cd0989a15eba63483f8c9b",
+ "tasks": [
+  "userids",
+  "greet"
+ ],
+ "passed": true,
+ "tests": "6/6 tests pass",
+ "files": {
+  "api.py": "from users import get_user\n\n\ndef handle_get_user(request):\n    return {\"name\": get_user(request[\"id\"])}\n",
+  "formatting.py": "def format_greeting(name):\n    return f\"Hello, {name}!\"\n\n\ndef format_list(items):\n    return \"; \".join(items)\n",
+  "service.py": "from users import get_user\nfrom formatting import format_greeting, format_list\n\n\ndef greet(user_id):\n    name = get_user(user_id)\n    return format_greeting(name)\n\n\ndef greet_all(user_ids):\n    greetings = [greet(user_id) for user_id in user_ids]\n    return format_list(greetings)\n",
+  "tests/__init__.py": "",
+  "tests/test_api.py": "import unittest\n\nfrom api import handle_get_user\n\n\nclass ApiTest(unittest.TestCase):\n    def test_handle_get_user(self):\n        self.assertEqual(handle_get_user({\"id\": 123}), {\"name\": \"Ada\"})\n",
+  "users.py": "USERS = {123: \"Ada\", 456: \"Grace\"}\n\n\ndef get_user(id):\n    return USERS[id]\n\n\ndef user_ids():\n    return sorted(USERS.keys())\n"
+ }
+}

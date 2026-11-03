@@ -1,0 +1,7 @@
+rtxn t0  B   begin(task=greet)              -> B1 @ S0
+rtxn t0  B   read(users.py)                 -> users.py@S0, 5 lines
+rtxn t0  B   write(service.py)              -> +12 lines (tentative) [1 pending notification]
+rtxn t0  B   write(formatting.py)           -> +6 lines (tentative) [1 pending notification]
+rtxn t0  B   notifications()                -> users.py changed in S1: - => user_ids()
+rtxn t0  B   refresh()                      -> now @ S1; rebased 0 file(s)
+rtxn t0  B   commit()                       -> PUBLISHED S2 (6/6 tests pass)

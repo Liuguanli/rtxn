@@ -1,0 +1,3 @@
+rtxn t0  A   begin(task=billing)            -> A1 @ S0
+rtxn t0  A   write(billing.py)              -> +3 lines (tentative)
+rtxn t0  A   commit()                       -> PUBLISHED S1 (2/2 tests pass)

@@ -1,0 +1,32 @@
+{
+ "run": "adversarial",
+ "pair": null,
+ "strategy": "reactive",
+ "rep": 1,
+ "model": "claude-haiku-4.5",
+ "cli": "GitHub Copilot CLI 1.0.105.",
+ "max_ai_credits": 50.0,
+ "timeout_s": 900.0,
+ "hold_timeout_s": 400.0,
+ "agents": {
+  "B": {
+   "task": "greet",
+   "role": "none",
+   "start": 1793667729.158,
+   "timed_out": false,
+   "end": 1793667772.755,
+   "exit": 0
+  }
+ },
+ "wall_s": 43.6,
+ "barrier": {},
+ "final": {
+  "main": "S0",
+  "oid": "486040fb91cd1e0981267ae6f01f724c5fceaa06",
+  "tasks": [
+   "greet"
+  ],
+  "passed": false,
+  "tests": "1/2 tests fail: ImportError: Failed to import test module: _acceptance.test_task_greet"
+ }
+}

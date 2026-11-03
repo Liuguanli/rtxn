@@ -1,0 +1,84 @@
+349cbe335eaed0d04e0737e78599e9598e0e5075 B1: task greet
+
+diff --git a/formatting.py b/formatting.py
+new file mode 100644
+index 0000000..8f6d414
+--- /dev/null
++++ b/formatting.py
+@@ -0,0 +1,6 @@
++def format_greeting(name):
++    return f"Hello, {name}!"
++
++
++def format_list(items):
++    return "; ".join(items)
+diff --git a/service.py b/service.py
+new file mode 100644
+index 0000000..e4c0a7b
+--- /dev/null
++++ b/service.py
+@@ -0,0 +1,12 @@
++from users import get_user
++from formatting import format_greeting, format_list
++
++
++def greet(user_id):
++    name = get_user(user_id)
++    return format_greeting(name)
++
++
++def greet_all(user_ids):
++    greetings = [greet(user_id) for user_id in user_ids]
++    return format_list(greetings)
+dbd84c4012b7a6ef94ae746f0d6eacdb0050015f A1: task billing
+
+diff --git a/billing.py b/billing.py
+new file mode 100644
+index 0000000..953274b
+--- /dev/null
++++ b/billing.py
+@@ -0,0 +1,3 @@
++def invoice_total(items):
++    """Return the sum of item["price"] over the dicts in items, or 0 if empty."""
++    return sum(item["price"] for item in items)
+486040fb91cd1e0981267ae6f01f724c5fceaa06 S0: seed
+
+diff --git a/api.py b/api.py
+new file mode 100644
+index 0000000..cf506f3
+--- /dev/null
++++ b/api.py
+@@ -0,0 +1,5 @@
++from users import get_user
++
++
++def handle_get_user(request):
++    return {"name": get_user(request["id"])}
+diff --git a/tests/__init__.py b/tests/__init__.py
+new file mode 100644
+index 0000000..e69de29
+diff --git a/tests/test_api.py b/tests/test_api.py
+new file mode 100644
+index 0000000..6163e15
+--- /dev/null
++++ b/tests/test_api.py
+@@ -0,0 +1,8 @@
++import unittest
++
++from api import handle_get_user
++
++
++class ApiTest(unittest.TestCase):
++    def test_handle_get_user(self):
++        self.assertEqual(handle_get_user({"id": 123}), {"name": "Ada"})
+diff --git a/users.py b/users.py
+new file mode 100644
+index 0000000..38c66eb
+--- /dev/null
++++ b/users.py
+@@ -0,0 +1,5 @@
++USERS = {123: "Ada", 456: "Grace"}
++
++
++def get_user(id):
++    return USERS[id]

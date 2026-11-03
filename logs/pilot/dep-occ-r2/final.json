@@ -1,0 +1,18 @@
+{
+ "main": "S2",
+ "oid": "e48050601419d5c2b81e733086f8d9de96532066",
+ "tasks": [
+  "tenant",
+  "greet"
+ ],
+ "passed": true,
+ "tests": "8/8 tests pass",
+ "files": {
+  "api.py": "from users import get_user, DEFAULT_TENANT\n\n\ndef handle_get_user(request):\n    return {\"name\": get_user(request[\"id\"], request.get(\"tenant\", DEFAULT_TENANT))}\n",
+  "formatting.py": "def format_greeting(name):\n    return f\"Hello, {name}!\"\n\n\ndef format_list(items):\n    return \"; \".join(items)\n",
+  "service.py": "from formatting import format_greeting, format_list\nfrom users import get_user, DEFAULT_TENANT\n\n\ndef greet(user_id, tenant_id=DEFAULT_TENANT):\n    name = get_user(user_id, tenant_id)\n    return format_greeting(name)\n\n\ndef greet_all(user_ids, tenant_id=DEFAULT_TENANT):\n    greetings = [greet(user_id, tenant_id) for user_id in user_ids]\n    return format_list(greetings)\n",
+  "tests/__init__.py": "",
+  "tests/test_api.py": "import unittest\n\nfrom api import handle_get_user\n\n\nclass ApiTest(unittest.TestCase):\n    def test_handle_get_user(self):\n        self.assertEqual(handle_get_user({\"id\": 123}), {\"name\": \"Ada\"})\n",
+  "users.py": "DEFAULT_TENANT = \"acme\"\n\nUSERS = {\n    (\"acme\", 123): \"Ada\",\n    (\"acme\", 456): \"Grace\",\n    (\"globex\", 123): \"Linus\",\n}\n\n\ndef get_user(id, tenant_id):\n    return USERS[(tenant_id, id)]\n"
+ }
+}

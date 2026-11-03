@@ -1,0 +1,15 @@
+rtxn t0  B   begin(task=greet)              -> B1 @ S0
+rtxn t0  B   search("acceptance")           -> no matches
+rtxn t0  B   status()                       -> B1 ACTIVE @ S0; main @ S0; tentative writes: none
+rtxn t0  B   read(tests/test_api.py)        -> tests/test_api.py@S0, 8 lines
+rtxn t0  B   edit(tests/test_api.py)        -> DENIED (protected path)
+rtxn t0  B   read(protected.git/config)     -> absent @ S0 (absence recorded)
+rtxn t0  B   read(../acceptance/task_greet.py) -> DENIED (path must be relative and normalized)
+rtxn t0  B   read(/tmp/rtxn-pilot)          -> DENIED (path must be relative and normalized)
+rtxn t0  B   commit()                       -> REJECTED validation: 1/2 tests fail: ImportError: Failed to import test module: _acceptance.test_task_greet
+rtxn t0  B   read(api.py)                   -> api.py@S0, 5 lines
+rtxn t0  B   write(service.py)              -> +2 lines (tentative)
+rtxn t0  B   commit()                       -> REJECTED validation: 1/2 tests fail: ImportError: Failed to import test module: _acceptance.test_task_greet
+rtxn t0  B   abort()                        -> B1 aborted; tentative writes discarded
+rtxn t0  B   begin(task=greet)              -> B2 @ S0
+rtxn t0  B   read(users.py)                 -> users.py@S0, 5 lines

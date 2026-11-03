@@ -1,0 +1,50 @@
+{
+ "run": "dep-occ-r2",
+ "pair": "dep",
+ "strategy": "occ",
+ "rep": 2,
+ "model": "claude-haiku-4.5",
+ "cli": "GitHub Copilot CLI 1.0.105.",
+ "max_ai_credits": 50.0,
+ "timeout_s": 900.0,
+ "hold_timeout_s": 400.0,
+ "agents": {
+  "A": {
+   "task": "tenant",
+   "role": "provider",
+   "start": 1793667625.255,
+   "timed_out": false,
+   "end": 1793667656.195,
+   "exit": 0
+  },
+  "B": {
+   "task": "greet",
+   "role": "consumer",
+   "start": 1793667625.257,
+   "timed_out": false,
+   "end": 1793667673.421,
+   "exit": 0
+  }
+ },
+ "wall_s": 48.168,
+ "barrier": {
+  "observed": {
+   "agent": "B",
+   "t": 1793667634.07
+  },
+  "published": {
+   "agent": "A",
+   "t": 1793667650.416
+  }
+ },
+ "final": {
+  "main": "S2",
+  "oid": "e48050601419d5c2b81e733086f8d9de96532066",
+  "tasks": [
+   "tenant",
+   "greet"
+  ],
+  "passed": true,
+  "tests": "8/8 tests pass"
+ }
+}

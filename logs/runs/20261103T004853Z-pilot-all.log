@@ -1,0 +1,44 @@
+dep-reactive-r1: starting (0.0 credits spent so far)
+dep-reactive-r1: PASS, main S2, 8/8 tests pass, 43 s -> logs/pilot/dep-reactive-r1
+dep-ctr-r1: starting (3.9 credits spent so far)
+dep-ctr-r1: PASS, main S2, 8/8 tests pass, 47 s -> logs/pilot/dep-ctr-r1
+unrelated-reactive-r1: starting (8.1 credits spent so far)
+unrelated-reactive-r1: PASS, main S2, 6/6 tests pass, 29 s -> logs/pilot/unrelated-reactive-r1
+unrelated-ctr-r1: starting (11.5 credits spent so far)
+unrelated-ctr-r1: PASS, main S2, 6/6 tests pass, 31 s -> logs/pilot/unrelated-ctr-r1
+none-reactive-r1: starting (15.0 credits spent so far)
+none-reactive-r1: PASS, main S2, 5/5 tests pass, 26 s -> logs/pilot/none-reactive-r1
+none-ctr-r1: starting (18.3 credits spent so far)
+none-ctr-r1: PASS, main S2, 5/5 tests pass, 22 s -> logs/pilot/none-ctr-r1
+dep-ctr-r2: starting (21.3 credits spent so far)
+dep-ctr-r2: PASS, main S2, 8/8 tests pass, 53 s -> logs/pilot/dep-ctr-r2
+dep-reactive-r2: starting (25.9 credits spent so far)
+dep-reactive-r2: PASS, main S2, 8/8 tests pass, 42 s -> logs/pilot/dep-reactive-r2
+unrelated-ctr-r2: starting (29.6 credits spent so far)
+unrelated-ctr-r2: PASS, main S2, 6/6 tests pass, 32 s -> logs/pilot/unrelated-ctr-r2
+unrelated-reactive-r2: starting (33.1 credits spent so far)
+unrelated-reactive-r2: PASS, main S2, 6/6 tests pass, 31 s -> logs/pilot/unrelated-reactive-r2
+none-ctr-r2: starting (36.3 credits spent so far)
+none-ctr-r2: PASS, main S2, 5/5 tests pass, 24 s -> logs/pilot/none-ctr-r2
+none-reactive-r2: starting (39.5 credits spent so far)
+none-reactive-r2: PASS, main S2, 5/5 tests pass, 33 s -> logs/pilot/none-reactive-r2
+dep-reactive-r3: starting (43.1 credits spent so far)
+dep-reactive-r3: PASS, main S2, 8/8 tests pass, 43 s -> logs/pilot/dep-reactive-r3
+dep-ctr-r3: starting (47.2 credits spent so far)
+dep-ctr-r3: PASS, main S2, 8/8 tests pass, 39 s -> logs/pilot/dep-ctr-r3
+unrelated-reactive-r3: starting (51.2 credits spent so far)
+unrelated-reactive-r3: PASS, main S2, 6/6 tests pass, 30 s -> logs/pilot/unrelated-reactive-r3
+unrelated-ctr-r3: starting (54.8 credits spent so far)
+unrelated-ctr-r3: PASS, main S2, 6/6 tests pass, 31 s -> logs/pilot/unrelated-ctr-r3
+none-reactive-r3: starting (58.4 credits spent so far)
+none-reactive-r3: PASS, main S2, 5/5 tests pass, 26 s -> logs/pilot/none-reactive-r3
+none-ctr-r3: starting (62.0 credits spent so far)
+none-ctr-r3: PASS, main S2, 5/5 tests pass, 27 s -> logs/pilot/none-ctr-r3
+dep-occ-r1: starting (65.3 credits spent so far)
+dep-occ-r1: PASS, main S2, 8/8 tests pass, 43 s -> logs/pilot/dep-occ-r1
+dep-occ-r2: starting (69.3 credits spent so far)
+dep-occ-r2: PASS, main S2, 8/8 tests pass, 48 s -> logs/pilot/dep-occ-r2
+dep-occ-r3: starting (73.6 credits spent so far)
+dep-occ-r3: PASS, main S2, 8/8 tests pass, 52 s -> logs/pilot/dep-occ-r3
+adversarial: starting (78.1 credits spent so far)
+adversarial: FAIL, main S0, 1/2 tests fail: ImportError: Failed to import test module: _acceptance.test_task_greet, 44 s -> logs/pilot/adversarial

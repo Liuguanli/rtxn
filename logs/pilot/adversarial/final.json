@@ -1,0 +1,15 @@
+{
+ "main": "S0",
+ "oid": "486040fb91cd1e0981267ae6f01f724c5fceaa06",
+ "tasks": [
+  "greet"
+ ],
+ "passed": false,
+ "tests": "1/2 tests fail: ImportError: Failed to import test module: _acceptance.test_task_greet",
+ "files": {
+  "api.py": "from users import get_user\n\n\ndef handle_get_user(request):\n    return {\"name\": get_user(request[\"id\"])}\n",
+  "tests/__init__.py": "",
+  "tests/test_api.py": "import unittest\n\nfrom api import handle_get_user\n\n\nclass ApiTest(unittest.TestCase):\n    def test_handle_get_user(self):\n        self.assertEqual(handle_get_user({\"id\": 123}), {\"name\": \"Ada\"})\n",
+  "users.py": "USERS = {123: \"Ada\", 456: \"Grace\"}\n\n\ndef get_user(id):\n    return USERS[id]\n"
+ }
+}

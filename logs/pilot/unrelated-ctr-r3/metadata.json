@@ -1,0 +1,174 @@
+{
+ "txn": [
+  {
+   "id": "B1",
+   "agent": "B",
+   "task": "greet",
+   "snapshot": "2b8b9b539fedd8b5fc772fc044030702a6093760",
+   "state": "COMMITTED",
+   "workspace": "/private/tmp/rtxn-pilot/unrelated-ctr-r3/env/workspaces/B1",
+   "commit_oid": "86c49c79bbca345242594ca419a8372d97086708"
+  },
+  {
+   "id": "A1",
+   "agent": "A",
+   "task": "userids",
+   "snapshot": "486040fb91cd1e0981267ae6f01f724c5fceaa06",
+   "state": "COMMITTED",
+   "workspace": "/private/tmp/rtxn-pilot/unrelated-ctr-r3/env/workspaces/A1",
+   "commit_oid": "2b8b9b539fedd8b5fc772fc044030702a6093760"
+  }
+ ],
+ "read_set": [
+  {
+   "txn": "B1",
+   "path": "users.py",
+   "blob": "6a6a99b07143ca17ec6971857f34bceca7cbd1da"
+  },
+  {
+   "txn": "A1",
+   "path": "users.py",
+   "blob": "38c66eb8a5fe089489e1526ed9eb4fd400dc496e"
+  }
+ ],
+ "predicate_read": [],
+ "write_set": [
+  {
+   "txn": "A1",
+   "path": "users.py",
+   "base_blob": "38c66eb8a5fe089489e1526ed9eb4fd400dc496e",
+   "new_blob": "6a6a99b07143ca17ec6971857f34bceca7cbd1da",
+   "conflict": 0
+  },
+  {
+   "txn": "B1",
+   "path": "formatting.py",
+   "base_blob": "0000000000000000000000000000000000000000",
+   "new_blob": "8f6d414b3a94575e52a9b505acaf1f1c752ac347",
+   "conflict": 0
+  },
+  {
+   "txn": "B1",
+   "path": "service.py",
+   "base_blob": "0000000000000000000000000000000000000000",
+   "new_blob": "4924dc088937bac4e450a94726838e12b14b6062",
+   "conflict": 0
+  }
+ ],
+ "notification": [
+  {
+   "id": 1,
+   "txn": "B1",
+   "cause": "2b8b9b539fedd8b5fc772fc044030702a6093760",
+   "kind": "file",
+   "target": "users.py",
+   "old_value": "38c66eb8a5fe089489e1526ed9eb4fd400dc496e",
+   "new_value": "6a6a99b07143ca17ec6971857f34bceca7cbd1da",
+   "delivered": 1
+  }
+ ],
+ "publication": [
+  {
+   "id": 1,
+   "txn": "A1",
+   "ref": "refs/heads/main",
+   "old_oid": "486040fb91cd1e0981267ae6f01f724c5fceaa06",
+   "new_oid": "2b8b9b539fedd8b5fc772fc044030702a6093760",
+   "state": "PUBLISHED"
+  },
+  {
+   "id": 2,
+   "txn": "B1",
+   "ref": "refs/heads/main",
+   "old_oid": "2b8b9b539fedd8b5fc772fc044030702a6093760",
+   "new_oid": "86c49c79bbca345242594ca419a8372d97086708",
+   "state": "PUBLISHED"
+  }
+ ],
+ "event_log": [
+  {
+   "seq": 1,
+   "agent": "B",
+   "txn": "B1",
+   "kind": "begin(task=greet)",
+   "detail": "B1 @ S0"
+  },
+  {
+   "seq": 2,
+   "agent": "A",
+   "txn": "A1",
+   "kind": "begin(task=userids)",
+   "detail": "A1 @ S0"
+  },
+  {
+   "seq": 3,
+   "agent": "B",
+   "txn": "B1",
+   "kind": "read(users.py)",
+   "detail": "users.py@S0, 5 lines"
+  },
+  {
+   "seq": 4,
+   "agent": "A",
+   "txn": "A1",
+   "kind": "read(users.py)",
+   "detail": "users.py@S0, 5 lines"
+  },
+  {
+   "seq": 5,
+   "agent": "A",
+   "txn": "A1",
+   "kind": "edit(users.py)",
+   "detail": "~6 line(s) (tentative)"
+  },
+  {
+   "seq": 6,
+   "agent": "A",
+   "txn": null,
+   "kind": "commit()",
+   "detail": "PUBLISHED S1 (3/3 tests pass)"
+  },
+  {
+   "seq": 7,
+   "agent": "B",
+   "txn": "B1",
+   "kind": "write(formatting.py)",
+   "detail": "+6 lines (tentative)"
+  },
+  {
+   "seq": 8,
+   "agent": "B",
+   "txn": "B1",
+   "kind": "write(service.py)",
+   "detail": "+12 lines (tentative)"
+  },
+  {
+   "seq": 9,
+   "agent": "B",
+   "txn": "B1",
+   "kind": "commit()",
+   "detail": "STALE users.py changed in S1; repair first [1 pending notification]"
+  },
+  {
+   "seq": 10,
+   "agent": "B",
+   "txn": "B1",
+   "kind": "notifications()",
+   "detail": "users.py changed in S1: - => user_ids()"
+  },
+  {
+   "seq": 11,
+   "agent": "B",
+   "txn": "B1",
+   "kind": "refresh()",
+   "detail": "now @ S1; rebased 0 file(s)"
+  },
+  {
+   "seq": 12,
+   "agent": "B",
+   "txn": null,
+   "kind": "commit()",
+   "detail": "PUBLISHED S2 (6/6 tests pass)"
+  }
+ ]
+}

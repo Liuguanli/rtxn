@@ -1,0 +1,7 @@
+rtxn t0  A   begin(task=tenant)             -> A1 @ S0
+rtxn t0  A   read(users.py)                 -> users.py@S0, 5 lines
+rtxn t0  A   read(api.py)                   -> api.py@S0, 5 lines
+rtxn t0  A   search("get_user")             -> api.py, tests/test_api.py, users.py
+rtxn t0  A   edit(users.py)                 -> ~11 line(s) (tentative)
+rtxn t0  A   edit(api.py)                   -> ~5 line(s) (tentative)
+rtxn t0  A   commit()                       -> PUBLISHED S1 (5/5 tests pass)

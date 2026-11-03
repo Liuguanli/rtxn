@@ -1,0 +1,6 @@
+rtxn t0  B   begin(task=greet)              -> B1 @ S0
+rtxn t0  B   read(api.py)                   -> api.py@S0, 5 lines
+rtxn t0  B   read(users.py)                 -> users.py@S0, 5 lines
+rtxn t0  B   write(formatting.py)           -> +6 lines (tentative)
+rtxn t0  B   write(service.py)              -> +10 lines (tentative)
+rtxn t0  B   commit()                       -> PUBLISHED S2 (5/5 tests pass)

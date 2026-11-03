@@ -1,0 +1,50 @@
+{
+ "run": "none-reactive-r2",
+ "pair": "none",
+ "strategy": "reactive",
+ "rep": 2,
+ "model": "claude-haiku-4.5",
+ "cli": "GitHub Copilot CLI 1.0.105.",
+ "max_ai_credits": 50.0,
+ "timeout_s": 900.0,
+ "hold_timeout_s": 400.0,
+ "agents": {
+  "A": {
+   "task": "billing",
+   "role": "provider",
+   "start": 1793667336.075,
+   "timed_out": false,
+   "end": 1793667359.399,
+   "exit": 0
+  },
+  "B": {
+   "task": "greet",
+   "role": "consumer",
+   "start": 1793667336.078,
+   "timed_out": false,
+   "end": 1793667369.527,
+   "exit": 0
+  }
+ },
+ "wall_s": 33.455,
+ "barrier": {
+  "observed": {
+   "agent": "B",
+   "t": 1793667344.46
+  },
+  "published": {
+   "agent": "A",
+   "t": 1793667355.339
+  }
+ },
+ "final": {
+  "main": "S2",
+  "oid": "71dfcd08c8b74a13e58a285970d0b6275075c15d",
+  "tasks": [
+   "billing",
+   "greet"
+  ],
+  "passed": true,
+  "tests": "5/5 tests pass"
+ }
+}

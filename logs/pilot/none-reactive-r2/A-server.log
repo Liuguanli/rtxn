@@ -1,0 +1,9 @@
+rtxn t0  A   begin(task=billing)            -> A1 @ S0
+rtxn t0  A   read(.)                        -> absent @ S0 (absence recorded)
+rtxn t0  A   search(".")                    -> tests/test_api.py
+rtxn t0  A   read(tests/test_api.py)        -> tests/test_api.py@S0, 8 lines
+rtxn t0  A   search("invoice_total")        -> no matches
+rtxn t0  A   search("billing")              -> no matches
+rtxn t0  A   write(billing.py)              -> +2 lines (tentative)
+rtxn t0  A   status()                       -> A1 ACTIVE @ S0; main @ S0; tentative writes: billing.py
+rtxn t0  A   commit()                       -> PUBLISHED S1 (2/2 tests pass)
