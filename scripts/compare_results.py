@@ -7,8 +7,10 @@ Counts (tool calls, rounds, aborts, notifications, candidates, Git tree ids, ...
 are deterministic and must match exactly. Timings (``*_ms``, ``*_s``, ``ms``)
 depend on the machine and its load, so they are reported as ratios
 actual/expected but never fail the comparison; so are all columns of the
-throughput benchmark (Benchmark D, ``scale*.csv``), whose counts depend on speed. Exits with 1 if a count differs
-or a row is missing. Standard library only.
+throughput benchmark (Benchmark D, ``scale*.csv``), whose counts depend on
+speed. Rows are matched by a key (``KEYS``, else the first column), which must
+be unique. Exits with 1 if a count differs, a row is missing, or a key repeats.
+Standard library only.
 """
 from __future__ import annotations
 
@@ -26,6 +28,7 @@ logger = logging.getLogger("compare")
 KEYS: Dict[str, Tuple[str, ...]] = {
     "workload_raw.csv": ("strategy", "agents", "p_true", "p_false", "timing", "deps", "seed"),
     "workload_grid.csv": ("x", "y"),
+    "workload_breakdown.csv": ("deps", "strategy"),
     "scale_raw.csv": ("backend", "agents", "rep"),
     "scale.csv": ("backend", "agents"),
     "overhead_repo_size_raw.csv": ("files", "rep"),
@@ -72,6 +75,11 @@ def compare_file(name: str, expected_dir: str, actual_dir: str,
     if actual_fields != fields:
         problems.append(f"{name}: columns differ")
     keys = KEYS.get(name, tuple(fields[:1]))
+    repeated = [label for label, rows in (("expected", expected), ("actual", actual))
+                if len({tuple(r.get(k) for k in keys) for r in rows}) < len(rows)]
+    if repeated:
+        problems.append(f"{name}: key {keys} repeats in the {' and '.join(repeated)} rows")
+        return f"| {name} | – | – | key repeats | – |", []
     timing = [f for f in fields
               if f not in keys and (name in MEASURED or TIMING.search(f))]
     exact = [f for f in fields if f not in timing and f not in keys]
