@@ -249,7 +249,7 @@ def open_session(env: Environment, mode: str, agent: str) -> Session:
     """Attach to the agent's open transaction, if any (e.g. after a client restart)."""
     row = env.store.conn.execute(
         "SELECT id FROM txn WHERE agent=? AND state IN ('ACTIVE','REPAIR') "
-        "ORDER BY rowid DESC LIMIT 1", (agent,)).fetchone()
+        "ORDER BY LENGTH(id) DESC, id DESC LIMIT 1", (agent,)).fetchone()
     return Session(env, Coordinator(env, mode), agent, row["id"] if row else None)
 
 

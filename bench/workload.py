@@ -5,8 +5,9 @@
 N scripted agents change one shared repository at the same time. Half of them
 are *providers*: provider k adds a ``unit`` parameter to ``fn_k_a`` in
 ``mod_k.py`` and migrates every caller it can find with a search. The others
-are *consumers*: each adds ``feature_<task>.py`` calling one library function.
-A consumer is TRUE (it calls ``fn_k_a`` of a provider, a real semantic
+are *consumers*: each adds ``deps`` feature files (``feature_<task>.py``, then
+``feature_<task>_<j>.py``) that call one library function with the signature it
+read, spread over its work. A consumer is TRUE (it calls ``fn_k_a`` of a provider, a real semantic
 dependency), FALSE (it calls ``fn_k_b`` in a provider's file, which the change
 does not affect), or NONE (it calls a module that no provider changes). Every
 agent also writes ``work`` independent files, the bulk of a coding task.
@@ -29,6 +30,7 @@ seeded random order, so makespan is the number of rounds (sequential calls).
 from __future__ import annotations
 
 import argparse
+import csv
 import os
 import random
 import re
@@ -46,7 +48,7 @@ from rtxn.gateway import Delta, Session
 from rtxn.gitstore import MAIN_REF, Repo, git
 from rtxn.validator import Validator
 
-from .common import TimedValidator, scratch, timed, write_csv
+from .common import RESULTS, TimedValidator, scratch, timed, write_csv
 
 SERIAL, NAIVE, NOTIFY = "serial", "naive", "notify"
 STRATEGIES = (SERIAL, NAIVE, OCC, NOTIFY, CTR, REACTIVE)
@@ -66,6 +68,7 @@ class Config:
     p_false: float = 0.0    # fraction that only share a file with a provider
     timing: float = 1.0     # scales provider work: >1 publishes the API change later
     seed: int = 1
+    deps: int = 1           # consumer files that call the function the consumer read
 
 
 @dataclass(frozen=True)
@@ -76,6 +79,7 @@ class Spec:
     fn: str
     work: int
     cut: int  # work units done before the agent writes its main change
+    deps: int = 1  # dependent files of a consumer, written from unit ``cut`` on
 
     @property
     def name(self) -> str:
@@ -85,9 +89,15 @@ class Spec:
     def mod_path(self) -> str:
         return f"mod_{self.module:03d}.py"
 
-    @property
-    def feature_path(self) -> str:
-        return f"feature_{self.task}.py"
+    def dep_name(self, j: int) -> str:
+        return f"feature_{self.task}" + (f"_{j}" if j else "")
+
+    def dep_path(self, j: int) -> str:
+        return f"{self.dep_name(j)}.py"
+
+    def dep_unit(self, j: int) -> int:
+        """The work unit after which dependent file ``j`` is written."""
+        return self.cut + j * (self.work - self.cut) // self.deps
 
 
 # ------------------------------------------------------------------ workload
@@ -117,7 +127,7 @@ def make_specs(cfg: Config) -> List[Spec]:
             kind, module, fn = FALSE, provider, "b"
         else:
             kind, module = NONE, other
-        specs.append(Spec(f"c{j:02d}", kind, module, fn, work, cut))
+        specs.append(Spec(f"c{j:02d}", kind, module, fn, work, cut, cfg.deps))
     return specs
 
 
@@ -133,11 +143,11 @@ def mod_source(i: int, v1: bool = False) -> str:
     return ("DEFAULT_UNIT = 1\n\n\n" if v1 else "") + fn_a + "\n\n" + fn_b
 
 
-def feature_source(spec: Spec, new_signature: bool) -> str:
+def feature_source(spec: Spec, new_signature: bool, j: int = 0) -> str:
     imports = f"DEFAULT_UNIT, {spec.name}" if new_signature else spec.name
     call = f"{spec.name}(x, DEFAULT_UNIT)" if new_signature else f"{spec.name}(x)"
     return (f"from mod_{spec.module:03d} import {imports}\n\n\n"
-            f"def feature_{spec.task}(x):\n    return {call} * 2\n")
+            f"def {spec.dep_name(j)}(x):\n    return {call} * 2\n")
 
 
 def migration(name: str) -> Tuple[Tuple[str, str], ...]:
@@ -184,9 +194,10 @@ def acceptance_files(specs: Sequence[Spec]) -> Dict[str, str]:
                     f"        self.assertEqual(handle_{i:03d}(5), {5 + i + 1})\n")
         else:
             expected = (5 + i + 1) * 2 if s.fn == "a" else (5 - i - 1) * 2
-            body = (f"from feature_{s.task} import feature_{s.task}\n\n\n"
-                    f"class Task(unittest.TestCase):\n    def test_feature(self):\n"
-                    f"        self.assertEqual(feature_{s.task}(5), {expected})\n")
+            names = [s.dep_name(j) for j in range(s.deps)]
+            body = ("".join(f"from {n} import {n}\n" for n in names) +
+                    "\n\nclass Task(unittest.TestCase):\n    def test_feature(self):\n" +
+                    "".join(f"        self.assertEqual({n}(5), {expected})\n" for n in names))
         files[f"task_{s.task}.py"] = "import unittest\n\n" + body
     return files
 
@@ -342,20 +353,25 @@ class Provider(Agent):
 
 
 class Consumer(Agent):
-    """Adds a feature that calls one library function with the signature it observed."""
+    """Adds feature files that call one library function with the signature it observed."""
 
     def _attempt(self) -> Steps:
         spec = self.spec
-        self.written = self.style = False
+        self.styles: Dict[str, bool] = {}  # dependent file -> uses the new signature
         yield from self._call(self.ws.begin, spec.task)
         source = yield from self._call(self.ws.read, spec.mod_path)
         self.new_signature = f"def {spec.name}(x, unit):" in source
-        yield from self._work(0, spec.cut)
-        yield from self._call(self.ws.write, spec.feature_path,
-                              feature_source(spec, self.new_signature))
-        self.written, self.style = True, self.new_signature
-        yield from self._check()
-        yield from self._work(spec.cut, spec.work)
+        done = 0
+        for j in range(spec.deps):
+            unit = spec.dep_unit(j)
+            yield from self._work(done, unit)
+            done = unit
+            path = spec.dep_path(j)
+            yield from self._call(self.ws.write, path,
+                                  feature_source(spec, self.new_signature, j))
+            self.styles[path] = self.new_signature
+            yield from self._check()
+        yield from self._work(done, spec.work)
         return (yield from self._publish())
 
     def _apply(self, delta: Delta) -> Steps:
@@ -366,11 +382,12 @@ class Consumer(Agent):
         if changed is None:  # the function this agent calls is untouched
             return False
         self.new_signature = "unit" in changed.group(1)
-        if self.written and self.style != self.new_signature:
-            if not self.new_signature:
-                raise AssertionError(f"{spec.task}: no migration back to the old signature")
-            yield from self._migrate(spec.feature_path)
-            self.style = True
+        for path, style in list(self.styles.items()):  # only the files written so far
+            if style != self.new_signature:
+                if not self.new_signature:
+                    raise AssertionError(f"{spec.task}: no migration back to the old signature")
+                yield from self._migrate(path)
+                self.styles[path] = True
         return True
 
 
@@ -531,7 +548,7 @@ def _job(job: Tuple[Config, str]) -> Dict[str, object]:
 
 
 # ------------------------------------------------------------------- reports
-RAW_FIELDS = ("strategy", "agents", "p_true", "p_false", "timing", "seed", "tasks",
+RAW_FIELDS = ("strategy", "agents", "p_true", "p_false", "timing", "deps", "seed", "tasks",
               "tasks_ok", "integrated", "true_deps", "false_deps", "tool_calls",
               "wasted_calls", "repair_calls", "aborts", "stale_commits", "notifications",
               "irrelevant",
@@ -549,7 +566,10 @@ BASE = Config(agents=8, p_true=0.5)
 SWEEPS = {"conflict": ("p_true", (0.0, 0.25, 0.5, 0.75, 1.0), {}),
           "agents": ("agents", (4, 8, 16, 32), {}),
           "false": ("p_false", (0.0, 0.25, 0.5, 0.75, 1.0), {"p_true": 0.0}),
-          "timing": ("timing", (0.25, 0.5, 1.0, 2.0, 4.0), {})}
+          "timing": ("timing", (0.25, 0.5, 1.0, 2.0, 4.0), {}),
+          "deps": ("deps", (1, 2, 4, 8, 16), {})}
+# Dependent files x provider timing, for every strategy: where early notification pays off.
+GRID = (("deps", (1, 2, 4, 8, 16)), ("timing", (0.25, 0.5, 1.0, 2.0, 4.0)))
 
 
 def sweep_configs(name: str, seed: int) -> List[Config]:
@@ -557,8 +577,13 @@ def sweep_configs(name: str, seed: int) -> List[Config]:
     return [replace(BASE, seed=seed, **fixed, **{field: v}) for v in values]
 
 
+def grid_configs(seed: int) -> List[Config]:
+    (f1, v1), (f2, v2) = GRID
+    return [replace(BASE, seed=seed, **{f1: a, f2: b}) for a in v1 for b in v2]
+
+
 def config_key(row: Mapping[str, object]) -> Tuple:
-    return tuple(row[k] for k in ("agents", "p_true", "p_false", "timing", "seed"))
+    return tuple(row[k] for k in ("agents", "p_true", "p_false", "timing", "deps", "seed"))
 
 
 def check(rows: Sequence[Mapping[str, object]]) -> List[str]:
@@ -605,6 +630,56 @@ def summarize(rows: Sequence[Mapping[str, object]], name: str,
     return out
 
 
+def summarize_grid(rows: Sequence[Mapping[str, object]],
+                   seeds: Sequence[int]) -> List[Dict[str, object]]:
+    (f1, v1), (f2, v2) = GRID
+    wanted = {config_key(asdict(c)) for s in seeds for c in grid_configs(s)}
+    out = []
+    for a in v1:
+        for b in v2:
+            line: Dict[str, object] = {"x": a, "y": b}
+            for strategy in STRATEGIES:
+                group = [r for r in rows if r["strategy"] == strategy and r[f1] == a
+                         and r[f2] == b and config_key(r) in wanted]
+                for metric, get in METRICS.items():
+                    line[f"{strategy}_{metric}"] = float(statistics.mean(get(r) for r in group))
+            out.append(line)
+    return out
+
+
+def summarize_breakdown(rows: Sequence[Mapping[str, object]],
+                        seeds: Sequence[int]) -> List[Dict[str, object]]:
+    """Where each strategy's tool calls go at the default configuration (BASE)."""
+    wanted = {config_key(asdict(replace(BASE, seed=s))) for s in seeds}
+    out = []
+    for strategy in STRATEGIES:
+        group = [r for r in rows if r["strategy"] == strategy and config_key(r) in wanted]
+        mean = {m: float(statistics.mean(METRICS[m](r) for r in group))
+                for m in ("calls", "wasted", "repair", "makespan", "success")}
+        out.append({"strategy": strategy,
+                    "task": mean["calls"] - mean["wasted"] - mean["repair"], **mean})
+    return out
+
+
+def load_raw(path: str = os.path.join(RESULTS, "workload_raw.csv")) -> List[Dict[str, object]]:
+    """``workload_raw.csv`` with the int/float values that check() and the summaries expect."""
+    with open(path, newline="", encoding="utf-8") as handle:
+        return [{k: v if k in ("strategy", "tree") else (int(v) if v.lstrip("-").isdigit()
+                                                         else float(v))
+                 for k, v in row.items()} for row in csv.DictReader(handle)]
+
+
+def write_summaries(rows: Sequence[Mapping[str, object]], seeds: Sequence[int]) -> None:
+    for name in SWEEPS:
+        summary = summarize(rows, name, seeds)
+        write_csv(f"workload_{name}.csv", summary, list(summary[0]))
+        print(f"wrote results/workload_{name}.csv")
+    for name, summary in (("grid", summarize_grid(rows, seeds)),
+                          ("breakdown", summarize_breakdown(rows, seeds))):
+        write_csv(f"workload_{name}.csv", summary, list(summary[0]))
+        print(f"wrote results/workload_{name}.csv")
+
+
 def print_rows(rows: Sequence[Mapping[str, object]]) -> None:
     cols = ("strategy", "tasks_ok", "tasks", "tool_calls", "wasted_calls", "repair_calls",
             "aborts", "stale_commits", "notifications", "irrelevant", "validations",
@@ -619,15 +694,21 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     parser.add_argument("--quick", action="store_true", help="one small configuration")
     parser.add_argument("--jobs", type=int, default=max(1, (os.cpu_count() or 2) // 2))
     parser.add_argument("--seeds", type=int, default=len(SEEDS))
+    parser.add_argument("--summarize", action="store_true",
+                        help="only recompute the summaries from results/workload_raw.csv")
     args = parser.parse_args(argv)
     if args.quick:
         rows = [run_one(Config(4, 0.5), strategy) for strategy in STRATEGIES]
         print_rows(rows)
+    elif args.summarize:
+        rows = load_raw()
+        write_summaries(rows, sorted({int(r["seed"]) for r in rows}))
     else:
         seeds = tuple(range(1, args.seeds + 1))
         configs = {c for name in SWEEPS for s in seeds for c in sweep_configs(name, s)}
+        configs |= {c for s in seeds for c in grid_configs(s)}
         jobs = sorted(((c, s) for c in configs for s in STRATEGIES),
-                      key=lambda j: (-j[0].agents, -j[0].timing, j[1]))
+                      key=lambda j: (-j[0].agents, -j[0].timing, -j[0].deps, j[1]))
         rows = []
         with ProcessPoolExecutor(max_workers=args.jobs) as pool:
             futures = [pool.submit(_job, job) for job in jobs]
@@ -637,10 +718,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         print(file=sys.stderr)
         rows.sort(key=lambda r: (config_key(r), STRATEGIES.index(r["strategy"])))
         write_csv("workload_raw.csv", rows, RAW_FIELDS)
-        for name in SWEEPS:
-            summary = summarize(rows, name, seeds)
-            write_csv(f"workload_{name}.csv", summary, list(summary[0]))
-            print(f"wrote results/workload_{name}.csv")
+        write_summaries(rows, seeds)
     problems = check(rows)
     for problem in problems:
         print("VIOLATION", problem)

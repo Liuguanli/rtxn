@@ -1,9 +1,17 @@
-"""SQLite store for transaction metadata (the transaction manager's database)."""
+"""Transaction metadata store (the transaction manager's database).
+
+SQLite is the default (standard library only). Setting ``RTXN_STORE`` to a
+``postgresql://`` URL puts each new environment in its own PostgreSQL schema
+(see ``pgstore``); the schema, statements, and locking semantics are the same.
+"""
 from __future__ import annotations
 
+import os
 import sqlite3
 from contextlib import contextmanager
-from typing import Iterator, Optional
+from typing import Any, Iterator, Optional
+
+STORE_ENV = "RTXN_STORE"
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS txn(
@@ -42,8 +50,28 @@ CREATE INDEX IF NOT EXISTS txn_state ON txn(state);
 """
 
 
-class Store:
-    """One connection in autocommit mode; ``tx()`` opens explicit write transactions."""
+class BaseStore:
+    conn: Any
+    path: str
+
+    def tx(self) -> Any:
+        raise NotImplementedError
+
+    def log(self, agent: Optional[str], txn: Optional[str], kind: str, detail: str) -> None:
+        with self.tx() as conn:
+            conn.execute("INSERT INTO event_log(agent, txn, kind, detail) VALUES (?,?,?,?)",
+                         (agent, txn, kind, detail))
+
+    def close(self) -> None:
+        self.conn.close()
+
+
+class Store(BaseStore):
+    """SQLite: one connection in autocommit mode; ``tx()`` opens write transactions.
+
+    ``BEGIN IMMEDIATE`` takes the database's single write lock, so write
+    transactions run one at a time while readers proceed.
+    """
 
     def __init__(self, path: str) -> None:
         self.path = path
@@ -63,10 +91,25 @@ class Store:
             raise
         self.conn.execute("COMMIT")
 
-    def log(self, agent: Optional[str], txn: Optional[str], kind: str, detail: str) -> None:
-        with self.tx() as conn:
-            conn.execute("INSERT INTO event_log(agent, txn, kind, detail) VALUES (?,?,?,?)",
-                         (agent, txn, kind, detail))
 
-    def close(self) -> None:
-        self.conn.close()
+def is_postgres(url: str) -> bool:
+    return url.startswith(("postgresql://", "postgres://"))
+
+
+def open_store(url: str) -> BaseStore:
+    """Attach to an existing store: a SQLite file path or a PostgreSQL URL."""
+    if is_postgres(url):
+        from .pgstore import PgStore
+        return PgStore(url)
+    return Store(url)
+
+
+def new_store(root: str, name: str = "txn") -> BaseStore:
+    """Create the store for a new environment under ``root`` (honors ``RTXN_STORE``)."""
+    base = os.environ.get(STORE_ENV, "")
+    if not base:
+        return Store(os.path.join(root, f"{name}.db"))
+    if not is_postgres(base):
+        raise ValueError(f"{STORE_ENV} must be a postgresql:// URL, got {base!r}")
+    from .pgstore import PgStore, create_schema
+    return PgStore(create_schema(base))

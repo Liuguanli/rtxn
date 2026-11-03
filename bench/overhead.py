@@ -23,7 +23,7 @@ from rtxn.coordinator import REACTIVE, Coordinator
 from rtxn.deps import DELTA, FULL, DependencyTracker, StaleDep
 from rtxn.env import Environment
 from rtxn.gateway import Session
-from rtxn.gitstore import MAIN_REF, Repo, git
+from rtxn.gitstore import MAIN_REF, Repo
 from rtxn.store import Store
 
 from . import synth
@@ -69,7 +69,7 @@ def _one_transaction(env: Environment, coordinator: Coordinator, files: int, rep
     outcome, commit_s = timed(session.commit)
     if outcome.status != "PUBLISHED":
         raise AssertionError(outcome.render())
-    git(["worktree", "remove", "--force", workspace], cwd=env.staging)
+    env.remove_workspace(workspace)
     return {"rep": rep, "begin_ms": _ms(begin_s), "read_ms": _ms(median(read_s)),
             "search_ms": _ms(median(search_s)), "write_ms": _ms(median(write_s)),
             "stale_full_ms": _ms(full_s), "stale_delta_ms": _ms(delta_s),

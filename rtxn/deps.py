@@ -194,8 +194,8 @@ class DependencyTracker:
         fresh = []
         for dep in deps:
             cur = conn.execute(
-                "INSERT OR IGNORE INTO notification(txn, cause, kind, target, old_value, "
-                "new_value) VALUES (?,?,?,?,?,?)",
+                "INSERT INTO notification(txn, cause, kind, target, old_value, new_value) "
+                "VALUES (?,?,?,?,?,?) ON CONFLICT DO NOTHING",
                 (txn, cause, dep.kind, dep.target, dep.old_value, dep.new_value))
             if cur.rowcount == 1:
                 fresh.append(dep)

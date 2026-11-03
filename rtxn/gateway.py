@@ -120,13 +120,16 @@ class Session:
             # Snapshot and registration are atomic with respect to publications: a commit
             # published after this point sees the transaction when it notifies dependents.
             main = env.repo.resolve(MAIN_REF)
-            count = c.execute("SELECT COUNT(*) FROM txn WHERE agent=?",
-                              (self.agent,)).fetchone()[0]
-            txn = f"{self.agent}{count + 1}"
+            n = c.execute("SELECT COUNT(*) FROM txn WHERE agent=?",
+                          (self.agent,)).fetchone()[0] + 1
+            # <agent><n> can repeat across agents whose names end in digits (a1+11, a11+1)
+            while c.execute("SELECT 1 FROM txn WHERE id=?", (f"{self.agent}{n}",)).fetchone():
+                n += 1
+            txn = f"{self.agent}{n}"
             workspace = os.path.join(env.ws_root, txn)
             c.execute("INSERT INTO txn(id, agent, task, snapshot, state, workspace) "
                       "VALUES (?,?,?,?, 'ACTIVE', ?)", (txn, self.agent, task, main, workspace))
-        git(["worktree", "add", "-q", "--detach", workspace, main], cwd=env.staging)
+        env.add_workspace(workspace, main)
         self.txn = txn
         self._record(f"begin(task={task})", f"{txn} @ {env.labels.name(main)}")
         return txn
@@ -152,8 +155,9 @@ class Session:
         txn, repo = self.txn, self.env.repo
         found = repo.grep(self._row()["snapshot"], needle)
         with self.env.store.tx() as c:
-            c.execute("INSERT OR REPLACE INTO predicate_read(txn, pattern, result) "
-                      "VALUES (?,?,?)", (txn, needle, "\n".join(found)))
+            c.execute("INSERT INTO predicate_read(txn, pattern, result) VALUES (?,?,?) "
+                      "ON CONFLICT(txn, pattern) DO UPDATE SET result=excluded.result",
+                      (txn, needle, "\n".join(found)))
         result = set(found)
         for path, blob in self._writes():  # overlay the agent's own tentative writes
             if needle in repo.get_blob(blob):
@@ -305,7 +309,8 @@ class Session:
         """Read ``path`` at the snapshot and record the observed version (or absence)."""
         blob = self.env.repo.blob_at(self._row()["snapshot"], path)
         with self.env.store.tx() as c:
-            c.execute("INSERT OR REPLACE INTO read_set(txn, path, blob) VALUES (?,?,?)",
+            c.execute("INSERT INTO read_set(txn, path, blob) VALUES (?,?,?) "
+                      "ON CONFLICT(txn, path) DO UPDATE SET blob=excluded.blob",
                       (self.txn, path, blob))
         return None if blob == NULL_OID else self.env.repo.get_blob(blob)
 

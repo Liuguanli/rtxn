@@ -1,14 +1,13 @@
 """Commit coordinator: OCC validation, independent validation, atomic publication."""
 from __future__ import annotations
 
-import fcntl
 import os
 from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import Iterator, List, Optional, Tuple
 
 from .deps import StaleDep
-from .env import Environment
+from .env import Environment, file_lock
 from .gitstore import MAIN_REF
 
 OCC = "occ"            # baseline: stale dependency => abort, agent restarts
@@ -103,7 +102,8 @@ class Coordinator:
         with env.store.tx() as c:
             pub = c.execute(
                 "INSERT INTO publication(txn, ref, old_oid, new_oid, state) "
-                "VALUES (?,?,?,?, 'VALIDATED')", (txn, MAIN_REF, main, candidate)).lastrowid
+                "VALUES (?,?,?,?, 'VALIDATED') RETURNING id",
+                (txn, MAIN_REF, main, candidate)).fetchall()[0][0]
         self._maybe_crash("after_intent")
         ok, err = env.repo.cas_ref(MAIN_REF, candidate, main)
         if not ok:
@@ -125,12 +125,8 @@ class Coordinator:
         the lock when its holder dies, so a VALIDATED intent seen under the lock belongs
         to a crashed publisher and must be recovered first.
         """
-        fd = os.open(os.path.join(self.env.root, _LOCK_FILE), os.O_RDWR | os.O_CREAT, 0o600)
-        try:
-            fcntl.flock(fd, fcntl.LOCK_EX)
+        with file_lock(os.path.join(self.env.root, _LOCK_FILE)):
             yield
-        finally:
-            os.close(fd)
 
     def _paused(self) -> Optional[CommitOutcome]:
         unresolved = self.env.store.conn.execute(

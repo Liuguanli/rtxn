@@ -6,7 +6,8 @@
 Counts (tool calls, rounds, aborts, notifications, candidates, Git tree ids, ...)
 are deterministic and must match exactly. Timings (``*_ms``, ``*_s``, ``ms``)
 depend on the machine and its load, so they are reported as ratios
-actual/expected but never fail the comparison. Exits with 1 if a count differs
+actual/expected but never fail the comparison; so are all columns of the
+throughput benchmark (Benchmark D, ``scale*.csv``), whose counts depend on speed. Exits with 1 if a count differs
 or a row is missing. Standard library only.
 """
 from __future__ import annotations
@@ -23,13 +24,18 @@ from typing import Dict, List, Optional, Sequence, Tuple
 logger = logging.getLogger("compare")
 
 KEYS: Dict[str, Tuple[str, ...]] = {
-    "workload_raw.csv": ("strategy", "agents", "p_true", "p_false", "timing", "seed"),
+    "workload_raw.csv": ("strategy", "agents", "p_true", "p_false", "timing", "deps", "seed"),
+    "workload_grid.csv": ("x", "y"),
+    "scale_raw.csv": ("backend", "agents", "rep"),
+    "scale.csv": ("backend", "agents"),
     "overhead_repo_size_raw.csv": ("files", "rep"),
     "overhead_fanout_raw.csv": ("txns", "strategy", "rep"),
     "stress.csv": ("case", "variant"),
     "pilot.csv": ("pair", "strategy"),
 }
 INFORMATIONAL = {"machine.csv"}
+# Every non-key column of these files is a measurement.
+MEASURED = {"scale_raw.csv", "scale.csv"}
 TIMING = re.compile(r"(^ms$|_ms$|_s$)")
 Row = Dict[str, str]
 
@@ -66,7 +72,8 @@ def compare_file(name: str, expected_dir: str, actual_dir: str,
     if actual_fields != fields:
         problems.append(f"{name}: columns differ")
     keys = KEYS.get(name, tuple(fields[:1]))
-    timing = [f for f in fields if TIMING.search(f)]
+    timing = [f for f in fields
+              if f not in keys and (name in MEASURED or TIMING.search(f))]
     exact = [f for f in fields if f not in timing and f not in keys]
     by_key = {tuple(r.get(k) for k in keys): r for r in actual}
     matched, cells, mismatches = 0, 0, 0

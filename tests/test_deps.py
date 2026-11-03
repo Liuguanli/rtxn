@@ -12,7 +12,7 @@ from typing import Dict, List, Sequence, Tuple
 
 from rtxn.deps import DELTA, FULL, DependencyTracker
 from rtxn.gitstore import NULL_OID, Repo, git
-from rtxn.store import Store
+from rtxn.store import BaseStore as Store, new_store
 
 _LINES = ("def get_user(uid):", "    return USERS[uid]", "get_user(123)", "tenant_id = 7",
           "x = 1", "y = 2", "pass")
@@ -98,8 +98,7 @@ class DeltaMatchesFull(unittest.TestCase):
                 history = _History(root, random.Random(seed))
                 trackers = (DependencyTracker(history.repo, FULL),
                             DependencyTracker(history.repo, DELTA))
-                stores = (Store(os.path.join(root, "full.db")),
-                          Store(os.path.join(root, "delta.db")))
+                stores = (new_store(root, "full"), new_store(root, "delta"))
                 self.addCleanup(stores[0].close)
                 self.addCleanup(stores[1].close)
                 inspected = [0, 0]

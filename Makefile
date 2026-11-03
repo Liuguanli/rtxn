@@ -5,6 +5,9 @@ JOBS   ?= 4
 SEEDS  ?= 3
 PILOT  ?= core
 REPRO  ?= build/repro
+# PostgreSQL store (Benchmark D, check-pg): URL of a running server and a Python with psycopg 3.
+PG_URL ?= $(shell scripts/pg_local.sh url)
+PG_PY  := $(UV) run --no-project --python $(shell command -v $(PYTHON)) --with 'psycopg[binary]==3.2.13' python
 # Machine-local settings such as PAPER_DIR (git-ignored).
 -include local.mk
 
@@ -13,9 +16,11 @@ RESULTS := 'results/*.csv'
 # Code that `make repro` copies into its scratch directory.
 CODE    := rtxn bench example agent pilot
 NEED_PAPER_DIR = @test -n "$(PAPER_DIR)" || { echo "set PAPER_DIR, e.g. in local.mk" >&2; exit 2; }
+NEED_PG_URL = @test -n "$(PG_URL)" || { echo "no PostgreSQL server: run make pg-start, or set PG_URL" >&2; exit 2; }
 
-.PHONY: help check test example stress smoke bench-overhead bench-workload bench figures \
-	check-readme repro sync-paper check-paper clean pilot pilot-summary
+.PHONY: help check test example stress smoke bench-overhead bench-workload bench-scale bench \
+	figures check-readme repro sync-paper check-paper clean pilot pilot-summary \
+	pg-start pg-stop check-pg
 
 help: ## List the targets
 	@grep -hE '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-15s %s\n", $$1, $$2}'
@@ -34,8 +39,9 @@ stress: ## Stress cases, 37 checks (paper Table 2, bottom) -> results/stress.csv
 	$(RECORD) --name stress --outputs results/stress.csv -- \
 		$(PYTHON) -B -m example.stress all --out results/stress.csv
 
-smoke: ## Small benchmark configurations; writes only git-ignored *_quick.csv files
+smoke: ## Small benchmark configurations (SQLite only); writes only git-ignored *_quick.csv files
 	$(PYTHON) -B -m bench.overhead --quick && $(PYTHON) -B -m bench.workload --quick
+	$(PYTHON) -B -m bench.scale --quick
 
 bench-overhead: ## Benchmarks A and B -> results/overhead_*.csv (paper Fig. 4); recorded
 	$(RECORD) --name bench-overhead --outputs $(RESULTS) -- \
@@ -45,7 +51,22 @@ bench-workload: ## Benchmark C -> results/workload_*.csv (paper Fig. 5); recorde
 	$(RECORD) --name bench-workload --outputs $(RESULTS) -- \
 		$(PYTHON) -B -m bench.workload --seeds $(SEEDS) --jobs $(JOBS)
 
-bench: bench-overhead bench-workload ## Both benchmarks (overwrites the committed results)
+bench-scale: ## Benchmark D, concurrent agents on SQLite and PostgreSQL -> results/scale*.csv; recorded
+	$(NEED_PG_URL)
+	$(RECORD) --name bench-scale --outputs $(RESULTS) -- \
+		$(PG_PY) -B -m bench.scale --pg '$(PG_URL)'
+
+bench: bench-overhead bench-workload bench-scale ## All benchmarks (overwrites the committed results)
+
+pg-start: ## Start a throwaway local PostgreSQL server (scripts/pg_local.sh); prints PG_URL
+	scripts/pg_local.sh start
+
+pg-stop: ## Stop that server and delete its data directory
+	scripts/pg_local.sh stop
+
+check-pg: ## Tests, example, and stress cases on PostgreSQL; stress must equal SQLite's; recorded
+	$(NEED_PG_URL)
+	$(RECORD) --name check-pg -- scripts/check_pg.sh '$(PG_URL)' $(PG_PY)
 
 pilot: ## LLM pilot, PILOT=core|occ|adversarial|all (Copilot CLI; costs AI credits; not in check)
 	$(RECORD) --name pilot-$(PILOT) -- $(PYTHON) -B -m pilot.run --set $(PILOT)
@@ -71,6 +92,9 @@ repro: ## Re-run all but new pilot sessions in $(REPRO); compare with results/
 		$(PYTHON) -B -m bench.overhead
 	$(RECORD) --name repro-workload --cwd $(REPRO) --outputs '$(REPRO)/results/*.csv' -- \
 		$(PYTHON) -B -m bench.workload --seeds $(SEEDS) --jobs $(JOBS)
+	$(NEED_PG_URL)
+	$(RECORD) --name repro-scale --cwd $(REPRO) --outputs '$(REPRO)/results/*.csv' -- \
+		$(PG_PY) -B -m bench.scale --pg '$(PG_URL)'
 	$(RECORD) --name repro-pilot-summary --cwd $(REPRO) --outputs '$(REPRO)/results/pilot*.csv' -- \
 		$(PYTHON) -B -m pilot.summarize --logs logs/pilot --out results
 	$(RECORD) --name repro-compare -- $(PYTHON) scripts/compare_results.py \
