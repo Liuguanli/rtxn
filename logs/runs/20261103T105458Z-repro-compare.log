@@ -1,0 +1,143 @@
+# Reproduction report
+
+* expected: `results` (cpu: Apple M4; cores: 10; os: macOS-26.5.2-arm64-arm-64bit; python: 3.9.6; git: git version 2.54.0; sqlite: 3.51.0)
+* actual: `build/repro/results` (cpu: Apple M4; cores: 10; os: macOS-26.5.2-arm64-arm-64bit; python: 3.9.6; git: git version 2.54.0; sqlite: 3.51.0)
+
+Counts must match exactly; timings are reported as actual/expected (median, min–max) and do not fail the check.
+
+| file | rows matched | exact cells | mismatches | timing ratio |
+|---|---:|---:|---:|---|
+| overhead_fanout.csv | 4/4 | 12 | 0 | 1.05 (0.91–1.12) |
+| overhead_fanout_raw.csv | 24/24 | 48 | 0 | 1.07 (0.76–3.78) |
+| overhead_repo_size.csv | 4/4 | 0 | 0 | 0.98 (0.82–1.14) |
+| overhead_repo_size_raw.csv | 20/20 | 20 | 0 | 0.97 (0.43–2.01) |
+| pilot.csv | 8/8 | 112 | 0 | 1.00 (1.00–1.00) |
+| pilot_runs.csv | 22/22 | 704 | 0 | 1.00 (1.00–1.00) |
+| scale.csv | 14/14 | 0 | 0 | 0.98 (0.00–2.00) |
+| scale_raw.csv | 42/42 | 0 | 0 | 0.96 (0.00–3.71) |
+| stress.csv | 7/7 | 91 | 0 | – |
+| workload_agents.csv | 4/4 | 240 | 0 | 1.06 (0.75–1.23) |
+| workload_breakdown.csv | 12/12 | 72 | 0 | – |
+| workload_conflict.csv | 5/5 | 300 | 0 | 0.98 (0.68–1.50) |
+| workload_deps.csv | 5/5 | 300 | 0 | 1.00 (0.75–1.23) |
+| workload_false.csv | 5/5 | 300 | 0 | 0.97 (0.67–1.50) |
+| workload_grid.csv | 25/25 | 1500 | 0 | 1.00 (0.75–1.71) |
+| workload_raw.csv | 648/648 | 11664 | 0 | 0.99 (0.62–2.19) |
+| workload_timing.csv | 5/5 | 300 | 0 | 0.98 (0.75–1.34) |
+
+| summary file | timing column | ratio |
+|---|---|---|
+| overhead_fanout.csv | full_ms | 1.04 (0.96–1.12) |
+| overhead_fanout.csv | delta_ms | 1.05 (0.91–1.10) |
+| overhead_repo_size.csv | begin_ms | 0.95 (0.87–0.99) |
+| overhead_repo_size.csv | read_ms | 0.98 (0.85–1.10) |
+| overhead_repo_size.csv | search_ms | 0.98 (0.90–1.14) |
+| overhead_repo_size.csv | write_ms | 1.02 (0.82–1.14) |
+| overhead_repo_size.csv | stale_full_ms | 1.03 (0.98–1.06) |
+| overhead_repo_size.csv | stale_delta_ms | 1.01 (0.94–1.06) |
+| overhead_repo_size.csv | commit_ms | 0.97 (0.91–1.01) |
+| overhead_repo_size.csv | validate_ms | 0.96 (0.93–1.00) |
+| pilot.csv | b_active_s | 1.00 (1.00–1.00) |
+| pilot.csv | wall_s | 1.00 (1.00–1.00) |
+| pilot_runs.csv | b_api_s | 1.00 (1.00–1.00) |
+| pilot_runs.csv | b_hold_s | 1.00 (1.00–1.00) |
+| pilot_runs.csv | b_active_s | 1.00 (1.00–1.00) |
+| pilot_runs.csv | wall_s | 1.00 (1.00–1.00) |
+| scale.csv | reps | 1.00 (1.00–1.00) |
+| scale.csv | calls | 1.02 (0.97–1.13) |
+| scale.csv | txns | 1.04 (0.98–1.13) |
+| scale.csv | calls_per_s | 1.02 (0.97–1.13) |
+| scale.csv | txns_per_s | 1.04 (0.98–1.13) |
+| scale.csv | p50_ms | 0.95 (0.89–1.09) |
+| scale.csv | p90_ms | 0.95 (0.74–1.13) |
+| scale.csv | p99_ms | 1.01 (0.73–1.21) |
+| scale.csv | begin_p50_ms | 0.98 (0.73–1.35) |
+| scale.csv | read_p50_ms | 0.96 (0.89–1.12) |
+| scale.csv | search_p50_ms | 0.99 (0.94–1.11) |
+| scale.csv | write_p50_ms | 0.96 (0.87–1.10) |
+| scale.csv | poll_p50_ms | 0.95 (0.76–1.32) |
+| scale.csv | refresh_p50_ms | 0.95 (0.67–1.39) |
+| scale.csv | abort_p50_ms | 0.95 (0.55–1.48) |
+| scale.csv | acquire_share | 0.97 (0.72–1.27) |
+| scale.csv | hold_share | 0.95 (0.82–1.07) |
+| scale.csv | deltas | 0.67 (0.00–2.00) |
+| scale.csv | refreshes | 0.67 (0.00–2.00) |
+| scale.csv | publications | 1.00 (0.83–2.00) |
+| scale.csv | pub_per_s | 1.00 (0.83–2.00) |
+| scale.csv | publish_p50_ms | 0.97 (0.76–1.32) |
+| scale.csv | notified | 0.67 (0.00–2.00) |
+| scale.csv | version | – |
+| workload_agents.csv | serial_validation_s | 1.07 (0.91–1.10) |
+| workload_agents.csv | serial_wall_s | 1.05 (0.94–1.12) |
+| workload_agents.csv | naive_validation_s | 0.97 (0.91–1.15) |
+| workload_agents.csv | naive_wall_s | 0.96 (0.92–1.16) |
+| workload_agents.csv | occ_validation_s | 1.06 (0.95–1.06) |
+| workload_agents.csv | occ_wall_s | 1.08 (0.94–1.14) |
+| workload_agents.csv | notify_validation_s | 0.95 (0.75–1.08) |
+| workload_agents.csv | notify_wall_s | 0.96 (0.78–1.13) |
+| workload_agents.csv | ctr_validation_s | 1.06 (0.91–1.23) |
+| workload_agents.csv | ctr_wall_s | 1.06 (0.98–1.13) |
+| workload_agents.csv | reactive_validation_s | 1.05 (0.96–1.09) |
+| workload_agents.csv | reactive_wall_s | 1.08 (0.95–1.11) |
+| workload_conflict.csv | serial_validation_s | 1.05 (0.93–1.10) |
+| workload_conflict.csv | serial_wall_s | 1.02 (0.94–1.04) |
+| workload_conflict.csv | naive_validation_s | 1.00 (0.96–1.02) |
+| workload_conflict.csv | naive_wall_s | 0.99 (0.98–1.03) |
+| workload_conflict.csv | occ_validation_s | 0.95 (0.93–0.98) |
+| workload_conflict.csv | occ_wall_s | 0.93 (0.89–0.94) |
+| workload_conflict.csv | notify_validation_s | 0.75 (0.68–0.80) |
+| workload_conflict.csv | notify_wall_s | 0.80 (0.73–0.82) |
+| workload_conflict.csv | ctr_validation_s | 1.32 (1.23–1.50) |
+| workload_conflict.csv | ctr_wall_s | 1.18 (1.13–1.29) |
+| workload_conflict.csv | reactive_validation_s | 0.97 (0.94–1.01) |
+| workload_conflict.csv | reactive_wall_s | 0.95 (0.94–1.01) |
+| workload_deps.csv | serial_validation_s | 1.02 (1.00–1.10) |
+| workload_deps.csv | serial_wall_s | 1.02 (1.00–1.04) |
+| workload_deps.csv | naive_validation_s | 1.00 (0.87–1.07) |
+| workload_deps.csv | naive_wall_s | 0.98 (0.88–1.06) |
+| workload_deps.csv | occ_validation_s | 0.99 (0.95–1.03) |
+| workload_deps.csv | occ_wall_s | 0.98 (0.94–1.03) |
+| workload_deps.csv | notify_validation_s | 0.97 (0.75–1.09) |
+| workload_deps.csv | notify_wall_s | 0.95 (0.78–1.09) |
+| workload_deps.csv | ctr_validation_s | 1.04 (0.90–1.23) |
+| workload_deps.csv | ctr_wall_s | 1.05 (0.92–1.13) |
+| workload_deps.csv | reactive_validation_s | 1.00 (0.96–1.04) |
+| workload_deps.csv | reactive_wall_s | 1.00 (0.95–1.05) |
+| workload_false.csv | serial_validation_s | 1.08 (0.98–1.17) |
+| workload_false.csv | serial_wall_s | 1.00 (0.92–1.08) |
+| workload_false.csv | naive_validation_s | 1.00 (0.97–1.02) |
+| workload_false.csv | naive_wall_s | 0.99 (0.98–1.03) |
+| workload_false.csv | occ_validation_s | 0.94 (0.92–0.95) |
+| workload_false.csv | occ_wall_s | 0.94 (0.91–0.95) |
+| workload_false.csv | notify_validation_s | 0.74 (0.67–0.82) |
+| workload_false.csv | notify_wall_s | 0.80 (0.72–0.83) |
+| workload_false.csv | ctr_validation_s | 1.34 (1.17–1.50) |
+| workload_false.csv | ctr_wall_s | 1.21 (1.10–1.29) |
+| workload_false.csv | reactive_validation_s | 0.97 (0.94–1.01) |
+| workload_false.csv | reactive_wall_s | 0.95 (0.91–1.01) |
+| workload_grid.csv | serial_validation_s | 1.02 (0.80–1.53) |
+| workload_grid.csv | serial_wall_s | 1.02 (0.85–1.50) |
+| workload_grid.csv | naive_validation_s | 1.00 (0.80–1.47) |
+| workload_grid.csv | naive_wall_s | 0.98 (0.82–1.54) |
+| workload_grid.csv | occ_validation_s | 1.00 (0.86–1.41) |
+| workload_grid.csv | occ_wall_s | 0.99 (0.82–1.54) |
+| workload_grid.csv | notify_validation_s | 0.99 (0.75–1.25) |
+| workload_grid.csv | notify_wall_s | 0.97 (0.78–1.25) |
+| workload_grid.csv | ctr_validation_s | 0.97 (0.79–1.51) |
+| workload_grid.csv | ctr_wall_s | 1.00 (0.84–1.38) |
+| workload_grid.csv | reactive_validation_s | 1.00 (0.85–1.60) |
+| workload_grid.csv | reactive_wall_s | 1.00 (0.86–1.71) |
+| workload_timing.csv | serial_validation_s | 0.98 (0.80–1.11) |
+| workload_timing.csv | serial_wall_s | 0.98 (0.92–1.10) |
+| workload_timing.csv | naive_validation_s | 1.02 (0.93–1.34) |
+| workload_timing.csv | naive_wall_s | 0.98 (0.94–1.32) |
+| workload_timing.csv | occ_validation_s | 1.00 (0.95–1.03) |
+| workload_timing.csv | occ_wall_s | 0.96 (0.94–1.06) |
+| workload_timing.csv | notify_validation_s | 0.94 (0.75–1.04) |
+| workload_timing.csv | notify_wall_s | 0.96 (0.78–1.10) |
+| workload_timing.csv | ctr_validation_s | 1.22 (0.91–1.27) |
+| workload_timing.csv | ctr_wall_s | 1.13 (0.88–1.26) |
+| workload_timing.csv | reactive_validation_s | 0.96 (0.85–1.07) |
+| workload_timing.csv | reactive_wall_s | 0.96 (0.92–1.06) |
+
+**PASS: every count matches.**
