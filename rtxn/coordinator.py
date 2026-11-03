@@ -62,11 +62,14 @@ class Coordinator:
         row = conn.execute("SELECT * FROM txn WHERE id=?", (txn,)).fetchone()
         if row is None or row["state"] not in ("ACTIVE", "REPAIR"):
             return CommitOutcome("REJECTED", detail=f"{txn} is not an active transaction")
+        # A publication moves main and marks its task committed in one hold of the lock,
+        # so main and the committed tasks read in one hold are consistent.
         with self._publication_lock():
             paused = self._paused()
-        if paused:
-            return paused
-        main = env.repo.resolve(MAIN_REF)
+            if paused:
+                return paused
+            main = env.repo.resolve(MAIN_REF)
+            committed = self._committed_tasks()
         stale = env.tracker.stale(conn, txn, main) if main != row["snapshot"] else []
         if stale:
             return self._on_stale(txn, main, stale)
@@ -77,18 +80,21 @@ class Coordinator:
         writes = {r["path"]: r["new_blob"] for r in conn.execute(
             "SELECT path, new_blob FROM write_set WHERE txn=?", (txn,))}
         candidate = env.repo.build_commit(main, writes, f"{txn}: task {row['task']}")
-        tasks = [row["task"]] + [r[0] for r in conn.execute(
-            "SELECT task FROM txn WHERE state='COMMITTED'")]
-        report = env.validator.validate(env.repo, candidate, tasks)
+        report = env.validator.validate(env.repo, candidate, [row["task"]] + committed)
         if not report.passed:
             return CommitOutcome("REJECTED", detail=f"validation: {report.render()}")
         with self._publication_lock():
             paused = self._paused()
             if paused:
                 return paused
-            if env.repo.resolve(MAIN_REF) != main:
+            if env.repo.resolve(MAIN_REF) != main or self._committed_tasks() != committed:
                 return None  # another publication won during validation: re-validate
             return self._publish(txn, main, candidate, report.render())
+
+    def _committed_tasks(self) -> List[str]:
+        """Tasks whose hidden tests every later publication must pass."""
+        return [r[0] for r in self.env.store.conn.execute(
+            "SELECT task FROM txn WHERE state='COMMITTED' ORDER BY id")]
 
     def _publish(self, txn: str, main: str, candidate: str,
                  tests: str) -> Optional[CommitOutcome]:
@@ -113,10 +119,11 @@ class Coordinator:
 
     @contextmanager
     def _publication_lock(self) -> Iterator[None]:
-        """Serializes intent, ref CAS, and finalize across processes.
+        """Serializes publications (intent, ref CAS, finalize) across processes.
 
-        The OS releases the lock when its holder dies, so a VALIDATED intent seen
-        under the lock belongs to a crashed publisher and must be recovered first.
+        Commit also reads main and the committed tasks under this lock. The OS releases
+        the lock when its holder dies, so a VALIDATED intent seen under the lock belongs
+        to a crashed publisher and must be recovered first.
         """
         fd = os.open(os.path.join(self.env.root, _LOCK_FILE), os.O_RDWR | os.O_CREAT, 0o600)
         try:
