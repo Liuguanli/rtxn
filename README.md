@@ -82,7 +82,7 @@ calls, rounds, aborts, notifications, examined transactions, correct tasks, the
 stress cases' outcomes, and the pilot's counts derived from its logs. Timings depend
 on the machine, so they are reported as ratios and never fail the check.
 
-Last full reproduction: 2026-11-03 at `29ca0e6`, **PASS** (every count matched,
+Last full reproduction: 2026-11-03 at `e2317ba`, **PASS** (every count matched,
 including all 288 Benchmark C runs, the stress cases, and the summaries of the 22
 pilot sessions; see [`LOG.md`](LOG.md)).
 

@@ -5,7 +5,7 @@
 # [tool.uv]
 # exclude-newer = "2026-11-01T00:00:00Z"
 # ///
-"""Draw the README figures from results/; they mirror the paper's Figures 5 and 6.
+"""Draw the README figures from results/; they mirror the paper's Figures 4 and 5.
 
     uv run --script scripts/make_figures.py        (or: make figures)
 

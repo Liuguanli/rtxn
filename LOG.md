@@ -12,6 +12,27 @@ Result:   numbers and verdict; links to logs/runs/... and the report
 Next:     follow-up or open question
 ```
 
+## 2026-11-03 14:15  Full reproduction at e2317ba, after the publication-gate fix
+
+What: `make repro` at `e2317ba` (clean tree), 13:59 to 14:14. It re-ran the running
+example, the stress cases, and Benchmarks A, B, and C (3 seeds, 4 jobs) in
+`build/repro/`, re-derived the pilot tables from the recorded sessions in
+`logs/pilot/` (no new LLM session), and compared 12 result files with `results/`.
+
+Why: The gate fix changes when `commit` reads `main` and the committed tasks, so
+check that every committed count still follows from the code.
+
+Result: **PASS.** 12 result files, 0 mismatches, including `workload_raw.csv`
+288/288 rows (5,184 cells), `stress.csv` 7/7, `pilot_runs.csv` 22/22 (with the new
+profile columns), and `pilot.csv` 8/8; the example passed 27/27 checks and the stress
+cases 37/37. Timing ratios (re-run/committed, median per column): 0.92 to 1.03 for
+Benchmarks A and B, and 0.87 to 0.97 for Benchmark C. Durations: example 8.8 s,
+stress 13.3 s, overhead 166.8 s, workload 731.4 s; 15 min in total. Report:
+`logs/runs/20261103T031429Z-repro-compare.log`. Paper: the prototype is now 1,729
+lines (`rtxn/*.py`), 7 more than before the fix.
+
+Next: tag `v0.1.0`.
+
 ## 2026-11-03 13:55  Publication gate runs the tests of every task in main; artifact guide
 
 What: The publication-gate fix in `rtxn/coordinator.py` and its test
