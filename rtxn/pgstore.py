@@ -132,7 +132,7 @@ def server_version(url: str) -> str:
     psycopg = _psycopg()
     with psycopg.connect(url, autocommit=True) as conn:
         version = conn.execute("SHOW server_version").fetchone()[0]
-    return f"PostgreSQL {version.split()[0]}, psycopg {psycopg.__version__}"
+    return f"PostgreSQL {version.split()[0]} with psycopg {psycopg.__version__}"
 
 
 class PgStore(BaseStore):
