@@ -647,17 +647,21 @@ def summarize_grid(rows: Sequence[Mapping[str, object]],
     return out
 
 
+BREAKDOWN_DEPS = (1, 16)  # the default and the largest number of dependent files
+
+
 def summarize_breakdown(rows: Sequence[Mapping[str, object]],
                         seeds: Sequence[int]) -> List[Dict[str, object]]:
-    """Where each strategy's tool calls go at the default configuration (BASE)."""
-    wanted = {config_key(asdict(replace(BASE, seed=s))) for s in seeds}
+    """Where each strategy's tool calls go at BASE, with 1 and with 16 dependent files."""
     out = []
-    for strategy in STRATEGIES:
-        group = [r for r in rows if r["strategy"] == strategy and config_key(r) in wanted]
-        mean = {m: float(statistics.mean(METRICS[m](r) for r in group))
-                for m in ("calls", "wasted", "repair", "makespan", "success")}
-        out.append({"strategy": strategy,
-                    "task": mean["calls"] - mean["wasted"] - mean["repair"], **mean})
+    for deps in BREAKDOWN_DEPS:
+        wanted = {config_key(asdict(replace(BASE, seed=s, deps=deps))) for s in seeds}
+        for strategy in STRATEGIES:
+            group = [r for r in rows if r["strategy"] == strategy and config_key(r) in wanted]
+            mean = {m: float(statistics.mean(METRICS[m](r) for r in group))
+                    for m in ("calls", "wasted", "repair", "makespan", "success")}
+            out.append({"deps": deps, "strategy": strategy,
+                        "task": mean["calls"] - mean["wasted"] - mean["repair"], **mean})
     return out
 
 
