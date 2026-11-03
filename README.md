@@ -33,7 +33,7 @@ updates the branch with a Git ref compare-and-swap.
 | [`agent/SKILL.md`](agent/SKILL.md) | The skill given to agents |
 | [`tests/`](tests/) | Unit and end-to-end tests (standard-library `unittest`) |
 | [`eval/`](eval/) | Setup of a larger LLM-agent study on AsynCodeBench and CooperBench (prepared, not run) |
-| [`scripts/`](scripts/) | Run logging, figure and README generation, reproduction check, sync with the paper |
+| [`scripts/`](scripts/) | Run logging, figure and README generation, reproduction check, sync with the paper, and `gate_race.py`, which reruns a publication race with the commit coordinator before and after its fix |
 | [`figures/`](figures/) | Figures generated from `results/`; `manifest.json` holds their checksums |
 | [`logs/`](logs/) | Machine-readable record of every recorded run, and the pilot's raw session logs (`logs/pilot/`) |
 | [`ARTIFACT.md`](ARTIFACT.md) | For reviewers: the paper's claims, the commands that check them, and their expected output |
