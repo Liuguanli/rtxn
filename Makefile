@@ -30,18 +30,18 @@ test: ## Unit and end-to-end tests (standard-library unittest)
 example: ## Running example, 6 modes and 27 checks (paper Table 2); recorded in logs/
 	$(RECORD) --name example -- $(PYTHON) -B -m example all
 
-stress: ## Stress cases: successive invalidation, wrong repair, crash -> results/stress.csv; recorded
+stress: ## Stress cases, 37 checks (paper Table 2, bottom) -> results/stress.csv; recorded
 	$(RECORD) --name stress --outputs results/stress.csv -- \
 		$(PYTHON) -B -m example.stress all --out results/stress.csv
 
 smoke: ## Small benchmark configurations; writes only git-ignored *_quick.csv files
 	$(PYTHON) -B -m bench.overhead --quick && $(PYTHON) -B -m bench.workload --quick
 
-bench-overhead: ## Benchmarks A and B -> results/overhead_*.csv (paper Fig. 5); recorded
+bench-overhead: ## Benchmarks A and B -> results/overhead_*.csv (paper Fig. 4); recorded
 	$(RECORD) --name bench-overhead --outputs $(RESULTS) -- \
 		$(PYTHON) -B -m bench.overhead
 
-bench-workload: ## Benchmark C -> results/workload_*.csv (paper Fig. 6); recorded
+bench-workload: ## Benchmark C -> results/workload_*.csv (paper Fig. 5); recorded
 	$(RECORD) --name bench-workload --outputs $(RESULTS) -- \
 		$(PYTHON) -B -m bench.workload --seeds $(SEEDS) --jobs $(JOBS)
 
@@ -50,7 +50,7 @@ bench: bench-overhead bench-workload ## Both benchmarks (overwrites the committe
 pilot: ## LLM pilot, PILOT=core|occ|adversarial|all (Copilot CLI; costs AI credits; not in check)
 	$(RECORD) --name pilot-$(PILOT) -- $(PYTHON) -B -m pilot.run --set $(PILOT)
 
-pilot-summary: ## results/pilot*.csv and results/pilot_traces.md, derived from logs/pilot/
+pilot-summary: ## results/pilot*.csv, pilot_traces.md (paper Table 3), from logs/pilot/
 	$(PYTHON) -B -m pilot.summarize
 
 figures: ## figures/*.png and the README results block, from results/
@@ -60,9 +60,10 @@ figures: ## figures/*.png and the README results block, from results/
 check-readme: ## Fail if the README results block is stale; re-checks all Benchmark C runs
 	$(PYTHON) scripts/update_readme.py --check
 
-repro: ## Re-run the example and both benchmarks in $(REPRO); compare with results/
-	rm -rf $(REPRO) && mkdir -p $(REPRO)/results
+repro: ## Re-run all but new pilot sessions in $(REPRO); compare with results/
+	rm -rf $(REPRO) && mkdir -p $(REPRO)/results $(REPRO)/logs
 	rsync -a --exclude __pycache__ $(CODE) $(REPRO)/
+	rsync -a logs/pilot $(REPRO)/logs/
 	$(RECORD) --name repro-example --cwd $(REPRO) -- $(PYTHON) -B -m example all
 	$(RECORD) --name repro-stress --cwd $(REPRO) --outputs '$(REPRO)/results/*.csv' -- \
 		$(PYTHON) -B -m example.stress all --out results/stress.csv
@@ -71,7 +72,7 @@ repro: ## Re-run the example and both benchmarks in $(REPRO); compare with resul
 	$(RECORD) --name repro-workload --cwd $(REPRO) --outputs '$(REPRO)/results/*.csv' -- \
 		$(PYTHON) -B -m bench.workload --seeds $(SEEDS) --jobs $(JOBS)
 	$(RECORD) --name repro-pilot-summary --cwd $(REPRO) --outputs '$(REPRO)/results/pilot*.csv' -- \
-		$(PYTHON) -B -m pilot.summarize --logs $(CURDIR)/logs/pilot --out results
+		$(PYTHON) -B -m pilot.summarize --logs logs/pilot --out results
 	$(RECORD) --name repro-compare -- $(PYTHON) scripts/compare_results.py \
 		results $(REPRO)/results --out $(REPRO)/report.md
 
