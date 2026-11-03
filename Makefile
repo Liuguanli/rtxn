@@ -81,7 +81,8 @@ figures: ## figures/*.png and the README results block, from results/
 check-readme: ## Fail if the README results block is stale; re-checks all Benchmark C runs
 	$(PYTHON) scripts/update_readme.py --check
 
-repro: ## Re-run all but new pilot sessions in $(REPRO); compare with results/
+repro: ## Re-run all but new pilot sessions in $(REPRO); compare with results/ (needs PostgreSQL)
+	$(NEED_PG_URL)
 	rm -rf $(REPRO) && mkdir -p $(REPRO)/results $(REPRO)/logs
 	rsync -a --exclude __pycache__ $(CODE) $(REPRO)/
 	rsync -a logs/pilot $(REPRO)/logs/
@@ -92,7 +93,6 @@ repro: ## Re-run all but new pilot sessions in $(REPRO); compare with results/
 		$(PYTHON) -B -m bench.overhead
 	$(RECORD) --name repro-workload --cwd $(REPRO) --outputs '$(REPRO)/results/*.csv' -- \
 		$(PYTHON) -B -m bench.workload --seeds $(SEEDS) --jobs $(JOBS)
-	$(NEED_PG_URL)
 	$(RECORD) --name repro-scale --cwd $(REPRO) --outputs '$(REPRO)/results/*.csv' -- \
 		$(PG_PY) -B -m bench.scale --pg '$(PG_URL)'
 	$(RECORD) --name repro-pilot-summary --cwd $(REPRO) --outputs '$(REPRO)/results/pilot*.csv' -- \
