@@ -12,6 +12,31 @@ Result:   numbers and verdict; links to logs/runs/... and the report
 Next:     follow-up or open question
 ```
 
+## 2026-11-03 14:34  Publication-gate race, before and after the fix, on real Git
+
+What: `python3 scripts/record.py --name gate-race -- python3 -B scripts/gate_race.py`
+at `2fda26b` (clean tree). The script builds two trees from `git archive v0.1.0`,
+one with `rtxn/coordinator.py` of `fa74826` (the last commit before the fix). In
+each, it runs `tests/test_coordinator.py`, then replays the test's interleaving with
+real Git, SQLite, publication lock, and hidden tests, and checks the final `main`
+against the hidden tests of every committed task.
+
+Why: Reviewers found the race (a commit read `main` and the committed tasks outside
+the publication lock) with in-memory stubs, which could not show that a commit
+breaking another task's tests would actually be published. This run uses the real
+components.
+
+Result: PASS in 4.8 s. With the fix, B validates on S0 with the hidden tests of
+`['b']`, sees that `main` and the committed tasks have changed, validates again on
+S1 with those of `['a', 'b']`, and is REJECTED; `main` stays at A's commit, which
+passes A's test. With the older coordinator, B validates on S1 with only `['b']` and
+is PUBLISHED, and the final `main` fails A's hidden test (`1/2 tests fail:
+AssertionError: 8 != 6`). Log: `logs/runs/20261103T033359Z-gate-race.log`.
+
+Next: nothing for this race. The publication lock is a file lock on one host. A
+multi-host deployment, for which the paper (Section 4.4) moves the tables to a
+server DBMS, would also need a lock shared across hosts.
+
 ## 2026-11-03 14:21  Tag v0.1.0: the version that the paper reports
 
 What: Annotated tag `v0.1.0` on `0cd2071` (clean tree), pushed to GitHub. This

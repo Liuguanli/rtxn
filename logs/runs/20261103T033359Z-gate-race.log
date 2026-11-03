@@ -1,0 +1,66 @@
+fixed tree: v0.1.0 = 0cd2071c167a50cae0f1f98b8d3e1a951e6624cb
+older tree: v0.1.0 with rtxn/coordinator.py of fa74826 = fa748269ff40583dafb3678d0eb59f65fe193ce7
+Python 3.9.6, git version 2.54.0
+
+== fixed: python3 -m unittest -v tests.test_coordinator
+test_validation_includes_a_task_whose_publication_is_not_yet_finalized (tests.test_coordinator.PublicationGate) ... ok
+
+----------------------------------------------------------------------
+Ran 1 test in 1.109s
+
+OK
+
+== fixed: the same interleaving, then the final main
+  A: CAS moves main to S1; A is not yet committed
+  B: validates a candidate on S0 with the hidden tests of ['b']
+  A: committed
+  B: validates a candidate on S1 with the hidden tests of ['a', 'b']
+  B: REJECTED
+  final main: A's commit; committed tasks: ['a']
+  hidden tests of the committed tasks on the final main: 1/1 tests pass
+
+== older: python3 -m unittest -v tests.test_coordinator
+test_validation_includes_a_task_whose_publication_is_not_yet_finalized (tests.test_coordinator.PublicationGate) ... FAIL
+
+======================================================================
+FAIL: test_validation_includes_a_task_whose_publication_is_not_yet_finalized (tests.test_coordinator.PublicationGate)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/var/folders/j6/wh_dctws57j7wr1snhxl4_0m0000gp/T/rtxn-gate-race-6zmxoc9s/older/tests/test_coordinator.py", line 153, in test_validation_includes_a_task_whose_publication_is_not_yet_finalized
+    self.assertEqual(gate.events, [
+AssertionError: Lists differ: ['A: [72 chars] on S1 with the hidden tests of ['b']", 'A: co[20 chars]HED'] != ['A: [72 chars] on S0 with the hidden tests of ['b']", 'A: co[89 chars]TED']
+
+First differing element 1:
+"B: validates a candidate on S1 with the hidden tests of ['b']"
+"B: validates a candidate on S0 with the hidden tests of ['b']"
+
+Second list contains 1 additional elements.
+First extra element 4:
+'B: REJECTED'
+
+  ['A: CAS moves main to S1; A is not yet committed',
+-  "B: validates a candidate on S1 with the hidden tests of ['b']",
+?                                ^
+
++  "B: validates a candidate on S0 with the hidden tests of ['b']",
+?                                ^
+
+   'A: committed',
+-  'B: PUBLISHED']
++  "B: validates a candidate on S1 with the hidden tests of ['a', 'b']",
++  'B: REJECTED']
+
+----------------------------------------------------------------------
+Ran 1 test in 0.983s
+
+FAILED (failures=1)
+
+== older: the same interleaving, then the final main
+  A: CAS moves main to S1; A is not yet committed
+  B: validates a candidate on S1 with the hidden tests of ['b']
+  A: committed
+  B: PUBLISHED
+  final main: B's commit; committed tasks: ['a', 'b']
+  hidden tests of the committed tasks on the final main: 1/2 tests fail: AssertionError: 8 != 6
+
+PASS: with the fix, B validates with A's hidden tests and is rejected, so main passes every committed task's tests; before the fix, B validated without them and published a main that fails A's test.
