@@ -49,6 +49,9 @@ STYLE: Dict[str, dict] = {
     "naive": dict(color="#808080", ls=DASHED, marker="x", ms=5.0, mew=1.2, lw=1.2, zorder=3),
     "serial": dict(color="#262626", ls=DOTTED, lw=1.9, zorder=3),
     "repair": dict(color=BLUE, ls=DASHED, marker="o", ms=4.0, mfc="white", lw=1.2, zorder=5),
+    "ctr": dict(color=GREEN, marker="v", ms=4.4, lw=1.2, zorder=5),
+    "ctr_repair": dict(color=GREEN, ls=DASHED, marker="v", ms=4.0, mfc="white", lw=1.2,
+                       zorder=5),
     "commit": dict(color="black", marker="D", ms=3.6, lw=1.2),
     "begin": dict(color=PURPLE, marker="p", ms=5.0, lw=1.2),
     "search": dict(color=GREEN, marker="*", ms=6.5, lw=1.2),
@@ -56,7 +59,7 @@ STYLE: Dict[str, dict] = {
 }
 STRATEGIES = (("serial", "serial", "serial"), ("naive", "naive", "naive Git"),
               ("occ", "occ", "MVCC+OCC"), ("notify", "notify", "OCC+notify (no repair)"),
-              ("reactive", "rtxn", "rtxn"))
+              ("ctr", "ctr", "commit-time repair (CTR)"), ("reactive", "rtxn", "rtxn"))
 UP, DOWN = "\u2191", "\u2193"
 P_TRUE, P_FALSE = r"$p_{\mathrm{true}}$", r"$p_{\mathrm{false}}$"
 Table = Dict[str, List[float]]
@@ -164,7 +167,9 @@ def strategy_lines(ax, table: Table, metric: str, keep: Sequence[str]) -> List[L
 
 
 def waste_panel(ax, table: Table, title: str, xlabel: str, low: float, high: float) -> None:
-    series = strategy_lines(ax, table, "wasted", ("occ", "notify", "reactive"))
+    """Wasted calls; rtxn and CTR waste none (overlapping lines), so show their repair calls."""
+    series = strategy_lines(ax, table, "wasted", ("occ", "notify", "ctr", "reactive"))
+    series.append(plot(ax, table["x"], table["ctr_repair"], "ctr_repair"))
     series.append(plot(ax, table["x"], table["reactive_repair"], "repair"))
     style_axes(ax, title, xlabel)
     ylimits(ax, low, high, series)
@@ -178,7 +183,7 @@ def workload_figure(path: str) -> None:
 
     ax = grid[0][0]
     series = strategy_lines(ax, conflict, "success",
-                            ("serial", "naive", "occ", "notify", "reactive"))
+                            ("serial", "naive", "occ", "notify", "ctr", "reactive"))
     style_axes(ax, f"(a) correct tasks (%) {UP}", P_TRUE)
     ylimits(ax, 40, 105, series)
     ax.text(1, 96.5, "all others", ha="right", va="top", fontsize=8, color="#666666")
@@ -188,7 +193,7 @@ def workload_figure(path: str) -> None:
 
     ax = grid[0][2]
     series = strategy_lines(ax, agents, "makespan",
-                            ("serial", "naive", "occ", "notify", "reactive"))
+                            ("serial", "naive", "occ", "notify", "ctr", "reactive"))
     ax.set_xscale("log", base=2)
     ax.set_yscale("log")
     style_axes(ax, f"(c) makespan (rounds) {DOWN}", "agents N")
@@ -210,17 +215,19 @@ def workload_figure(path: str) -> None:
     legend = grid[1][2]
     legend.axis("off")
     handles = [Line2D([], [], **STYLE[key], label=label) for _, key, label in STRATEGIES]
-    handles.append(Line2D([], [], **STYLE["repair"], label="rtxn repair calls"))
+    handles.append(Line2D([], [], **STYLE["ctr_repair"], label="repair calls of CTR"))
+    handles.append(Line2D([], [], **STYLE["repair"], label="repair calls of rtxn"))
     legend.legend(handles=handles, loc="upper left", frameon=False, handlelength=2.6,
-                  borderaxespad=0.2, labelspacing=0.75)
+                  borderaxespad=0.0, labelspacing=0.42, fontsize=8)
     seeds, base = workload_setup()
-    legend.text(0.02, 0.08,
+    legend.text(0.02, -0.04,
                 f"Scripted agents; means of {seeds} seeds.\n"
                 f"Unless varied: N = {base.agents}, {P_TRUE} = {base.p_true:g},\n"
                 f"{P_FALSE} = {base.p_false:g}, timing factor {base.timing:g}.\n"
+                f"CTR and rtxn waste no calls (lines at 0).\n"
                 f"{UP} / {DOWN}: higher / lower is better.",
-                transform=legend.transAxes, fontsize=8, color="#404040", va="bottom",
-                linespacing=1.5)
+                transform=legend.transAxes, fontsize=7.5, color="#404040", va="bottom",
+                linespacing=1.45)
     fig.tight_layout(h_pad=1.6, w_pad=1.6)
     fig.savefig(path, dpi=200, metadata={"Software": None})
     plt.close(fig)

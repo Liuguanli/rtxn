@@ -105,7 +105,7 @@ Benchmark B: time to find the transactions affected by a 10-file publication on 
 
 ### Coordination strategies (Benchmark C, paper Fig. 6)
 
-![Benchmark C: correct tasks, wasted calls, and makespan of five coordination strategies](figures/workload.png)
+![Benchmark C: correct tasks, wasted calls, and makespan of six coordination strategies](figures/workload.png)
 
 Default configuration: N = 8 agents, p_true = 0.5, p_false = 0, timing factor 1; mean of 3 seeds. Makespan is in rounds (one tool call per agent per round); for serial execution it is the total number of calls.
 
@@ -115,14 +115,16 @@ Default configuration: N = 8 agents, p_true = 0.5, p_false = 0, timing factor 1;
 | naive Git | 75 | 203 | 0 | 0 | 0 | 0 | 33.7 |
 | MVCC+OCC | 100 | 261.3 | 55.3 | 0 | 2 | 0 | 61.7 |
 | OCC+notify (no repair) | 100 | 248.7 | 42.7 | 0 | 2 | 2 | 56.3 |
+| commit-time repair | 100 | 214.3 | 0 | 11.3 | 0 | 2 | 36 |
 | **rtxn** | 100 | 211.7 | 0 | 8 | 0 | 2 | 35 |
 
-* As p_true grows from 0 to 1, naive Git's correct tasks fall from 100% to 50% (clean merges that fail hidden tests); the other four strategies stay at 100%.
+* As p_true grows from 0 to 1, naive Git's correct tasks fall from 100% to 50% (clean merges that fail hidden tests); the other five strategies stay at 100%.
 * In the same sweep, MVCC+OCC wastes up to 97.7 calls (32% of its calls) and OCC+notify without repair up to 79.7; rtxn spends 4–15 repair calls instead (means of 3 seeds).
 * With 32 agents, the makespan is 862.3 rounds for serial execution, 82.3 for MVCC+OCC, and 42 for rtxn (20.5× fewer than serial). Naive Git needs 38 rounds but completes only 75% of the tasks correctly.
-* In every configuration of the four sweeps, rtxn wastes no call and aborts no transaction.
+* In every configuration of the four sweeps, rtxn and commit-time repair waste no call and abort no transaction.
+* Commit-time repair keeps the patch and repairs it only when commit reports a stale read. It already obtains at least 90% of rtxn's call savings over MVCC+OCC in every configuration; rtxn's early notification saves at most 2.6% of the calls, 12 repair calls, and 2 rounds of makespan on top of it.
 
-Outcome checker (`bench.workload.check`, re-run on `workload_raw.csv` by this script): **240 runs, 0 violation(s)**. It requires that every strategy except naive Git produce the serial result and pass all hidden acceptance tests, that naive Git fail exactly the consumers with true dependencies, and that rtxn never restart a transaction.
+Outcome checker (`bench.workload.check`, re-run on `workload_raw.csv` by this script): **288 runs, 0 violation(s)**. It requires that every strategy except naive Git produce the serial result and pass all hidden acceptance tests, that naive Git fail exactly the consumers with true dependencies, and that rtxn and commit-time repair never restart a transaction and judge the relevance of every notification correctly.
 <!-- results:end -->
 
 ## Connecting a coding agent

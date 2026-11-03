@@ -27,7 +27,9 @@ README = os.path.join(REPO, "README.md")
 MANIFEST = os.path.join(REPO, "figures", "manifest.json")
 BEGIN, END = "<!-- results:begin -->", "<!-- results:end -->"
 LABELS = {"serial": "serial", "naive": "naive Git", "occ": "MVCC+OCC",
-          "notify": "OCC+notify (no repair)", "reactive": "**rtxn**"}
+          "notify": "OCC+notify (no repair)", "ctr": "commit-time repair",
+          "reactive": "**rtxn**"}
+WORDS = {4: "four", 5: "five", 6: "six", 7: "seven"}
 logger = logging.getLogger("update_readme")
 Numbers = Dict[str, float]
 
@@ -141,8 +143,9 @@ def workload_section() -> Tuple[List[str], List[str]]:
     conflict = sweeps["conflict"]
     default = next(r for r in conflict if r["x"] == BASE.p_true)
     lines = ["### Coordination strategies (Benchmark C, paper Fig. 6)", "",
-             "![Benchmark C: correct tasks, wasted calls, and makespan of five coordination "
-             "strategies](figures/workload.png)", "",
+             f"![Benchmark C: correct tasks, wasted calls, and makespan of "
+             f"{WORDS.get(len(STRATEGIES), len(STRATEGIES))} "
+             f"coordination strategies](figures/workload.png)", "",
              f"Default configuration: N = {BASE.agents} agents, p_true = {BASE.p_true:g}, "
              f"p_false = {BASE.p_false:g}, timing factor {BASE.timing:g}; mean of {seeds} "
              f"seeds. Makespan is in rounds (one tool call per agent per round); for serial "
@@ -162,14 +165,22 @@ def workload_section() -> Tuple[List[str], List[str]]:
     repairs = [r["reactive_repair"] for r in conflict if r["x"] > 0]
     crowd = sweeps["agents"][-1]
     every = [r for rows in sweeps.values() for r in rows]
-    rest = ("the other four strategies stay at 100%" if others == 100
-            else f"the other four strategies stay at or above {others:g}%")
-    wasted = max(r["reactive_wasted"] for r in every)
-    aborts = max(r["reactive_aborts"] for r in every)
-    robust = ("In every configuration of the four sweeps, rtxn wastes no call and aborts no "
-              "transaction" if wasted == 0 and aborts == 0 else
-              f"Across the four sweeps, rtxn wastes at most {count(wasted)} calls and has at "
-              f"most {count(aborts)} aborts per configuration (mean of {seeds} seeds)")
+    n_rest = WORDS.get(len(STRATEGIES) - 1, len(STRATEGIES) - 1)
+    rest = (f"the other {n_rest} strategies stay at 100%" if others == 100
+            else f"the other {n_rest} strategies stay at or above {others:g}%")
+    wasted = max(r[f"{s}_wasted"] for r in every for s in ("ctr", "reactive"))
+    aborts = max(r[f"{s}_aborts"] for r in every for s in ("ctr", "reactive"))
+    robust = ("In every configuration of the four sweeps, rtxn and commit-time repair waste "
+              "no call and abort no transaction" if wasted == 0 and aborts == 0 else
+              f"Across the four sweeps, rtxn and commit-time repair waste at most "
+              f"{count(wasted)} calls and have at most {count(aborts)} aborts per "
+              f"configuration (mean of {seeds} seeds)")
+    extra_calls = max(100 * (r["ctr_calls"] - r["reactive_calls"]) / r["reactive_calls"]
+                      for r in every)
+    extra_repair = max(r["ctr_repair"] - r["reactive_repair"] for r in every)
+    extra_rounds = max(r["ctr_makespan"] - r["reactive_makespan"] for r in every)
+    kept = min(100 * (r["occ_calls"] - r["ctr_calls"]) / (r["occ_calls"] - r["reactive_calls"])
+               for r in every if r["occ_calls"] > r["reactive_calls"])
     lines += [
         "",
         f"* As p_true grows from 0 to 1, naive Git's correct tasks fall from {max(naive):g}% "
@@ -186,12 +197,18 @@ def workload_section() -> Tuple[List[str], List[str]]:
         f"Naive Git needs {count(crowd['naive_makespan'])} rounds but completes only "
         f"{count(crowd['naive_success'])}% of the tasks correctly.",
         f"* {robust}.",
+        f"* Commit-time repair keeps the patch and repairs it only when commit reports a stale "
+        f"read. It already obtains at least {kept:.0f}% of rtxn's call savings over MVCC+OCC "
+        f"in every configuration; rtxn's early notification saves at most "
+        f"{extra_calls:.1f}% of the calls, {count(extra_repair)} repair calls, and "
+        f"{count(extra_rounds)} rounds of makespan on top of it.",
         "",
         f"Outcome checker (`bench.workload.check`, re-run on `workload_raw.csv` by this "
         f"script): **{len(raw)} runs, {len(problems)} violation(s)**. It requires that every "
         f"strategy except naive Git produce the serial result and pass all hidden acceptance "
         f"tests, that naive Git fail exactly the consumers with true dependencies, and that "
-        f"rtxn never restart a transaction."]
+        f"rtxn and commit-time repair never restart a transaction and judge the relevance "
+        f"of every notification correctly."]
     return lines, problems
 
 
