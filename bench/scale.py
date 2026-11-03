@@ -20,6 +20,7 @@ and the share of call time spent acquiring and holding the store's write lock
 from __future__ import annotations
 
 import argparse
+import csv
 import multiprocessing as mp
 import os
 import queue as queue_mod
@@ -56,6 +57,21 @@ Row = Dict[str, object]
 class Timing:
     warmup: float
     window: float
+
+
+FULL, QUICK = Timing(2.0, 8.0), Timing(0.5, 2.0)
+
+
+def llm_pace(path: str) -> float:
+    """Tool calls per second of an LLM agent: the pilot's pace (paper Section 5.4).
+
+    Agent B's calls over its active session time, summed over every run in
+    ``results/pilot_runs.csv``. The figures compare Benchmark D's throughput with
+    K agents calling at this pace.
+    """
+    with open(path, newline="", encoding="utf-8") as handle:
+        rows = list(csv.DictReader(handle))
+    return sum(float(r["b_calls"]) for r in rows) / sum(float(r["b_active_s"]) for r in rows)
 
 
 class StoreTimer:
@@ -315,7 +331,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     backends = [(SQLITE, "")] + ([(POSTGRES, args.pg)] if args.pg else [])
     agents = (1, 4) if args.quick else AGENTS
     reps = args.reps or (1 if args.quick else 3)
-    timing = Timing(0.5, 2.0) if args.quick else Timing(2.0, 8.0)
+    timing = QUICK if args.quick else FULL
     versions = {backend: _version(backend, url) for backend, url in backends}
     rows = []
     for rep in range(reps):
