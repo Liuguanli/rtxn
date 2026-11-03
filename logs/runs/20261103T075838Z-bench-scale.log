@@ -1,0 +1,39 @@
+    sqlite K=1   rep=0:    55.2 calls/s, p50   12.4 ms, p99    96.8 ms, lock 1%+5%, 8 pubs
+postgresql K=1   rep=0:    50.2 calls/s, p50   13.8 ms, p99   102.8 ms, lock 4%+3%, 7 pubs
+    sqlite K=2   rep=0:    96.6 calls/s, p50   14.1 ms, p99   125.3 ms, lock 1%+5%, 7 pubs
+postgresql K=2   rep=0:    86.5 calls/s, p50   15.9 ms, p99   118.8 ms, lock 4%+4%, 7 pubs
+    sqlite K=4   rep=0:   147.9 calls/s, p50   17.8 ms, p99   163.5 ms, lock 4%+4%, 6 pubs
+postgresql K=4   rep=0:   142.6 calls/s, p50   19.0 ms, p99   148.3 ms, lock 6%+4%, 6 pubs
+    sqlite K=8   rep=0:   175.2 calls/s, p50   25.8 ms, p99   326.1 ms, lock 6%+4%, 4 pubs
+postgresql K=8   rep=0:   172.2 calls/s, p50   31.6 ms, p99   266.1 ms, lock 9%+4%, 3 pubs
+    sqlite K=16  rep=0:   185.5 calls/s, p50   44.5 ms, p99   692.3 ms, lock 10%+3%, 1 pubs
+postgresql K=16  rep=0:   193.1 calls/s, p50   56.6 ms, p99   517.6 ms, lock 23%+4%, 1 pubs
+Traceback (most recent call last):
+  File "/Library/Developer/CommandLineTools/Library/Frameworks/Python3.framework/Versions/3.9/lib/python3.9/runpy.py", line 197, in _run_module_as_main
+    return _run_code(code, main_globals, None,
+  File "/Library/Developer/CommandLineTools/Library/Frameworks/Python3.framework/Versions/3.9/lib/python3.9/runpy.py", line 87, in _run_code
+    exec(code, run_globals)
+  File "/Users/leo/Projects/rtxn/bench/scale.py", line 340, in <module>
+    sys.exit(main())
+  File "/Users/leo/Projects/rtxn/bench/scale.py", line 325, in main
+    row = run_point(backend, url, k, rep, timing)
+  File "/Users/leo/Projects/rtxn/bench/scale.py", line 263, in run_point
+    messages = _collect(procs, barrier, results, timing)
+  File "/Users/leo/Projects/rtxn/bench/scale.py", line 206, in _collect
+    raise RuntimeError(f"benchmark D: {message[1]} failed:\n{message[2]}")
+RuntimeError: benchmark D: a17t failed:
+Traceback (most recent call last):
+  File "/Users/leo/Projects/rtxn/bench/scale.py", line 148, in agent_main
+    got, refreshed, workspace = _one_transaction(session, window, rng, name, serial)
+  File "/Users/leo/Projects/rtxn/bench/scale.py", line 119, in _one_transaction
+    window.call("begin", lambda: session.begin("x"))
+  File "/Users/leo/Projects/rtxn/bench/scale.py", line 101, in call
+    result = fn()
+  File "/Users/leo/Projects/rtxn/bench/scale.py", line 119, in <lambda>
+    window.call("begin", lambda: session.begin("x"))
+  File "/Users/leo/Projects/rtxn/rtxn/gateway.py", line 129, in begin
+    git(["worktree", "add", "-q", "--detach", workspace, main], cwd=env.staging)
+  File "/Users/leo/Projects/rtxn/rtxn/gitstore.py", line 51, in git
+    raise GitError(args, proc.returncode, proc.stderr)
+rtxn.gitstore.GitError: git worktree add -q --detach /private/var/folders/j6/wh_dctws57j7wr1snhxl4_0m0000gp/T/rtxn-d32-k4h9bs5e/workspaces/a17t1 39d2f819bdc4b31d9d6f893e78308c2de2ae76a3 failed (128): fatal: failed to read .git/worktrees/a28t1/commondir: Undefined error: 0
+

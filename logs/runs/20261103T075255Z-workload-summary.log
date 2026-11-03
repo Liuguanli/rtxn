@@ -1,0 +1,8 @@
+wrote results/workload_conflict.csv
+wrote results/workload_agents.csv
+wrote results/workload_false.csv
+wrote results/workload_timing.csv
+wrote results/workload_deps.csv
+wrote results/workload_grid.csv
+wrote results/workload_breakdown.csv
+648 runs, 0 violation(s)

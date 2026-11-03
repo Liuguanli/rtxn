@@ -12,6 +12,86 @@ Result:   numbers and verdict; links to logs/runs/... and the report
 Next:     follow-up or open question
 ```
 
+## 2026-11-03 19:20  Benchmark D found a Git worktree race; fix and regression tests
+
+What: The first full `make bench-scale` (run `20261103T075838Z-bench-scale`, tree
+`c449ca2` plus the uncommitted Benchmark D and PostgreSQL store) exited 1 after
+113 s at K=32 agents on SQLite: `git worktree add` in `begin` failed with
+`fatal: failed to read .git/worktrees/a28t1/commondir: Undefined error: 0`.
+
+Why: Benchmark D is the first workload in which many gateway processes begin and
+end transactions on one repository at the same time.
+
+Result: The race is in Git. `git worktree add` and `git worktree remove` list the
+registered worktrees and die on one that another process is creating or deleting.
+Plain Git 2.54 reproduces it: 24 shell loops of 25 add/remove cycles on one
+repository failed 45 times in 4 s (15 adds, 30 removes). Fix:
+`Environment.add_workspace` and `remove_workspace` serialize worktree registration
+and removal with a file lock (`<root>/worktree.lock`; `flock`, which the OS
+releases if the holder dies), and the checkout (`reset --hard`) of the new worktree
+runs outside the lock; with plain Git, this scheme passed 600 cycles without a
+failure. The publication lock uses the same helper. The new test also exposed a
+second bug: transaction ids `<agent><n>` collide when agent names end in digits (the
+11th transaction of `a1` and the 1st of `a11` are both `a111`), and `begin` raised
+`IntegrityError` (nothing was corrupted). `begin` now skips to the next free number;
+ids do not change otherwise. `tests/test_workspaces.py`: 16 processes begin at once,
+then add and remove worktrees 20 times each; it failed in 10 of 10 runs on the old
+code, all with Git errors, and passes on the new; its id test fails without the fix.
+`make check`: 19 tests OK, smoke, example, and stress pass (the README check fails
+until `make figures`). `make check-pg` (`20261103T081711Z-check-pg`): PASS, stress
+results identical to SQLite's.
+
+Next: re-run `make bench-scale`. The lock serializes the registration step of
+`begin`, so Benchmark D's begin latency includes waiting for it.
+
+## 2026-11-03 18:57  PostgreSQL store: tests, running example, and stress cases
+
+What: `rtxn/pgstore.py` (psycopg 3, one schema per environment) implements the
+store interface of `rtxn/store.py`; `RTXN_STORE=postgresql://...` selects it, and
+the Git guard hook queries the same store. `scripts/pg_local.sh` starts a
+throwaway PostgreSQL 18.6 server (`/tmp/rtxn-pg`, port 54329, local socket, no
+password). `make check-pg` runs `scripts/check_pg.sh`: tests, running example, and
+stress cases on PostgreSQL, then drops the schemas it created. Run
+`20261103T075711Z-check-pg`.
+
+Why: The paper moves the metadata to a server DBMS for multi-host deployments
+(Section 4.4); this checks that the protocol does not depend on SQLite.
+
+Result: PASS. The 17 tests, the 27 checks of the running example, and the 37 stress
+checks pass; `stress.csv` is identical byte for byte to SQLite's; 42 schemas
+dropped, none left over.
+
+Next: Benchmark D compares the two stores with many concurrent agents.
+
+## 2026-11-03 18:27  Benchmark C: dependent files and provider timing
+
+What: `bench/workload.py` adds the `deps` sweep (1, 2, 4, 8, 16 dependent files per
+consumer), a 5 x 5 grid of dependent files x provider timing for all six
+strategies, and a breakdown of task, wasted, and repair calls at the base
+configuration (8 agents, p_true 0.5). `make bench-workload JOBS=6` (run
+`20261103T072745Z-bench-workload`, 1498 s; the tree had these uncommitted
+changes): 648 runs, 0 violations. `workload-summary` (`20261103T075255Z`) wrote
+`workload_deps.csv`, `workload_grid.csv`, and `workload_breakdown.csv`.
+
+Why: Does early notification pay off over commit-time repair (CTR)? In the
+earlier sweeps, each consumer had one dependent file, and CTR obtained most of
+rtxn's savings.
+
+Result (means of 3 seeds): tool calls of rtxn / CTR / OCC are 211.7 / 214.3 /
+261.3 with 1 dependent file, 233.7 / 241 / 285.3 with 4, and 295 / 333 / 339.7
+with 16. CTR's share of rtxn's savings over OCC falls from 0.95 (1 file) to 0.92,
+0.86, 0.73, and 0.15 (16 files). In the grid at 16 dependent files, CTR uses 60,
+54, 38, 9.3, and 1.7 more calls than rtxn for timing 0.25 to 4 (at 0.25, 27.6%
+of CTR's calls fewer for rtxn); with 1 file, at most 4. At the base configuration,
+OCC wastes 55.3 calls, notify-and-restart 42.7, and CTR and rtxn waste none but
+repair with 11.3 and 8 calls. All strategies except naive are 100% correct; naive
+is 75% correct (the TRUE consumers fail after clean merges). Verdict: early
+notification pays off when a stale dependency affects many files and the provider
+publishes early; with one dependent file or late publication, commit-time repair
+obtains most of the gain. The paper must state this condition.
+
+Next: re-run at the final commit for the committed results.
+
 ## 2026-11-03 14:34  Publication-gate race, before and after the fix, on real Git
 
 What: `python3 scripts/record.py --name gate-race -- python3 -B scripts/gate_race.py`

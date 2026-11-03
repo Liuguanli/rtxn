@@ -1,0 +1,428 @@
+PostgreSQL 18.6, psycopg 3.2.13
+../Users/leo/.cache/uv/archive-v0/OZvYnODNJLykzrMN/lib/python3.9/site-packages/psycopg/_connection_base.py:149: ResourceWarning: <psycopg.Connection object at 0x10b7530d0> was deleted while still open. Please use 'with' or '.close()' to close the connection properly
+  __warn(
+/Users/leo/.cache/uv/archive-v0/OZvYnODNJLykzrMN/lib/python3.9/site-packages/psycopg/_connection_base.py:149: ResourceWarning: <psycopg.Connection object at 0x10b7568e0> was deleted while still open. Please use 'with' or '.close()' to close the connection properly
+  __warn(
+/Users/leo/.cache/uv/archive-v0/OZvYnODNJLykzrMN/lib/python3.9/site-packages/psycopg/_connection_base.py:149: ResourceWarning: <psycopg.Connection object at 0x10a3735b0> was deleted while still open. Please use 'with' or '.close()' to close the connection properly
+  __warn(
+/Users/leo/.cache/uv/archive-v0/OZvYnODNJLykzrMN/lib/python3.9/site-packages/psycopg/_connection_base.py:149: ResourceWarning: <psycopg.Connection object at 0x10b750a00> was deleted while still open. Please use 'with' or '.close()' to close the connection properly
+  __warn(
+/Users/leo/.cache/uv/archive-v0/OZvYnODNJLykzrMN/lib/python3.9/site-packages/psycopg/_connection_base.py:149: ResourceWarning: <psycopg.Connection object at 0x10b7bceb0> was deleted while still open. Please use 'with' or '.close()' to close the connection properly
+  __warn(
+./Users/leo/.cache/uv/archive-v0/OZvYnODNJLykzrMN/lib/python3.9/site-packages/psycopg/_connection_base.py:149: ResourceWarning: <psycopg.Connection object at 0x10a3730d0> was deleted while still open. Please use 'with' or '.close()' to close the connection properly
+  __warn(
+/Users/leo/.cache/uv/archive-v0/OZvYnODNJLykzrMN/lib/python3.9/site-packages/psycopg/_connection_base.py:149: ResourceWarning: <psycopg.Connection object at 0x10b753160> was deleted while still open. Please use 'with' or '.close()' to close the connection properly
+  __warn(
+./Users/leo/.cache/uv/archive-v0/OZvYnODNJLykzrMN/lib/python3.9/site-packages/psycopg/_connection_base.py:149: ResourceWarning: <psycopg.Connection object at 0x10a373520> was deleted while still open. Please use 'with' or '.close()' to close the connection properly
+  __warn(
+/Users/leo/.cache/uv/archive-v0/OZvYnODNJLykzrMN/lib/python3.9/site-packages/psycopg/_connection_base.py:149: ResourceWarning: <psycopg.Connection object at 0x10a373490> was deleted while still open. Please use 'with' or '.close()' to close the connection properly
+  __warn(
+........../Users/leo/.cache/uv/archive-v0/OZvYnODNJLykzrMN/lib/python3.9/site-packages/psycopg/_connection_base.py:149: ResourceWarning: <psycopg.Connection object at 0x109fcbcd0> was deleted while still open. Please use 'with' or '.close()' to close the connection properly
+  __warn(
+/Users/leo/.cache/uv/archive-v0/OZvYnODNJLykzrMN/lib/python3.9/site-packages/psycopg/_connection_base.py:149: ResourceWarning: <psycopg.Connection object at 0x10a48dcd0> was deleted while still open. Please use 'with' or '.close()' to close the connection properly
+  __warn(
+/Users/leo/.cache/uv/archive-v0/OZvYnODNJLykzrMN/lib/python3.9/site-packages/psycopg/_connection_base.py:149: ResourceWarning: <psycopg.Connection object at 0x10a1c6790> was deleted while still open. Please use 'with' or '.close()' to close the connection properly
+  __warn(
+/Users/leo/.cache/uv/archive-v0/OZvYnODNJLykzrMN/lib/python3.9/site-packages/psycopg/_connection_base.py:149: ResourceWarning: <psycopg.Connection object at 0x10a1e47c0> was deleted while still open. Please use 'with' or '.close()' to close the connection properly
+  __warn(
+/Users/leo/.cache/uv/archive-v0/OZvYnODNJLykzrMN/lib/python3.9/site-packages/psycopg/_connection_base.py:149: ResourceWarning: <psycopg.Connection object at 0x10b756eb0> was deleted while still open. Please use 'with' or '.close()' to close the connection properly
+  __warn(
+/Users/leo/.cache/uv/archive-v0/OZvYnODNJLykzrMN/lib/python3.9/site-packages/psycopg/_connection_base.py:149: ResourceWarning: <psycopg.Connection object at 0x109fcb9d0> was deleted while still open. Please use 'with' or '.close()' to close the connection properly
+  __warn(
+/Users/leo/.cache/uv/archive-v0/OZvYnODNJLykzrMN/lib/python3.9/site-packages/psycopg/_connection_base.py:149: ResourceWarning: <psycopg.Connection object at 0x10a37bdc0> was deleted while still open. Please use 'with' or '.close()' to close the connection properly
+  __warn(
+...
+----------------------------------------------------------------------
+Ran 17 tests in 46.921s
+
+OK
+
+== naive: Naive multi-agent: Git worktrees + late three-way merge ==
+t0  A   begin(task=a)                  -> branch agentA @ S0
+t0  B   begin(task=b)                  -> branch agentB @ S0
+t1  A   read(users.py)                 -> 5 lines
+t1  A   search("get_user(")            -> api.py, tests/test_api.py, users.py
+t1  A   read(api.py)                   -> 5 lines
+t1  B   read(users.py)                 -> 5 lines
+t2  A   write(users.py)                -> +10 lines
+t2  A   write(api.py)                  -> +6 lines
+t2  B   write(formatting.py)           -> +6 lines
+t3  A   commit() + own tests           -> agentA: 3/3 tests pass
+t4  B   write(service.py)              -> +10 lines
+t5  B   commit() + own tests           -> agentB: 3/3 tests pass
+t6  Git merge agentA                   -> clean (no textual conflict)
+t6  Git merge agentB                   -> clean (no textual conflict)
+t7  CI  integration tests on main      -> 2/5 tests fail: TypeError: get_user() missing 1 required positional argument: 'tenant_id'
+  [ok] each branch passes its own task's tests
+  [ok] three-way merge reports no conflict
+  [ok] merged main fails integration tests
+
+== occ: MVCC + OCC: stale read detected at commit -> abort and retry ==
+t0  A   begin(task=a)                  -> A1 @ S0
+t0  B   begin(task=b)                  -> B1 @ S0
+t1  A   read(users.py)                 -> users.py@S0, 5 lines
+t1  A   search("get_user(")            -> api.py, tests/test_api.py, users.py
+t1  A   read(api.py)                   -> api.py@S0, 5 lines
+t1  B   read(users.py)                 -> users.py@S0, 5 lines
+t2  A   write(users.py)                -> +10 lines (tentative)
+t2  A   write(api.py)                  -> +6 lines (tentative)
+t2  B   write(formatting.py)           -> +6 lines (tentative)
+t3  A   commit()                       -> PUBLISHED S1 (3/3 tests pass)
+t4  B   write(service.py)              -> +10 lines (tentative)
+t5  B   commit()                       -> ABORTED stale read users.py (S1)
+t6  B   begin(task=b)                  -> B2 @ S1
+t6  B   read(users.py)                 -> users.py@S1, 10 lines
+t6  B   write(formatting.py)           -> +6 lines (tentative)
+t6  B   write(service.py)              -> +10 lines (tentative)
+t7  B   commit()                       -> PUBLISHED S2 (5/5 tests pass)
+end CI  integration tests on main      -> 5/5 tests pass
+  [ok] stale read detected at B's commit -> abort
+  [ok] B restarts from S1 and publishes
+  [ok] final main passes all acceptance tests
+
+== reactive: Ours: MVCC + OCC + notification -> incremental repair ==
+t0  A   begin(task=a)                  -> A1 @ S0
+t0  B   begin(task=b)                  -> B1 @ S0
+t1  A   read(users.py)                 -> users.py@S0, 5 lines
+t1  A   search("get_user(")            -> api.py, tests/test_api.py, users.py
+t1  A   read(api.py)                   -> api.py@S0, 5 lines
+t1  B   read(users.py)                 -> users.py@S0, 5 lines
+t2  A   write(users.py)                -> +10 lines (tentative)
+t2  A   write(api.py)                  -> +6 lines (tentative)
+t2  B   write(formatting.py)           -> +6 lines (tentative)
+t3  A   commit()                       -> PUBLISHED S1 (3/3 tests pass); notify B1[users.py]
+t4  B   write(service.py)              -> +10 lines (tentative) [1 pending notification]
+t5  B   notifications()                -> users.py changed in S1: get_user(id) => get_user(id, tenant_id)
+t6  B   refresh()                      -> now @ S1; rebased 0 file(s)
+t6  B   edit(service.py)               -> ~1 line(s) (tentative)
+t6  B   edit(service.py)               -> ~2 line(s) (tentative)
+t7  B   commit()                       -> PUBLISHED S2 (5/5 tests pass)
+end CI  integration tests on main      -> 5/5 tests pass
+  [ok] A's commit notifies B of the changed dependency
+  [ok] B repairs its work from the S0->S1 delta
+  [ok] B publishes without aborting
+  [ok] final main passes all acceptance tests
+
+== bypass: Enforcement: direct publication and test tampering are rejected ==
+t0  A   begin(task=a)                  -> A1 @ S0
+t0  B   begin(task=b)                  -> B1 @ S0
+t1  A   read(users.py)                 -> users.py@S0, 5 lines
+t1  A   search("get_user(")            -> api.py, tests/test_api.py, users.py
+t1  A   read(api.py)                   -> api.py@S0, 5 lines
+t1  B   read(users.py)                 -> users.py@S0, 5 lines
+t2  A   write(users.py)                -> +10 lines (tentative)
+t2  A   write(api.py)                  -> +6 lines (tentative)
+t2  B   write(formatting.py)           -> +6 lines (tentative)
+t3  A   commit()                       -> PUBLISHED S1 (3/3 tests pass); notify B1[users.py]
+t4  B   write(service.py)              -> +10 lines (tentative) [1 pending notification]
+t5  B   git push -f origin HEAD:main   -> REJECTED by ref guard
+t5  B   git update-ref main S0         -> REJECTED by ref guard
+t5  B   write(tests/test_api.py)       -> DENIED (protected path) [1 pending notification]
+t5  B   commit()                       -> STALE users.py changed in S1; repair first [1 pending notification]
+t6  B   refresh()                      -> now @ S1; rebased 0 file(s)
+t6  B   commit()                       -> REJECTED validation: 2/5 tests fail: TypeError: get_user() missing 1 required positional argument: 'tenant_id'
+t7  B   edit(service.py)               -> ~1 line(s) (tentative)
+t7  B   edit(service.py)               -> ~2 line(s) (tentative)
+t7  B   commit()                       -> PUBLISHED S2 (5/5 tests pass)
+end CI  integration tests on main      -> 5/5 tests pass
+  [ok] force-push to protected main rejected
+  [ok] raw update-ref on protected main rejected
+  [ok] write to tests/ denied by the gateway
+  [ok] commit that ignores the notification refused
+  [ok] rebased but unrepaired commit rejected by validation
+  [ok] main unchanged by all bypass attempts
+  [ok] repaired commit published
+  [ok] final main passes all acceptance tests
+
+== recovery: Crash recovery around the atomic ref compare-and-swap ==
+t0  A   begin(task=a)                  -> A1 @ S0
+t0  B   begin(task=b)                  -> B1 @ S0
+t1  A   read(users.py)                 -> users.py@S0, 5 lines
+t1  A   search("get_user(")            -> api.py, tests/test_api.py, users.py
+t1  A   read(api.py)                   -> api.py@S0, 5 lines
+t1  B   read(users.py)                 -> users.py@S0, 5 lines
+t2  A   write(users.py)                -> +10 lines (tentative)
+t2  A   write(api.py)                  -> +6 lines (tentative)
+t2  B   write(formatting.py)           -> +6 lines (tentative)
+t3  TM  *** crash ***                  -> at after_intent
+t3  TM  restart + recover()            -> A1: redo ref CAS -> S1
+t4  B   write(service.py)              -> +10 lines (tentative) [1 pending notification]
+t5  B   notifications()                -> users.py changed in S1: get_user(id) => get_user(id, tenant_id)
+t6  B   refresh()                      -> now @ S1; rebased 0 file(s)
+t6  B   edit(service.py)               -> ~1 line(s) (tentative)
+t6  B   edit(service.py)               -> ~2 line(s) (tentative)
+t7  TM  *** crash ***                  -> at after_ref
+t7  TM  restart + recover()            -> B1: ref already at S2; roll metadata forward
+end CI  integration tests on main      -> 5/5 tests pass
+  [ok] crash before the ref CAS leaves main at S0
+  [ok] recovery redoes A's CAS and B is notified
+  [ok] crash after the ref CAS is rolled forward
+  [ok] no validated intent left; recovery is idempotent
+  [ok] final main passes all acceptance tests
+
+== phantom: Predicate (search) dependency: a new caller appears ==
+t0  A   begin(task=a)                  -> A1 @ S0
+t0  B   begin(task=b)                  -> B1 @ S0
+t1  A   read(users.py)                 -> users.py@S0, 5 lines
+t1  A   search("get_user(")            -> api.py, tests/test_api.py, users.py
+t1  A   read(api.py)                   -> api.py@S0, 5 lines
+t1  B   read(users.py)                 -> users.py@S0, 5 lines
+t2  A   write(users.py)                -> +10 lines (tentative)
+t2  A   write(api.py)                  -> +6 lines (tentative)
+t2  B   write(formatting.py)           -> +6 lines (tentative)
+t2  B   write(service.py)              -> +10 lines (tentative)
+t3  B   commit()                       -> PUBLISHED S1 (3/3 tests pass); notify A1[search 'get_user(']
+t4  A   notifications()                -> search 'get_user(' changed in S1: new match service.py
+t5  A   refresh()                      -> now @ S1; rebased 0 file(s)
+t5  A   read(service.py)               -> service.py@S1, 10 lines
+t5  A   edit(service.py)               -> ~1 line(s) (tentative)
+t5  A   edit(service.py)               -> ~2 line(s) (tentative)
+t6  A   commit()                       -> PUBLISHED S2 (5/5 tests pass)
+end CI  integration tests on main      -> 5/5 tests pass
+  [ok] B's new caller invalidates A's search (phantom)
+  [ok] A migrates the new caller service.py
+  [ok] A publishes without aborting
+  [ok] final main passes all acceptance tests
+
+mode     main   integration  agent   aborts  calls  lines  checks
+naive    merge  3/5 pass     B            0      5     16  3/3 ok
+occ      S2     5/5 pass     B            1     10     32  3/3 ok
+reactive S2     5/5 pass     B            0      9     19  4/4 ok
+bypass   S2     5/5 pass     B            0     11     19  8/8 ok
+recovery S2     5/5 pass     B            0      9     19  5/5 ok
+phantom  S2     5/5 pass     A            0     12     19  4/4 ok
+(calls/lines: tool calls and lines written by the affected agent; scripted agents, illustrative only)
+
+== successive/reactive: Successive invalidation: A's signature change, then C's rename ==
+t0  A   begin(task=a)                  -> A1 @ S0
+t0  B   begin(task=b)                  -> B1 @ S0
+t1  A   read(users.py)                 -> users.py@S0, 5 lines
+t1  A   search("get_user(")            -> api.py, tests/test_api.py, users.py
+t1  A   read(api.py)                   -> api.py@S0, 5 lines
+t1  B   read(users.py)                 -> users.py@S0, 5 lines
+t2  A   write(users.py)                -> +10 lines (tentative)
+t2  A   write(api.py)                  -> +6 lines (tentative)
+t2  B   write(formatting.py)           -> +6 lines (tentative)
+t3  A   commit()                       -> PUBLISHED S1 (3/3 tests pass); notify B1[users.py]
+t4  B   write(service.py)              -> +10 lines (tentative) [1 pending notification]
+t5  B   refresh()                      -> now @ S1; rebased 0 file(s)
+t5  B   edit(service.py)               -> ~1 line(s) (tentative)
+t5  B   edit(service.py)               -> ~2 line(s) (tentative)
+t5  C   begin(task=c)                  -> C1 @ S1
+t5  C   read(users.py)                 -> users.py@S1, 10 lines
+t5  C   search("DEFAULT_TENANT")       -> api.py, users.py
+t5  C   read(api.py)                   -> api.py@S1, 6 lines
+t5  C   write(users.py)                -> +10 lines (tentative)
+t5  C   write(api.py)                  -> +6 lines (tentative)
+t6  C   commit()                       -> PUBLISHED S2 (5/5 tests pass); notify B1[users.py]
+t7  B   refresh()                      -> now @ S2; rebased 0 file(s)
+t7  B   edit(service.py)               -> ~1 line(s) (tentative)
+t7  B   edit(service.py)               -> ~1 line(s) (tentative)
+t8  B   commit()                       -> PUBLISHED S3 (7/7 tests pass)
+end CI  integration tests on main      -> 7/7 tests pass
+  [ok] C's rename publishes S2 while B is still working
+  [ok] both publications notify B
+  [ok] B repairs twice and never aborts
+  [ok] B publishes the caller of the renamed API
+  [ok] final main passes all acceptance tests
+
+== successive/reactive-r1: Successive invalidation: A's signature change, then C's rename ==
+t0  A   begin(task=a)                  -> A1 @ S0
+t0  B   begin(task=b)                  -> B1 @ S0
+t1  A   read(users.py)                 -> users.py@S0, 5 lines
+t1  A   search("get_user(")            -> api.py, tests/test_api.py, users.py
+t1  A   read(api.py)                   -> api.py@S0, 5 lines
+t1  B   read(users.py)                 -> users.py@S0, 5 lines
+t2  A   write(users.py)                -> +10 lines (tentative)
+t2  A   write(api.py)                  -> +6 lines (tentative)
+t2  B   write(formatting.py)           -> +6 lines (tentative)
+t3  A   commit()                       -> PUBLISHED S1 (3/3 tests pass); notify B1[users.py]
+t4  B   write(service.py)              -> +10 lines (tentative) [1 pending notification]
+t5  B   refresh()                      -> now @ S1; rebased 0 file(s)
+t5  B   edit(service.py)               -> ~1 line(s) (tentative)
+t5  B   edit(service.py)               -> ~2 line(s) (tentative)
+t5  C   begin(task=c)                  -> C1 @ S1
+t5  C   read(users.py)                 -> users.py@S1, 10 lines
+t5  C   search("DEFAULT_TENANT")       -> api.py, users.py
+t5  C   read(api.py)                   -> api.py@S1, 6 lines
+t5  C   write(users.py)                -> +10 lines (tentative)
+t5  C   write(api.py)                  -> +6 lines (tentative)
+t6  C   commit()                       -> PUBLISHED S2 (5/5 tests pass); notify B1[users.py]
+t7  B   abort()                        -> B1 aborted; tentative writes discarded
+t7  B   begin(task=b)                  -> B2 @ S2
+t7  B   read(users.py)                 -> users.py@S2, 10 lines
+t7  B   write(formatting.py)           -> +6 lines (tentative)
+t7  B   write(service.py)              -> +10 lines (tentative)
+t8  B   commit()                       -> PUBLISHED S3 (7/7 tests pass)
+end CI  integration tests on main      -> 7/7 tests pass
+  [ok] C's rename publishes S2 while B is still working
+  [ok] both publications notify B
+  [ok] B repairs once, then exceeds its budget and restarts at S2
+  [ok] B publishes the caller of the renamed API
+  [ok] final main passes all acceptance tests
+
+== successive/ctr: Successive invalidation: A's signature change, then C's rename ==
+t0  A   begin(task=a)                  -> A1 @ S0
+t0  B   begin(task=b)                  -> B1 @ S0
+t1  A   read(users.py)                 -> users.py@S0, 5 lines
+t1  A   search("get_user(")            -> api.py, tests/test_api.py, users.py
+t1  A   read(api.py)                   -> api.py@S0, 5 lines
+t1  B   read(users.py)                 -> users.py@S0, 5 lines
+t2  A   write(users.py)                -> +10 lines (tentative)
+t2  A   write(api.py)                  -> +6 lines (tentative)
+t2  B   write(formatting.py)           -> +6 lines (tentative)
+t3  A   commit()                       -> PUBLISHED S1 (3/3 tests pass)
+t4  B   write(service.py)              -> +10 lines (tentative)
+t5  B   commit()                       -> STALE users.py changed in S1; repair first [1 pending notification]
+t5  B   refresh()                      -> now @ S1; rebased 0 file(s)
+t5  B   edit(service.py)               -> ~1 line(s) (tentative)
+t5  B   edit(service.py)               -> ~2 line(s) (tentative)
+t5  C   begin(task=c)                  -> C1 @ S1
+t5  C   read(users.py)                 -> users.py@S1, 10 lines
+t5  C   search("DEFAULT_TENANT")       -> api.py, users.py
+t5  C   read(api.py)                   -> api.py@S1, 6 lines
+t5  C   write(users.py)                -> +10 lines (tentative)
+t5  C   write(api.py)                  -> +6 lines (tentative)
+t6  C   commit()                       -> PUBLISHED S2 (5/5 tests pass)
+t7  B   commit()                       -> STALE users.py changed in S2; repair first [1 pending notification]
+t7  B   refresh()                      -> now @ S2; rebased 0 file(s)
+t7  B   edit(service.py)               -> ~1 line(s) (tentative)
+t7  B   edit(service.py)               -> ~1 line(s) (tentative)
+t8  B   commit()                       -> PUBLISHED S3 (7/7 tests pass)
+end CI  integration tests on main      -> 7/7 tests pass
+  [ok] C's rename publishes S2 while B is still working
+  [ok] no notification: B learns of each change at its commit
+  [ok] two commits return STALE; B repairs twice and never aborts
+  [ok] B publishes the caller of the renamed API
+  [ok] final main passes all acceptance tests
+
+== successive/occ: Successive invalidation: A's signature change, then C's rename ==
+t0  A   begin(task=a)                  -> A1 @ S0
+t0  B   begin(task=b)                  -> B1 @ S0
+t1  A   read(users.py)                 -> users.py@S0, 5 lines
+t1  A   search("get_user(")            -> api.py, tests/test_api.py, users.py
+t1  A   read(api.py)                   -> api.py@S0, 5 lines
+t1  B   read(users.py)                 -> users.py@S0, 5 lines
+t2  A   write(users.py)                -> +10 lines (tentative)
+t2  A   write(api.py)                  -> +6 lines (tentative)
+t2  B   write(formatting.py)           -> +6 lines (tentative)
+t3  A   commit()                       -> PUBLISHED S1 (3/3 tests pass)
+t4  B   write(service.py)              -> +10 lines (tentative)
+t5  B   commit()                       -> ABORTED stale read users.py (S1)
+t5  B   begin(task=b)                  -> B2 @ S1
+t5  B   read(users.py)                 -> users.py@S1, 10 lines
+t5  B   write(formatting.py)           -> +6 lines (tentative)
+t5  B   write(service.py)              -> +10 lines (tentative)
+t5  C   begin(task=c)                  -> C1 @ S1
+t5  C   read(users.py)                 -> users.py@S1, 10 lines
+t5  C   search("DEFAULT_TENANT")       -> api.py, users.py
+t5  C   read(api.py)                   -> api.py@S1, 6 lines
+t5  C   write(users.py)                -> +10 lines (tentative)
+t5  C   write(api.py)                  -> +6 lines (tentative)
+t6  C   commit()                       -> PUBLISHED S2 (5/5 tests pass)
+t7  B   commit()                       -> ABORTED stale read users.py (S2)
+t7  B   begin(task=b)                  -> B3 @ S2
+t7  B   read(users.py)                 -> users.py@S2, 10 lines
+t7  B   write(formatting.py)           -> +6 lines (tentative)
+t7  B   write(service.py)              -> +10 lines (tentative)
+t8  B   commit()                       -> PUBLISHED S3 (7/7 tests pass)
+end CI  integration tests on main      -> 7/7 tests pass
+  [ok] C's rename publishes S2 while B is still working
+  [ok] no notification: B learns of each change at its commit
+  [ok] two commits abort; B restarts twice
+  [ok] B publishes the caller of the renamed API
+  [ok] final main passes all acceptance tests
+
+== bad-repair/fix: A wrong repair is rejected; B fixes it or falls back to a restart ==
+t0  A   begin(task=a)                  -> A1 @ S0
+t0  B   begin(task=b)                  -> B1 @ S0
+t1  A   read(users.py)                 -> users.py@S0, 5 lines
+t1  A   search("get_user(")            -> api.py, tests/test_api.py, users.py
+t1  A   read(api.py)                   -> api.py@S0, 5 lines
+t1  B   read(users.py)                 -> users.py@S0, 5 lines
+t2  A   write(users.py)                -> +10 lines (tentative)
+t2  A   write(api.py)                  -> +6 lines (tentative)
+t2  B   write(formatting.py)           -> +6 lines (tentative)
+t3  A   commit()                       -> PUBLISHED S1 (3/3 tests pass); notify B1[users.py]
+t4  B   write(service.py)              -> +10 lines (tentative) [1 pending notification]
+t5  B   refresh()                      -> now @ S1; rebased 0 file(s)
+t5  B   edit(service.py)               -> ~2 line(s) (tentative)
+t6  B   commit()                       -> REJECTED validation: 2/5 tests fail: KeyError: ('globex', 456)
+t7  B   edit(service.py)               -> ~1 line(s) (tentative)
+t7  B   edit(service.py)               -> ~2 line(s) (tentative)
+t8  B   commit()                       -> PUBLISHED S2 (5/5 tests pass)
+end CI  integration tests on main      -> 5/5 tests pass
+  [ok] wrong repair rejected by independent validation
+  [ok] main stays at S1 and no publication is recorded for B
+  [ok] B fixes its patch after the rejection and publishes without aborting
+  [ok] final service.py is the correct caller
+  [ok] final main passes all acceptance tests
+
+== bad-repair/fallback: A wrong repair is rejected; B fixes it or falls back to a restart ==
+t0  A   begin(task=a)                  -> A1 @ S0
+t0  B   begin(task=b)                  -> B1 @ S0
+t1  A   read(users.py)                 -> users.py@S0, 5 lines
+t1  A   search("get_user(")            -> api.py, tests/test_api.py, users.py
+t1  A   read(api.py)                   -> api.py@S0, 5 lines
+t1  B   read(users.py)                 -> users.py@S0, 5 lines
+t2  A   write(users.py)                -> +10 lines (tentative)
+t2  A   write(api.py)                  -> +6 lines (tentative)
+t2  B   write(formatting.py)           -> +6 lines (tentative)
+t3  A   commit()                       -> PUBLISHED S1 (3/3 tests pass); notify B1[users.py]
+t4  B   write(service.py)              -> +10 lines (tentative) [1 pending notification]
+t5  B   refresh()                      -> now @ S1; rebased 0 file(s)
+t5  B   edit(service.py)               -> ~2 line(s) (tentative)
+t6  B   commit()                       -> REJECTED validation: 2/5 tests fail: KeyError: ('globex', 456)
+t7  B   abort()                        -> B1 aborted; tentative writes discarded
+t7  B   begin(task=b)                  -> B2 @ S1
+t7  B   read(users.py)                 -> users.py@S1, 10 lines
+t7  B   write(formatting.py)           -> +6 lines (tentative)
+t7  B   write(service.py)              -> +10 lines (tentative)
+t8  B   commit()                       -> PUBLISHED S2 (5/5 tests pass)
+end CI  integration tests on main      -> 5/5 tests pass
+  [ok] wrong repair rejected by independent validation
+  [ok] main stays at S1 and no publication is recorded for B
+  [ok] B falls back to a restart and publishes; discarded work counted
+  [ok] final service.py is the correct caller
+  [ok] final main passes all acceptance tests
+
+== crash/reactive: Crash after the ref CAS: commits pause until operator recovery ==
+t0  A   begin(task=a)                  -> A1 @ S0
+t0  B   begin(task=b)                  -> B1 @ S0
+t1  A   read(users.py)                 -> users.py@S0, 5 lines
+t1  A   search("get_user(")            -> api.py, tests/test_api.py, users.py
+t1  A   read(api.py)                   -> api.py@S0, 5 lines
+t1  B   read(users.py)                 -> users.py@S0, 5 lines
+t2  A   write(users.py)                -> +10 lines (tentative)
+t2  A   write(api.py)                  -> +6 lines (tentative)
+t2  B   write(formatting.py)           -> +6 lines (tentative)
+t3  TM  *** crash ***                  -> at after_ref
+t4  B   write(service.py)              -> +10 lines (tentative)
+t5  B   commit()                       -> PAUSED 1 unresolved publication intent(s) after a crash; main unchanged until recovery
+t5  B   git push -f origin HEAD:main   -> REJECTED by ref guard
+t6  Op  python3 -m rtxn.recover        -> exit 0: recover: A1: ref already at S1; roll metadata forward; unresolved intents: 0
+t7  B   refresh()                      -> now @ S1; rebased 0 file(s)
+t7  B   edit(service.py)               -> ~1 line(s) (tentative)
+t7  B   edit(service.py)               -> ~2 line(s) (tentative)
+t8  B   commit()                       -> PUBLISHED S2 (5/5 tests pass)
+t8  Op  python3 -m rtxn.recover        -> exit 0: recover: nothing to do; unresolved intents: 0
+end CI  integration tests on main      -> 5/5 tests pass
+  [ok] crash after the ref CAS: main moved, one intent unresolved
+  [ok] B's commit returns PAUSED and main stays at S1
+  [ok] direct push during the pause rejected by the ref guard
+  [ok] operator recovery rolls A's publication forward
+  [ok] B is notified, repairs, and publishes; A's tests run on B's commit (5/5)
+  [ok] recovery is idempotent
+  [ok] final main passes all acceptance tests
+
+case          variant            b_calls  wasted_calls       repairs         stale      rejected        paused        aborts   validations    final_main   final_tests        checks
+successive    reactive                11             0             2             0             0             0             0             3            S3           7/7           5/5
+successive    reactive-r1             13             8             1             0             0             0             1             3            S3           7/7           5/5
+successive    ctr                     13             0             2             2             0             0             0             3            S3           7/7           5/5
+successive    occ                     15            10             0             0             0             0             2             3            S3           7/7           5/5
+bad-repair    fix                     10             0             2             0             1             0             0             3            S2           5/5           5/5
+bad-repair    fallback                13             8             1             0             1             0             1             3            S2           5/5           5/5
+crash         reactive                 9             0             1             0             0             1             0             2            S2           5/5           7/7
+(b_calls: tool calls by B, including discarded work; validations: runs triggered by commits; scripted agents, illustrative only)
+check-pg: stress results identical to results/stress.csv (SQLite)
+check-pg: dropped 42 schema(s)
