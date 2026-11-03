@@ -1,0 +1,123 @@
+"""Pilot harness: the barrier proxy fixes the interleaving of two agents' MCP sessions."""
+from __future__ import annotations
+
+import os
+import sys
+import tempfile
+import time
+import unittest
+from concurrent.futures import ThreadPoolExecutor
+from typing import List
+
+from pilot.barrier import PUBLISHED
+from pilot.summarize import read_proxy_log, reaction_split
+from pilot.tasks import ACCEPTANCE, SEED
+from rtxn.env import bootstrap
+from rtxn.gitstore import MAIN_REF
+from tests.test_mcp import McpAgent
+
+TENANT_USERS = '''DEFAULT_TENANT = "acme"
+USERS = {("acme", 123): "Ada", ("acme", 456): "Grace", ("globex", 123): "Linus"}
+
+
+def get_user(id, tenant_id):
+    return USERS[(tenant_id, id)]
+'''
+TENANT_API = '''from users import DEFAULT_TENANT, get_user
+
+
+def handle_get_user(request):
+    return {"name": get_user(request["id"], request.get("tenant", DEFAULT_TENANT))}
+'''
+BILLING = '''def invoice_total(items):
+    return sum(item["price"] for item in items)
+'''
+
+
+class BarrierProxy(unittest.TestCase):
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory(prefix="rtxn-pilot-")
+        self.root = os.path.join(self._tmp.name, "env")
+        self.run_dir = os.path.join(self._tmp.name, "run")
+        os.makedirs(self.root)
+        self.env = bootstrap(self.root, SEED, ACCEPTANCE)
+        self.s0 = self.env.repo.resolve(MAIN_REF)
+        self.log = open(os.path.join(self._tmp.name, "proxies.log"), "w", encoding="utf-8")
+        self.agents: List[McpAgent] = []
+
+    def tearDown(self) -> None:
+        for agent in self.agents:
+            if agent.proc.poll() is None:
+                agent.close()
+        self.log.close()
+        self.env.store.close()
+        text = ""
+        for path in [self.log.name] + [os.path.join(self.run_dir, f"{a}-server.log")
+                                       for a in "AB"]:
+            if os.path.exists(path):
+                with open(path, encoding="utf-8") as handle:
+                    text += handle.read()
+        self._tmp.cleanup()
+        self.assertNotIn("Traceback", text)
+
+    def start(self, agent: str, task: str, role: str, hold_timeout: float = 60) -> McpAgent:
+        server = [sys.executable, "-B", "-m", "rtxn.mcp_server", "--root", self.root,
+                  "--agent", agent, "--task", task, "--mode", "reactive",
+                  "--acceptance", ACCEPTANCE]
+        client = McpAgent([sys.executable, "-B", "-m", "pilot.barrier",
+                           "--run-dir", self.run_dir, "--agent", agent, "--role", role,
+                           "--watch", "users.py", "--hold-timeout", str(hold_timeout),
+                           "--", *server], self.log)
+        self.agents.append(client)
+        return client
+
+    def test_provider_publishes_after_the_consumer_reads_and_before_it_sees_the_result(
+            self) -> None:
+        a = self.start("A", "tenant", "provider")
+        b = self.start("B", "greet", "consumer")
+        a.text("begin")
+        b.text("begin")
+        a.write("users.py", TENANT_USERS)
+        a.write("api.py", TENANT_API)
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            commit = pool.submit(a.text, "commit")
+            time.sleep(0.5)
+            self.assertFalse(commit.done())  # held: B has not read users.py yet
+            self.assertEqual(self.env.repo.resolve(MAIN_REF), self.s0)
+            read = pool.submit(b.read, "users.py")
+            self.assertTrue(commit.result(timeout=60).startswith("PUBLISHED"))
+            self.assertEqual(read.result(timeout=60), SEED["users.py"])  # B's snapshot S0
+
+        status = b.call("status")  # B's next call carries the reactive notice
+        self.assertIn("1 pending notification", status["content"][-1]["text"])
+        self.assertIn("users.py", b.text("notifications"))
+        b.text("refresh")
+
+        with open(os.path.join(self.run_dir, "barrier", PUBLISHED), encoding="utf-8") as handle:
+            published = float(handle.read().split()[1])
+        calls, events = read_proxy_log(os.path.join(self.run_dir, "B-mcp.jsonl"))
+        self.assertEqual([c.name for c in calls],
+                         ["begin", "read", "status", "notifications", "refresh"])
+        self.assertEqual([c.footer for c in calls[:3]], [False, False, True])
+        release = next(e for e in events if e["event"] == "release")
+        self.assertEqual(release["what"], "read users.py")
+        self.assertGreaterEqual(release["t"], published)
+        self.assertEqual(reaction_split(calls, published), (1, 2))
+        _, a_events = read_proxy_log(os.path.join(self.run_dir, "A-mcp.jsonl"))
+        self.assertEqual([(e["event"], e.get("what")) for e in a_events
+                          if e["event"] in ("hold", "release")],
+                         [("hold", "commit"), ("release", "commit")])
+
+    def test_a_hold_ends_at_the_timeout_when_the_other_agent_never_reads(self) -> None:
+        a = self.start("A", "billing", "provider", hold_timeout=1)
+        a.text("begin")
+        a.write("billing.py", BILLING)
+        self.assertTrue(a.text("commit").startswith("PUBLISHED"))
+        _, events = read_proxy_log(os.path.join(self.run_dir, "A-mcp.jsonl"))
+        timeout = next(e for e in events if e["event"] == "timeout")
+        self.assertEqual(timeout["what"], "commit")
+        self.assertGreaterEqual(timeout["waited_s"], 1)
+
+
+if __name__ == "__main__":
+    unittest.main()

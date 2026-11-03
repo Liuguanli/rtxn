@@ -27,6 +27,7 @@ KEYS: Dict[str, Tuple[str, ...]] = {
     "overhead_repo_size_raw.csv": ("files", "rep"),
     "overhead_fanout_raw.csv": ("txns", "strategy", "rep"),
     "stress.csv": ("case", "variant"),
+    "pilot.csv": ("pair", "strategy"),
 }
 INFORMATIONAL = {"machine.csv"}
 TIMING = re.compile(r"(^ms$|_ms$|_s$)")

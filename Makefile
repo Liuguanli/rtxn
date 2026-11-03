@@ -3,6 +3,7 @@ PYTHON ?= python3
 UV     ?= $(shell command -v uv 2>/dev/null || echo $(HOME)/.local/bin/uv)
 JOBS   ?= 4
 SEEDS  ?= 3
+PILOT  ?= core
 REPRO  ?= build/repro
 # Machine-local settings such as PAPER_DIR (git-ignored).
 -include local.mk
@@ -10,11 +11,11 @@ REPRO  ?= build/repro
 RECORD  := $(PYTHON) scripts/record.py
 RESULTS := 'results/*.csv'
 # Code that `make repro` copies into its scratch directory.
-CODE    := rtxn bench example agent
+CODE    := rtxn bench example agent pilot
 NEED_PAPER_DIR = @test -n "$(PAPER_DIR)" || { echo "set PAPER_DIR, e.g. in local.mk" >&2; exit 2; }
 
 .PHONY: help check test example stress smoke bench-overhead bench-workload bench figures \
-	check-readme repro sync-paper check-paper clean
+	check-readme repro sync-paper check-paper clean pilot pilot-summary
 
 help: ## List the targets
 	@grep -hE '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-15s %s\n", $$1, $$2}'
@@ -46,6 +47,12 @@ bench-workload: ## Benchmark C -> results/workload_*.csv (paper Fig. 6); recorde
 
 bench: bench-overhead bench-workload ## Both benchmarks (overwrites the committed results)
 
+pilot: ## LLM pilot, PILOT=core|occ|adversarial|all (Copilot CLI; costs AI credits; not in check)
+	$(RECORD) --name pilot-$(PILOT) -- $(PYTHON) -B -m pilot.run --set $(PILOT)
+
+pilot-summary: ## results/pilot*.csv and results/pilot_traces.md, derived from logs/pilot/
+	$(PYTHON) -B -m pilot.summarize
+
 figures: ## figures/*.png and the README results block, from results/
 	$(UV) run --script scripts/make_figures.py
 	$(PYTHON) scripts/update_readme.py
@@ -63,6 +70,8 @@ repro: ## Re-run the example and both benchmarks in $(REPRO); compare with resul
 		$(PYTHON) -B -m bench.overhead
 	$(RECORD) --name repro-workload --cwd $(REPRO) --outputs '$(REPRO)/results/*.csv' -- \
 		$(PYTHON) -B -m bench.workload --seeds $(SEEDS) --jobs $(JOBS)
+	$(RECORD) --name repro-pilot-summary --cwd $(REPRO) --outputs '$(REPRO)/results/pilot*.csv' -- \
+		$(PYTHON) -B -m pilot.summarize --logs $(CURDIR)/logs/pilot --out results
 	$(RECORD) --name repro-compare -- $(PYTHON) scripts/compare_results.py \
 		results $(REPRO)/results --out $(REPRO)/report.md
 
