@@ -2,9 +2,11 @@
 
 This repository holds the code, results, and logs behind Section 5 of *Beyond Abort
 and Retry: Database-Enforced Reactive Transactions for Collaborative AI Agents*. The
-version that the paper reports is the tag `v0.2.0`. [`LOG.md`](LOG.md) records the
-tag's commit id and the SHA-256 of its source archive; a file cannot contain its own
-hash.
+version that the paper reports is the tag `v0.2.1`. It differs from `v0.2.0` only in
+documentation, in the scripts that write the README and the figure labels, and in
+`figures/scale.png`; the prototype, the benchmarks, and `results/` are identical.
+[`LOG.md`](LOG.md) records the tag's commit id and the SHA-256 of its source
+archive; a file cannot contain its own hash.
 
 ## Requirements
 
@@ -25,8 +27,8 @@ The recorded runs used an Apple M4 (10 cores), macOS 26.5.2, Python 3.9.6, Git
 (SQLite only) on Ubuntu 24.04 with Python 3.9 and 3.13.
 
 ```bash
-git clone https://github.com/Liuguanli/rtxn && cd rtxn && git checkout v0.2.0
-git archive --format=tar --prefix=rtxn-v0.2.0/ v0.2.0 | shasum -a 256   # or sha256sum; compare with LOG.md
+git clone https://github.com/Liuguanli/rtxn && cd rtxn && git checkout v0.2.1
+git archive --format=tar --prefix=rtxn-v0.2.1/ v0.2.1 | shasum -a 256   # or sha256sum; compare with LOG.md
 make check     # about 2 minutes: 21 tests, smoke benchmarks, README check, example, stress cases
 make pg-start  # a throwaway PostgreSQL server (make pg-stop removes it)
 make check-pg  # about 1.5 minutes: the tests, example, and stress cases on PostgreSQL
@@ -119,7 +121,9 @@ without that directory. LLM sessions are not deterministic: expect correct code 
   their call counts are those of the scripts.
 * Benchmark D runs on one machine, with agents that never pause to think. Every
   metadata write takes one store-wide lock, which dominates at 64 processes, and
-  we did not profile the plateau above 16 processes.
+  we did not profile the plateau above 16 processes. Its rates count tool calls:
+  at 64 processes the median window holds no whole transaction, so they are not a
+  measured capacity for transactions or for LLM agents.
 * The pilot covers one model, one harness, one task, and a forced schedule, with
   three runs per cell. It shows feasibility, not cost differences.
 * All processes run as one operating-system user. The profile above restricts what

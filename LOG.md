@@ -12,6 +12,32 @@ Result:   numbers and verdict; links to logs/runs/... and the report
 Next:     follow-up or open question
 ```
 
+## 2026-11-03 22:30  README and `scale.png`: the pilot's pace is a reference for scale
+
+What: `scripts/update_readme.py` and `scripts/make_figures.py` stop calling K times the
+pilot's pace "LLM demand" and drop the comparison "9.3 to 9.8 times fewer than the
+stores served". The README's Benchmark D section now says that the publisher targets
+one publication per 0.5 s and starts the next at once if the previous one ran longer,
+names the last column "K × pilot's pace (calls/s)", and says that this product is a
+reference for scale, not a measured load. The dashed line in `figures/scale.png` is
+labelled "pilot's pace × processes (0.31 calls/s each), for scale only". `make
+figures` rewrote `README.md`, `figures/scale.png`, and `figures/manifest.json`; the
+other figures are byte-identical. `ARTIFACT.md` names `v0.2.1` and states the same
+limit.
+
+Why: Round 7 of the paper's review (items T13 and T15). At 64 processes the median 8-s
+window holds no whole transaction (`results/scale_raw.csv`: 1, 0, 0 on SQLite and 0,
+0, 0 on PostgreSQL) and no refresh or notification (0 in all six runs), so the rates
+count tool calls, not finished work, and do not measure a capacity for 64 LLM agents.
+The paper now says so; the README must not keep the retracted comparison.
+
+Result: `python3 scripts/update_readme.py --check` prints "README.md, figures, and
+results are consistent" before the change (at `10d0efd`) and after it. `make check`:
+21 tests and 64 checks pass in 112 s. No file in `rtxn/`, `bench/`, `example/`,
+`agent/`, `pilot/`, or `results/` changed.
+
+Next: tag `v0.2.1` (documentation only) as the version that the paper reports.
+
 ## 2026-11-03 22:10  Tag v0.2.0: the version that the paper reports
 
 What: Annotated tag `v0.2.0` on `9d8e376` (clean tree), pushed to GitHub. This

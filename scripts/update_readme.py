@@ -197,10 +197,10 @@ def scale_section() -> List[str]:
              and all(get[(b, k)]["notified"] == 0 for b in stores)]
     done = max(get[(b, top)]["txns"] for b in stores)
     per_process = [get[(b, top)]["calls"] / top for b in stores]
-    ratios = [get[(b, top)]["calls_per_s"] / (pace * top) for b in stores]
     peak = {b: max(agents, key=lambda k: get[(b, k)]["calls_per_s"]) for b in stores}
 
-    header = ["agent processes"] + [name for name, _ in SCALE_COLUMNS] + ["LLM demand (calls/s)"]
+    header = (["agent processes"] + [name for name, _ in SCALE_COLUMNS]
+              + ["K × pilot's pace (calls/s)"])
     lines = ["### Concurrent agent processes (Benchmark D, paper §5.2, Fig. 4 c, d)", "",
              "![Benchmark D: tool calls per second and the share of call time spent waiting "
              "for the store's write lock versus agent processes, on SQLite and PostgreSQL]"
@@ -209,15 +209,18 @@ def scale_section() -> List[str]:
              f"repository, and one metadata store. Each repeats a transaction without think "
              f"time: `begin`, {scale.READS} reads with a search after every "
              f"{scale.SEARCH_EVERY}, {scale.WRITES} writes, a poll for notifications (and "
-             f"`refresh` if any arrived), and `abort`. A publisher commits a "
-             f"{scale.PUBLISH_FILES}-file change through the coordinator every "
-             f"{scale.PUBLISH_EVERY:g} s. A call, transaction, or publication counts if it "
+             f"`refresh` if any arrived), and `abort`. A publisher starts a "
+             f"{scale.PUBLISH_FILES}-file publication through the coordinator every "
+             f"{scale.PUBLISH_EVERY:g} s, or as soon as the previous one ends if it ran "
+             f"longer, so {scale.PUBLISH_EVERY:g} s is a target, not the achieved rate. "
+             f"A call, transaction, or publication counts if it "
              f"starts and ends inside the {scale.FULL.window:g}-s window that follows a "
              f"{scale.FULL.warmup:g}-s warm-up after all processes start; each value is the "
              f"median of "
              f"{' or '.join(reps)} runs. Cells give {' / '.join(STORES[b] for b in stores)}. "
-             f"LLM demand is K agents calling at the pilot's pace of {pace:.2f} calls/s "
-             f"(agent B's calls over its active session time in `results/pilot_runs.csv`).",
+             f"The last column is K times the pilot's pace of {pace:.2f} calls/s (agent B's "
+             f"calls over its active session time in `results/pilot_runs.csv`), a reference "
+             f"for scale, not a measured load.",
              "",
              "| " + " | ".join(header) + " |", "|" + "---:|" * len(header)]
     for k in agents:
@@ -253,10 +256,11 @@ def scale_section() -> List[str]:
         f"{min(per_process):.0f} to {max(per_process):.0f} calls there, the length of one "
         f"transaction ({per_txn} calls without `refresh`). Throughput at {top} thus counts "
         f"about one transaction per process, not a steady state.",
-        f"* At the pilot's pace, {top} LLM agents would issue {pace * top:.1f} calls/s, "
-        f"{min(ratios):.1f} to {max(ratios):.1f} times fewer than the stores served to {top} "
-        f"processes. The scripted agents never think, so each loads the layer far more than "
-        f"an LLM agent would; all numbers come from one machine and one repository."]
+        f"* At the pilot's pace, {top} agents would issue {pace * top:.1f} calls/s. This "
+        f"product is a reference for scale, not a measured capacity: we did not run {top} "
+        f"LLM agents, whose transactions would mix calls differently (for example, commits "
+        f"that run validation instead of aborts), and the rates above count calls, not "
+        f"finished transactions. All numbers come from one machine and one repository."]
     return lines
 
 

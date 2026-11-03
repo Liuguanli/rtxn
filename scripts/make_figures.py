@@ -213,8 +213,8 @@ def scale_figure(path: str) -> None:
                            color="#404040")
     demand = [pace * k for k in agents]
     left.plot(agents, demand, color="#8C8C8C", ls=DASHED, lw=1.2, zorder=4,
-              label=f"LLM demand ({pace:.2f} calls/s per agent, the pilot's pace)")
-    left.text(agents[-1], demand[-1] + 7, "LLM demand", ha="right", va="bottom", fontsize=7.5,
+              label=f"pilot's pace × processes ({pace:.2f} calls/s each), for scale only")
+    left.text(agents[-1], demand[-1] + 7, "pilot pace", ha="right", va="bottom", fontsize=7.5,
               color="#666666")
     left.set_xscale("log", base=2)
     ticks(left, "x", agents, [str(k) for k in agents])
