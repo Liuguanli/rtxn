@@ -12,6 +12,36 @@ Result:   numbers and verdict; links to logs/runs/... and the report
 Next:     follow-up or open question
 ```
 
+## 2026-11-03 22:35  Tag v0.2.1: the version that the paper reports
+
+What: Annotated tag `v0.2.1` on `b0e816a` (clean tree), pushed to GitHub. This
+entry is committed after the tag, since a file cannot contain its own hash.
+
+Why: The paper's Benchmark D text now treats K times the pilot's pace as a reference
+for scale (entry below), but `v0.2.0`'s README still calls it "LLM demand" and
+compares it with the stores' rates. `v0.2.1` changes only `ARTIFACT.md`, `LOG.md`,
+`README.md`, the two scripts that write the README and the figures, and
+`figures/scale.png` with its manifest entry.
+
+Result: commit `b0e816ae1248966a985c57cd26c29f86871e74cf`, tree
+`aaa588fd42d3387aa3010d7db7269832db4a44bf`, tag object
+`28cb7766c29628c0c0d27d2d540b3bc540d07fba`. Source archive:
+`git archive --format=tar --prefix=rtxn-v0.2.1/ v0.2.1 | shasum -a 256` gives
+`75bf622e98dbc914d33a418bab966b71883c365e964de9260d7642d4d0b5bbee` (5,242,880
+bytes, Git 2.54.0), both here and in a fresh clone from GitHub. At this commit,
+`make check` passes locally (21 tests and 64 checks in 112 s) and in CI (run
+41627894438, Python 3.9 and 3.13). From `v0.2.0` to `v0.2.1`, no file in `rtxn/`,
+`bench/`, `example/`, `agent/`, `pilot/`, `tests/`, or `results/` changes, so the
+`make check-pg` and `make repro` results recorded for `v0.2.0` still apply;
+`results/` is also unchanged since `df25a10`. `make check-paper` reports the paper's
+CSV files up to date. `python3 scripts/update_readme.py --check` exits 1 at `df25a10`
+("README.md results section is stale") and 0 at `eac3791` and every later commit
+tested, including `v0.2.1`.
+
+Next: before submission, make the repository public or archive the tag elsewhere
+(author's decision); the paper's availability URL is
+`https://github.com/Liuguanli/rtxn`.
+
 ## 2026-11-03 22:30  README and `scale.png`: the pilot's pace is a reference for scale
 
 What: `scripts/update_readme.py` and `scripts/make_figures.py` stop calling K times the
