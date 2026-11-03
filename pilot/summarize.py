@@ -5,7 +5,12 @@ writes ``results/pilot_runs.csv`` (one row per run), ``results/pilot.csv`` (per 
 and strategy), and ``results/pilot_traces.md`` (agent B's tool calls in every run).
 All numbers come from the recorded logs: the barrier proxy's JSON-RPC log (tool
 calls), the Copilot CLI usage file (model requests, tokens, AI credits), and the
-independent re-validation of the final main (``final.json``).
+independent re-validation of the final main (``final.json``). Each row also records
+the run's settings (model, CLI version, credit cap per agent, time limit in minutes),
+and each agent's session events are checked against the fixed profile: the model was
+offered exactly the gateway tools, rtxn was the only enabled MCP server, and every
+tool call was a gateway call that the proxy logged. The ``problems`` column lists
+any deviation, timeout, non-zero exit, or incomplete credit accounting.
 """
 from __future__ import annotations
 
@@ -17,6 +22,8 @@ import statistics
 import sys
 from dataclasses import dataclass, replace
 from typing import Any, Dict, List, Optional, Tuple
+
+from rtxn.agent_config import COPILOT_TOOLS
 
 from .run import LOGS, ROOT
 
@@ -102,6 +109,37 @@ def usage(run_dir: str, agent: str) -> Dict[str, float]:
             "credit_status": data.get("aiCreditsStatus", "missing")}
 
 
+def profile_problems(run_dir: str, agent: str, logged_calls: int) -> List[str]:
+    """How an agent's session events deviate from the fixed Copilot profile."""
+    offered: List[List[str]] = []
+    servers: List[Dict[str, Any]] = []
+    called: List[str] = []
+    path = os.path.join(run_dir, f"{agent}-events.jsonl")
+    if os.path.exists(path):
+        with open(path, encoding="utf-8") as handle:
+            for line in handle:
+                if not line.strip():
+                    continue
+                event = json.loads(line)
+                kind, data = event.get("type"), event.get("data") or {}
+                if kind == "session.usage_checkpoint" and "tools" in data:
+                    offered.append(sorted(data["tools"]))
+                elif kind == "session.mcp_servers_loaded":
+                    servers.append(data)
+                elif kind == "tool.execution_start":
+                    called.append(str(data.get("toolName")))
+    problems = []
+    if not offered or any(tools != sorted(COPILOT_TOOLS) for tools in offered):
+        problems.append(f"{agent}:offered-tools")
+    if not servers or any([s.get("name") for s in d.get("servers", [])] != ["rtxn"]
+                          or set(d.get("others", [])) - {"disabled"} for d in servers):
+        problems.append(f"{agent}:mcp-servers")
+    problems += [f"{agent}:called-{name}" for name in sorted(set(called) - set(COPILOT_TOOLS))]
+    if len(called) != logged_calls:
+        problems.append(f"{agent}:calls-{len(called)}-proxy-{logged_calls}")
+    return problems
+
+
 def reaction_split(calls: List[Call], t_pub: Optional[float]) -> Tuple[int, int]:
     """B's calls after A's publication: before it reacted, and from its reaction on."""
     after = [c for c in calls if t_pub is not None and c.t > t_pub]
@@ -138,11 +176,18 @@ def run_row(run_dir: str) -> Dict[str, Any]:
     problems += [f"{n}:exit{i.get('exit')}" for n, i in agents.items() if i.get("exit")]
     problems += [f"{n}:credits-{u['credit_status']}" for n, u in (("A", a_use), ("B", b_use))
                  if n in agents and u["credit_status"] != "complete"]
+    for name in sorted(agents):
+        logged = len(read_proxy_log(os.path.join(run_dir, f"{name}-mcp.jsonl"))[0])
+        problems += profile_problems(run_dir, name, logged)
     barrier = [f"{e.get('event')}:{e.get('what')}" for e in a_events + b_events
                if e.get("event") in ("timeout", "client-gone") and e.get("what")]
     return {
         "run": meta.get("run"), "pair": meta.get("pair") or "adversarial",
         "strategy": meta.get("strategy"), "rep": meta.get("rep"),
+        "model": meta.get("model"), "cli": str(meta.get("cli", "")).rstrip("."),
+        "max_credits": meta.get("max_ai_credits"),
+        "timeout_min": (meta["timeout_s"] / 60 if isinstance(meta.get("timeout_s"), (int, float))
+                        else None),
         "correct": int(bool(final.get("passed"))), "main": final.get("main"),
         "tests": final.get("tests"),
         "a_published": int("PUBLISHED" in commits(a_calls)),

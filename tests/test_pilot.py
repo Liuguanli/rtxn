@@ -1,6 +1,7 @@
 """Pilot harness: the barrier proxy fixes the interleaving of two agents' MCP sessions."""
 from __future__ import annotations
 
+import json
 import os
 import sys
 import tempfile
@@ -10,8 +11,9 @@ from concurrent.futures import ThreadPoolExecutor
 from typing import List
 
 from pilot.barrier import PUBLISHED
-from pilot.summarize import Call, read_proxy_log, reaction_split, rework
+from pilot.summarize import Call, profile_problems, read_proxy_log, reaction_split, rework
 from pilot.tasks import ACCEPTANCE, SEED
+from rtxn.agent_config import COPILOT_TOOLS
 from rtxn.env import bootstrap
 from rtxn.gitstore import MAIN_REF
 from tests.test_mcp import McpAgent
@@ -145,6 +147,29 @@ class Rework(unittest.TestCase):
                       "refresh", "write service.py", "commit")
         self.assertEqual(rework(calls, 1.5), (1, 0))
         self.assertEqual(rework(calls, None), (0, 0))
+
+
+class Profile(unittest.TestCase):
+    @staticmethod
+    def session(run_dir: str, tools: List[str], others: List[str], calls: List[str]) -> None:
+        events = [{"type": "session.mcp_servers_loaded",
+                   "data": {"servers": [{"name": "rtxn"}], "others": others}},
+                  {"type": "session.usage_checkpoint", "data": {"tools": tools}}]
+        events += [{"type": "tool.execution_start", "data": {"toolName": c}} for c in calls]
+        with open(os.path.join(run_dir, "B-events.jsonl"), "w", encoding="utf-8") as handle:
+            handle.write("\n".join(json.dumps(e) for e in events) + "\n")
+
+    def test_a_session_outside_the_fixed_profile_is_reported(self) -> None:
+        with tempfile.TemporaryDirectory() as run_dir:
+            self.assertEqual(profile_problems(run_dir, "B", 0), ["B:offered-tools",
+                                                                 "B:mcp-servers"])
+            self.session(run_dir, list(COPILOT_TOOLS), ["disabled"], ["rtxn-begin"])
+            self.assertEqual(profile_problems(run_dir, "B", 1), [])
+            self.session(run_dir, [*COPILOT_TOOLS, "bash"], ["connected"],
+                         ["rtxn-begin", "bash"])
+            self.assertEqual(profile_problems(run_dir, "B", 1),
+                             ["B:offered-tools", "B:mcp-servers", "B:called-bash",
+                              "B:calls-2-proxy-1"])
 
 
 if __name__ == "__main__":
