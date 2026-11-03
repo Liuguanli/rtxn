@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Prepare, but do not run, the LLM-agent study of Section 5.4 of the paper.
+# Prepare, but do not run, the larger LLM-agent study that Section 5.4 of the
+# paper names under Limitations.
 #
 # Clones AsynCodeBench and CooperBench at pinned commits, installs their
 # Python environments, pulls a small image subset, and checks that the

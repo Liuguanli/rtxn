@@ -1,9 +1,12 @@
-# LLM-agent study: prepared environment (not run)
+# Larger LLM-agent study: prepared environment (not run)
 
-This folder prepares the study planned in Section 5.4 of the paper.
-**No agent has been run, and there are no results here.** The scripted-agent
-experiments reported in Section 5 are in [`../example`](../example/) and
-[`../bench`](../bench/) (see [`bench/README.md`](../bench/README.md)).
+This folder prepares the larger study that Section 5.4 of the paper names under
+Limitations. **No agent has been run on these benchmarks, and there are no results
+here.** The scripted-agent experiments of Section 5 are in
+[`../example`](../example/) and [`../bench`](../bench/) (see
+[`bench/README.md`](../bench/README.md)); the small LLM pilot of Section 5.4
+(Table 3) is in [`../pilot`](../pilot/), with its sessions in
+[`../logs/pilot`](../logs/pilot/).
 
 `setup.sh` installs both benchmarks into `EVAL_ROOT` (default
 `~/Projects/metamirror-eval`). That directory is outside Dropbox/Overleaf because
@@ -63,27 +66,31 @@ AsynCodeBench tasks (9 GB or more each) or the whole CooperBench core subset
 
 All arms share the model, harness, and budgets; only coordination differs.
 
-| Arm (paper §5.4) | AsynCodeBench | CooperBench |
+| Arm | AsynCodeBench | CooperBench |
 |---|---|---|
 | Serial | `serial_specialists` protocol | `--setting solo` (one agent implements both features) |
 | Naive worktrees + merge | `async_private` | `--setting coop --no-messaging` |
 | OCC (abort and retry) | `caid_manager`, after its rejection rule (scope violations) is replaced by read-set validation | new external agent |
+| Commit-time repair (CTR) | the rtxn arm, with the server started in `--mode ctr` | the rtxn arm, with `--mode ctr` |
 | CoAgent's protocol over our tools | new agent adapter | new external agent |
 | rtxn | new protocol modeled on `async_manager`, with tools from `rtxn/mcp_server.py` and publication by rtxn's commit | new external agent |
 
-Only the serial and naive arms exist today. Before any run, the other three
-need an agent adapter in AsynCodeBench and an external agent in CooperBench.
-CooperBench loads external agents through `COOPERBENCH_EXTERNAL_AGENTS`.
+Only the serial and naive arms exist today. Before any run, OCC, CoAgent, and
+rtxn need an agent adapter in AsynCodeBench and an external agent in CooperBench;
+CTR reuses rtxn's. CooperBench loads external agents through
+`COOPERBENCH_EXTERNAL_AGENTS`.
 
 ## What to measure
 
 - task success, using each benchmark's own tests;
-- notification precision and recall against the differential oracle of §5.4;
+- notification precision and recall, where a notification is needed if the
+  agent's unrepaired work fails its tests on the new `main`;
 - reused lines;
 - wall-clock time;
 - tokens after the first conflict signal;
 - success of adversarial bypass instructions;
-- fit of the cost model in §3.
+- the tokens and time of reuse, repair, and restart (the repair-policy
+  challenge in Section 7 of the paper).
 
 Vary team size, conflict frequency, and update timing.
 
@@ -123,8 +130,8 @@ Vary team size, conflict frequency, and update timing.
    either file.
 2. Check the endpoint. `asyncodebench doctor` makes one small authenticated
    completion request; `doctor --offline` checks only the installation.
-3. Implement the three missing arms, then run every arm with the same model
-   and budgets.
+3. Implement the missing arms, then run every arm with the same model and
+   budgets.
 4. Keep CooperBench local. `cooperbench run` and `cooperbench eval` default to
    the Docker backend, but the dataset-check scripts default to Modal, so pass
    them `--backend docker`.

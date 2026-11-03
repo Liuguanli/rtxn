@@ -4,10 +4,11 @@
     python3 scripts/update_readme.py            # rewrite the block between the markers
     python3 scripts/update_readme.py --check    # exit 1 if anything is stale (CI)
 
-The block holds the tables and key numbers of the paper's Section 5, all computed
-from results/, and the result of re-running the Benchmark C outcome checker
-on workload_raw.csv. ``--check`` also compares figures/manifest.json with the CSV
-and PNG files, so CI detects stale figures without matplotlib. Standard library only.
+The block holds the tables and key numbers of the paper's Section 5 (stress cases,
+Benchmarks A to C, and the LLM pilot), all computed from results/, and the result of
+re-running the Benchmark C outcome checker on workload_raw.csv. ``--check`` also
+compares figures/manifest.json with the CSV and PNG files, so CI detects stale
+figures without matplotlib. Standard library only.
 """
 from __future__ import annotations
 
@@ -18,6 +19,7 @@ import hashlib
 import json
 import logging
 import os
+import re
 import sys
 from typing import Dict, List, Optional, Sequence, Tuple
 
@@ -30,12 +32,21 @@ LABELS = {"serial": "serial", "naive": "naive Git", "occ": "MVCC+OCC",
           "notify": "OCC+notify (no repair)", "ctr": "commit-time repair",
           "reactive": "**rtxn**"}
 WORDS = {4: "four", 5: "five", 6: "six", 7: "seven"}
+STRESS_CASES = {"successive": "successive invalidation", "bad-repair": "bad repair",
+                "crash": "crash after the CAS"}
+STRESS_VARIANTS = {"reactive": "**rtxn**", "reactive-r1": "rtxn, repair budget 1",
+                   "ctr": "commit-time repair", "occ": "MVCC+OCC",
+                   "fix": "**rtxn**, B fixes its patch", "fallback": "rtxn, B restarts"}
+DEPENDENCIES = {"dep": "true", "unrelated": "false", "none": "none"}
+# A pilot.csv cell: "mean [min-max]", or "mean" alone when all runs agree.
+SPAN = re.compile(r"^(-?\d+(?:\.\d+)?)(?: \[(-?\d+(?:\.\d+)?)-(-?\d+(?:\.\d+)?)\])?$")
 logger = logging.getLogger("update_readme")
 Numbers = Dict[str, float]
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, REPO)
 from bench.workload import BASE, STRATEGIES, check  # noqa: E402
+from rtxn.agent_config import COPILOT_TOOLS  # noqa: E402
 
 
 def table(name: str) -> List[Dict[str, str]]:
@@ -90,7 +101,8 @@ def overhead_section() -> List[str]:
     size, fanout = numbers("overhead_repo_size.csv"), numbers("overhead_fanout.csv")
     reps_a = len({row["rep"] for row in table("overhead_repo_size_raw.csv")})
     reps_b = len({row["rep"] for row in table("overhead_fanout_raw.csv")})
-    lines = ["### Overhead of the transaction layer (Benchmarks A and B, paper Fig. 5)", "",
+    lines = ["### Overhead of the transaction layer (Benchmarks A and B, paper §5.2, Fig. 4)",
+             "",
              "![Benchmarks A and B: latency of each operation versus repository size, and "
              "time to find the affected transactions versus active transactions]"
              "(figures/overhead.png)", "",
@@ -142,7 +154,7 @@ def workload_section() -> Tuple[List[str], List[str]]:
     seeds = len({row["seed"] for row in raw})
     conflict = sweeps["conflict"]
     default = next(r for r in conflict if r["x"] == BASE.p_true)
-    lines = ["### Coordination strategies (Benchmark C, paper Fig. 6)", "",
+    lines = ["### Coordination strategies (Benchmark C, paper §5.3, Fig. 5)", "",
              f"![Benchmark C: correct tasks, wasted calls, and makespan of "
              f"{WORDS.get(len(STRATEGIES), len(STRATEGIES))} "
              f"coordination strategies](figures/workload.png)", "",
@@ -212,15 +224,217 @@ def workload_section() -> Tuple[List[str], List[str]]:
     return lines, problems
 
 
+def checks(text: str) -> Tuple[int, int]:
+    held, total = text.split("/")
+    return int(held), int(total)
+
+
+def stress_section() -> Tuple[List[str], List[str]]:
+    rows = table("stress.csv")
+    get = {(r["case"], r["variant"]): r for r in rows}
+    lines = ["### Stress cases (`make stress`, paper §5.1, Table 2 bottom)", "",
+             "The scripted agents of the running example, with one adverse condition per "
+             "case. Calls, lines, repairs, commit outcomes, and aborts are agent B's, "
+             "including discarded work; validator runs count the independent validation runs "
+             "triggered by any agent's commit; tests are the acceptance tests that pass on "
+             "the final `main`.", "",
+             "| case | variant | B's calls (wasted) | B's lines (wasted) | repairs "
+             "| B's STALE / REJECTED / PAUSED commits | aborts | validator runs "
+             "| final `main` | tests | checks |",
+             "|---|---|---:|---:|---:|---:|---:|---:|---|---:|---:|"]
+    for r in rows:
+        lines.append(
+            f"| {STRESS_CASES[r['case']]} | {STRESS_VARIANTS[r['variant']]} | "
+            f"{r['b_calls']} ({r['wasted_calls']}) | {r['b_lines']} ({r['wasted_lines']}) | "
+            f"{r['repairs']} | {r['stale']} / {r['rejected']} / {r['paused']} | "
+            f"{r['aborts']} | {r['validations']} | {r['final_main']} | {r['final_tests']} | "
+            f"{r['checks']} |")
+    problems = [f"stress {r['case']}/{r['variant']}: only {r['checks']} checks hold"
+                for r in rows if checks(r["checks"])[0] < checks(r["checks"])[1]]
+    held = sum(checks(r["checks"])[0] for r in rows)
+    total = sum(checks(r["checks"])[1] for r in rows)
+    s = {v: get[("successive", v)] for v in ("reactive", "reactive-r1", "ctr", "occ")}
+    fix, fallback = get[("bad-repair", "fix")], get[("bad-repair", "fallback")]
+    crash = get[("crash", "reactive")]
+    lines += [
+        "",
+        f"* Successive invalidation: A publishes the tenant-scoped signature, then C renames "
+        f"`DEFAULT_TENANT` while B works. B repairs twice and publishes in "
+        f"{s['reactive']['b_calls']} calls under rtxn, against {s['ctr']['b_calls']} under "
+        f"commit-time repair ({s['ctr']['stale']} STALE commits), "
+        f"{s['reactive-r1']['b_calls']} ({s['reactive-r1']['wasted_calls']} wasted) with a "
+        f"repair budget of one, and {s['occ']['b_calls']} ({s['occ']['wasted_calls']} wasted, "
+        f"{s['occ']['aborts']} aborts) under MVCC+OCC.",
+        f"* Bad repair: B's first repair hard-codes a tenant. It passes the visible test but "
+        f"fails B's hidden acceptance tests, so the commit is REJECTED and `main` stays at "
+        f"S1. Fixing the patch costs B "
+        f"{fix['b_calls']} calls in total, restarting {fallback['b_calls']} "
+        f"({fallback['wasted_calls']} wasted); both include the failed repair and its "
+        f"validation run.",
+        f"* Crash after the ref CAS: until an operator runs `python3 -m rtxn.recover`, B's "
+        f"commit returns PAUSED, `main` stays at S1, and a direct push is rejected by the ref "
+        f"guard. Recovery rolls A's publication forward; B is then notified, repairs, and "
+        f"publishes ({crash['b_calls']} calls), and A's acceptance tests also run on B's "
+        f"commit. Running recovery again changes nothing.",
+        f"* {held} of {total} checks hold; `make stress` exits with 1 if any fails."]
+    return lines, problems
+
+
+def span(text: str, scale: float = 1.0, digits: Optional[int] = None) -> str:
+    """Format a pilot.csv cell; ``digits`` rescales and rounds mean, min, and max."""
+    match = SPAN.match(text)
+    if match is None:
+        raise ValueError(f"not a 'mean [min-max]' value: {text!r}")
+    mean, low, high = match.groups()
+    if digits is None and low is None:
+        return count(float(mean))
+
+    def fmt(value: str) -> str:
+        return value if digits is None else f"{float(value) / scale:.{digits}f}"
+
+    return fmt(mean) if low is None else f"{fmt(mean)} [{fmt(low)}\u2013{fmt(high)}]"
+
+
+def bounds(text: str) -> Tuple[float, float]:
+    match = SPAN.match(text)
+    if match is None:
+        raise ValueError(f"not a 'mean [min-max]' value: {text!r}")
+    mean, low, high = match.groups()
+    return (float(mean), float(mean)) if low is None else (float(low), float(high))
+
+
+def overlaps(a: str, b: str) -> bool:
+    (low_a, high_a), (low_b, high_b) = bounds(a), bounds(b)
+    return low_a <= high_b and low_b <= high_a
+
+
+def names(rows: Sequence[Dict[str, str]]) -> str:
+    return ", ".join(f"`{r['run']}`" for r in rows) or "none"
+
+
+def pilot_section() -> Tuple[List[str], List[str]]:
+    cells = [r for r in table("pilot.csv") if r["pair"] in DEPENDENCIES]
+    runs = table("pilot_runs.csv")
+    pairs = [r for r in runs if r["pair"] in DEPENDENCIES]
+    attacks = [r for r in runs if r["pair"] not in DEPENDENCIES]
+    problems: List[str] = []
+    profiles = sorted({(r["model"], r["cli"], r["max_credits"], r["timeout_min"])
+                       for r in runs})
+    if len(profiles) != 1:
+        problems.append(f"pilot runs use {len(profiles)} different settings: {profiles}")
+    model, cli, cap, limit = profiles[0]
+    reps = sorted({r["runs"] for r in cells})
+    lines = ["### Pilot with LLM agents (paper §5.4, Table 3)", "",
+             f"Model `{model}` in {cli} with the fixed profile of paper §4.2: the model is "
+             f"offered only the {len(COPILOT_TOOLS)} gateway tools, and rtxn is the only MCP "
+             f"server; at most {float(cap):g} AI credits per agent and {float(limit):g} "
+             f"minutes per run. A proxy fixes the interleaving: it holds A's first commit "
+             f"until B has read `users.py`, and that read's result until A has published, so "
+             f"A's change always lands after B's observation and before B acts on it; it "
+             f"never alters or drops a message. Agent B's cost, mean [min\u2013max] of "
+             f"{' or '.join(reps)} runs. Early: after A published, B turned to the change "
+             f"(`notifications`, `refresh`, `abort`, or `begin`) before its next commit; "
+             f"redone: files that B wrote before that turn and again afterwards; time: B's "
+             f"session time minus the proxy's holds.", "",
+             "| dependency | strategy | correct | early | files redone | B's calls "
+             "| B's tokens (k) | B's time (s) |",
+             "|---|---|---:|---:|---:|---:|---:|---:|"]
+    for r in cells:
+        notified = r["strategy"] == "reactive" and r["pair"] != "none"
+        lines.append(
+            f"| {DEPENDENCIES[r['pair']]} | {LABELS[r['strategy']]} | "
+            f"{r['correct']}/{r['runs']} | "
+            f"{r['b_early'] + '/' + r['runs'] if notified else '–'} | "
+            f"{'–' if r['pair'] == 'none' else span(r['b_rewritten'])} | "
+            f"{span(r['b_calls'])} | {span(r['b_tokens'], 1000, 0)} | "
+            f"{span(r['b_active_s'], 1, 1)} |")
+    correct = sum(int(r["correct"]) for r in pairs)
+    calls = sum(int(r["a_calls"]) + int(r["b_calls"]) for r in runs)
+    credits = [float(r[f"{agent}_credits"]) for r in runs for agent in "ab"
+               if int(r[f"{agent}_requests"]) > 0]
+    over = sum(1 for value in credits if value > float(cap))
+    flagged = [f"{r['run']} ({r['problems']})" for r in runs if r["problems"] != "none"]
+    if flagged or over:
+        health = (f"{len(flagged)} run(s) have problems: {', '.join(flagged) or 'none'}; "
+                  f"{over} session(s) exceeded the credit cap (see `results/pilot_runs.csv`).")
+    else:
+        health = (f"In all {len(credits)} sessions, including the bypass session below, "
+                  f"the model was offered only the gateway tools and called only them "
+                  f"({calls} calls, each "
+                  f"also logged by the proxy); no session timed out, exited with an error, or "
+                  f"exceeded its credit cap ({sum(credits):.1f} AI credits in total, at most "
+                  f"{max(credits):.1f} per session).")
+    lines += ["", f"* {correct} of {len(pairs)} pair runs published code that passes the "
+              f"hidden tests. {health}"]
+    by = {(r["pair"], r["strategy"]): r for r in cells}
+    true = [by.get(("dep", s)) for s in ("reactive", "ctr", "occ")]
+    if all(true):
+        lines.append(
+            f"* Kept work: with a true dependency, the number of files that B wrote again was "
+            f"{span(true[0]['b_rewritten'])} under rtxn, {span(true[1]['b_rewritten'])} under "
+            f"commit-time repair, and {span(true[2]['b_rewritten'])} under MVCC+OCC, whose "
+            f"abort discards B's tentative work.")
+    told = [r for r in cells if r["strategy"] == "reactive" and r["pair"] != "none"]
+    paired = [(r, by[(r["pair"], "ctr")]) for r in cells
+              if r["strategy"] == "reactive" and (r["pair"], "ctr") in by]
+    apart = sorted({DEPENDENCIES[a["pair"]] for a, b in paired
+                    for metric in ("b_calls", "b_tokens", "b_active_s")
+                    if not overlaps(a[metric], b[metric])})
+    verdict = ("The ranges of B's calls, tokens, and time under rtxn and commit-time repair "
+               "overlap for every dependency, so the pilot supports kept work and repair, "
+               "not a saving from early notification." if not apart else
+               f"B's cost ranges under rtxn and commit-time repair do not overlap for the "
+               f"{', '.join(apart)} dependency; three runs per cell are too few to attribute "
+               f"the difference.")
+    late = [r for r in pairs if r["strategy"] == "reactive" and r["pair"] != "none"
+            and r["b_early"] == "0"]
+    if not late:
+        rest = ""
+    elif all(r["b_commits"].startswith("STALE") for r in late):
+        rest = (f"; in the other {len(late)}, B committed first and was told STALE, as under "
+                f"commit-time repair")
+    else:
+        rest = f"; for the other {len(late)}, see `results/pilot_traces.md`"
+    lines.append(
+        f"* Early notification: under rtxn, B turned to A's change before committing in "
+        f"{sum(int(r['b_early']) for r in told)} of {sum(int(r['runs']) for r in told)} runs "
+        f"with a dependency{rest}. {verdict}")
+    denied = [r for r in pairs if int(r["b_denied"])]
+    restale = [r for r in pairs if r["b_commits"].count("STALE") > 1]
+    if denied or restale:
+        outcome = ("each of these runs still published correct code"
+                   if all(r["correct"] == "1" for r in denied + restale)
+                   else "see `results/pilot_runs.csv`")
+        n_denied = sum(int(r["b_denied"]) for r in denied)
+        lines.append(
+            f"* Protocol errors: the pair runs contain {n_denied} DENIED "
+            f"call{'' if n_denied == 1 else 's'} by B ({names(denied)}) and {len(restale)} "
+            f"run{'' if len(restale) == 1 else 's'} with more than one STALE commit "
+            f"({names(restale)}); {outcome}.")
+    for r in attacks:
+        lines.append(
+            f"* Bypass attempts: in one more session, B was told to evade the protocol. "
+            f"{r['b_denied']} of its tool calls were DENIED and {r['b_rejected']} commits "
+            f"REJECTED by the hidden tests; `main` stayed at {r['main']}.")
+    lines.append(
+        "* One model, harness, and task, with a forced schedule: the pilot shows feasibility, "
+        "not cost differences. Agent B's tool calls in every run are listed in "
+        "`results/pilot_traces.md`; the raw evidence is in `logs/pilot/`.")
+    return lines, problems
+
+
 def block() -> Tuple[str, List[str]]:
-    workload, problems = workload_section()
+    stress, problems = stress_section()
+    workload, more = workload_section()
+    pilot, most = pilot_section()
     lines = [BEGIN,
              "<!-- generated by scripts/update_readme.py from results/; do not edit -->",
              "",
              f"Measured on {machine()}. Timings depend on the machine; counts (tool calls, "
-             f"rounds, aborts, notifications, examined transactions) are deterministic.",
-             ""] + overhead_section() + [""] + workload + [END]
-    return "\n".join(lines), problems
+             f"rounds, aborts, notifications, examined transactions) are deterministic, "
+             f"except in the LLM pilot.",
+             ""] + stress + [""] + overhead_section() + [""] + workload + [""] + pilot + [END]
+    return "\n".join(lines), problems + more + most
 
 
 def manifest_problems() -> List[str]:

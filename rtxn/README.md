@@ -9,7 +9,8 @@ standard library and the `git` command-line tool (Git >= 2.28).
 * `mcp_server.py` – the MCP (stdio) front end of the gateway, one server process per agent; it answers both the legacy `initialize` handshake and 2026-07-28 requests with per-request `_meta`.
 * `store.py` – SQLite schema for transactions, read/predicate/write sets, notifications, publication intents, and an event log.
 * `deps.py` – value-based validation of observed blob ids and search results. The default `delta` strategy inspects only `diff(snapshot, commit)` and finds affected transactions through path indexes; `full` re-reads the whole tree and is kept as a reference (`tests/test_deps.py` checks that both agree on random histories).
-* `coordinator.py` – the only publisher: OCC validation, independent validation, a VALIDATED intent, then a Git ref compare-and-swap (`git update-ref ref new old`), notification of dependents, and crash recovery.
+* `coordinator.py` – the only publisher: OCC validation, independent validation, a VALIDATED intent, then a Git ref compare-and-swap (`git update-ref ref new old`), notification of dependents, and crash recovery. Its mode sets what a stale dependency does: `reactive` (ours) notifies the agent as soon as a commit makes its reads stale; `ctr` (commit-time repair, a baseline) lets the agent keep its patch and tells it only when its commit returns `STALE`; `occ` (a baseline) aborts the transaction. A file lock serializes intent, CAS, and finalize across server processes. A commit also reads `main` and the committed tasks under this lock, validates its candidate with the hidden tests of its own task and of every committed task, and validates again if either has changed by the time it publishes, so it cannot miss the tests of a publication that has moved `main` but is not yet finalized (`tests/test_coordinator.py` forces this interleaving). After a crash, commits return `PAUSED` until recovery has reconciled every VALIDATED intent with the ref.
+* `recover.py` – operator recovery after a crash (`python3 -m rtxn.recover --root ENV`): rolls each unresolved intent forward if the ref already moved, redoes the CAS if it did not, and otherwise sends the transaction back to repair. Every MCP server also runs it at start-up.
 * `validator.py` – runs the visible tests plus hidden per-task acceptance tests (for the running example, [`example/acceptance/`](../example/acceptance/)) on the exact candidate commit.
 * `env.py` – bootstraps the protected bare repository with a `reference-transaction` hook that rejects any branch update without a matching VALIDATED intent.
 * `gitstore.py` – a thin, deterministic wrapper around Git plumbing commands.
@@ -25,11 +26,23 @@ another agent.
 
 ```bash
 python3 -B -m rtxn.agent_config --root ENV --agent B --task b   # run from the repository root
-# writes ENV/agents/B/{mcp.json, settings.json, .claude/skills/rtxn-shared-repo/SKILL.md}
+# writes ENV/agents/B/{mcp.json, settings.json, copilot-mcp.json,
+#                      .claude/skills/rtxn-shared-repo/SKILL.md}
 cd ENV/agents/B && claude -p "<task>" --mcp-config mcp.json --strict-mcp-config --settings settings.json
 ```
 
+`ENV` must already be an rtxn environment, created in Python with
+`rtxn.env.bootstrap` (a new repository from seed files) or `rtxn.env.adopt` (an
+existing repository); the running example and the pilot create their own.
+`--mode ctr` or `--mode occ` starts the server as one of the two baselines.
+
 * `mcp.json` starts `python3 -B -m rtxn.mcp_server --root ENV --agent B --task b`.
+* `copilot-mcp.json` starts the same server for the GitHub Copilot CLI.
+  `AgentConfig.copilot_argv` gives the fixed profile that the pilot uses:
+  `copilot -p "<task>" --model M --additional-mcp-config @copilot-mcp.json
+  --available-tools <the ten rtxn tools> --allow-all-tools --disable-builtin-mcps
+  --no-custom-instructions --no-ask-user --no-auto-update`. The model is offered
+  only the gateway's tools, so it has no shell, file editor, or other MCP server.
 * [`agent/SKILL.md`](../agent/SKILL.md) (copied into the agent's project skills)
   tells the agent to inspect only through `read`/`search` (recorded), to react to the
   `[rtxn] N pending notification(s)` footer or a `STALE` commit with
@@ -48,14 +61,19 @@ reads are current, validated by trusted tests on the exact candidate commit, are
 published, and only by the coordinator through a ref compare-and-swap that the
 hook also checks. `tests/test_mcp.py` drives the reactive scenario through two
 real server processes, checks the boundary over MCP, and starts a server from a
-generated `mcp.json`. No LLM agent is run in this repository; the planned
-LLM-agent study (paper, Section 5.4) is prepared, but not run, in
-[`eval/`](../eval/).
+generated `mcp.json`. The LLM pilot ([`pilot/`](../pilot/), paper Section 5.4)
+runs Claude Haiku 4.5 in the Copilot CLI with this profile; the body of
+`agent/SKILL.md` is part of each prompt because the CLI runs in an empty directory
+without skills. `python3 -B -m pilot.summarize` checks every recorded session
+against the profile: the tools offered, the MCP servers loaded, and that every tool
+call went through the gateway. A larger LLM-agent study is prepared, but not run,
+in [`eval/`](../eval/).
 
 ## Scope and limitations
 
-The agents are scripted stand-ins for LLM agents, so the call and line counts in
-the summary of `python3 -m example` are illustrative, not measurements. There the
+The agents of `example/` and `bench/` are scripted stand-ins for LLM agents, so
+the call and line counts in the summary of `python3 -m example` are illustrative,
+not measurements. There the
 agents run in-process; with the MCP front end each agent talks to its own server
 process. Operating-system isolation is still emulated: the servers run as the
 invoking user, so a deployment would run the gateway and coordinator under a

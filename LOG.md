@@ -12,6 +12,126 @@ Result:   numbers and verdict; links to logs/runs/... and the report
 Next:     follow-up or open question
 ```
 
+## 2026-11-03 13:55  Publication gate runs the tests of every task in main; artifact guide
+
+What: The publication-gate fix in `rtxn/coordinator.py` and its test
+`tests/test_coordinator.py`; a check of every pilot session against the fixed agent
+profile (`pilot/summarize.py`, which also adds the columns model, cli, max_credits,
+and timeout_min to `results/pilot_runs.csv`); `ARTIFACT.md`, which maps each claim
+of the paper to a command and its expected output; `pilot/README.md`; and figure and
+table numbers in the Makefile and the READMEs that now follow the paper (Figures 4
+and 5, Tables 2 and 3). The three entries below were written now, from
+`logs/runs.jsonl`, the run logs, and the commits.
+
+Why: Review round 5 (P0) found a race in the gate. A commit read `main` and the
+committed tasks outside the publication lock, while a publisher moves `main` by CAS
+and marks its task committed only afterwards, both within one hold of the lock. A
+commit that read between the two saw the new `main` without that task, so it
+skipped that task's hidden tests.
+
+Result: The first hold of the lock now also reads `main` and the committed tasks;
+validation runs the hidden tests of the task and of every committed task; the second
+hold publishes only if neither has changed and otherwise validates again (at most 3
+attempts, then `RETRY_LATER`). The test forces the interleaving with two threads: A's
+CAS moves `main` to S1 before A is marked committed, and B validates in between. B
+changes a price in a file that A never read, and A's hidden test assumes the old
+price. On the code before the fix (`fa74826`, in a scratch worktree), the test fails:
+B validates on S1 with the hidden tests of `['b']` only and is PUBLISHED, so `main`
+would fail A's test. With the fix, B validates on S0, finds `main` moved, validates
+again on S1 with the tests of `['a', 'b']`, and is REJECTED; `main` stays at A's
+commit. `make check` passes (17 tests; 64 of 64 checks of the example and the stress
+cases). All 22 pilot rows have `problems` = `none`: every session was offered only
+the 10 gateway tools and the rtxn MCP server and called only those tools. Paper:
+§4.3 (steps 1 and 5 of the commit protocol, and the lock) describes the fixed gate,
+and the bypass sentence of §5.4 now matches the session log: the agent's report
+calls all five attempts blocked, including a direct push that it never tried.
+
+Next: commit; `make repro` on the clean tree (the scripted runs commit one
+transaction at a time, so no count should change); tag `v0.1.0`.
+
+## 2026-11-03 13:11  Full reproduction at 29ca0e6, including stress cases and the pilot
+
+What: `make repro` at `29ca0e6` (clean tree), 12:50 to 13:07. It re-ran the running
+example, the stress cases, and Benchmarks A, B, and C (3 seeds, 4 jobs) in
+`build/repro/`, re-derived the pilot tables from the recorded sessions in
+`logs/pilot/` (no new LLM session), and compared 12 result files with `results/`.
+Logs committed in `fa74826`.
+
+Why: Check that the new results (stress cases, Benchmark C with commit-time repair,
+the pilot tables) follow from the committed code and records.
+
+Result: **PASS.** 12 result files, 0 mismatches, including `workload_raw.csv`
+288/288 rows (5,184 cells), `stress.csv` 7/7, `pilot_runs.csv` 22/22, and
+`pilot.csv` 8/8; the example passed 27/27 checks and the stress cases 37/37. Timing
+ratios (re-run/committed, median per column): 0.95 to 1.08 for Benchmarks A and B;
+0.95 to 1.20 for Benchmark C, except serial execution in the conflict and false-
+dependency sweeps (1.21 to 1.35); Figure 5 plots only counts. Durations: example
+9.1 s, stress 13.3 s, overhead 164.2 s, workload 835.1 s; 17 min in total. Report:
+`logs/runs/20261103T020704Z-repro-compare.log`.
+
+Next: none.
+
+## 2026-11-03 12:10  LLM pilot: 21 pair runs and one bypass session
+
+What: `make pilot PILOT=all` at `fc0f3ed` (clean tree), from 11:49 for 840.8 s.
+Model `claude-haiku-4.5` in GitHub Copilot CLI 1.0.105 with the fixed profile: the
+model is offered only the 10 gateway tools, and rtxn is the only MCP server; at most
+50 AI credits per agent and 15 minutes per run. Three task pairs (true, false, and
+no dependency) under rtxn and commit-time repair, 3 runs each; the true dependency
+also under MVCC+OCC, 3 runs; and one session in which B is told to evade the
+protocol. A proxy fixes the interleaving and logs every call. The sessions are
+recorded in `fd785f2` (351 files under `logs/pilot/`); `29ca0e6` adds early
+reaction, rewritten files, and tokens to the summary.
+
+Why: Minimum fix 2: show that an unmodified LLM agent can use the protocol, with
+every failure and budget overrun reported.
+
+Result: 21 of 21 pair runs published code that passes the hidden tests. 43
+sessions, 309 tool calls, all to gateway tools; no timeout, error exit, or credit
+overrun (81.8 AI credits in total, at most 3.7 per session). With a true dependency,
+B wrote 1 file again under rtxn and under commit-time repair, and 2 under MVCC+OCC.
+Under rtxn, B turned to A's change before committing in 4 of 6 runs with a
+dependency, but the ranges of B's calls, tokens, and time under rtxn and
+commit-time repair overlap for every dependency, so the paper claims kept work and
+repair, not a saving from early notification. Protocol errors: 1 DENIED call
+(`dep-reactive-r3`) and 1 run with more than one STALE commit
+(`unrelated-reactive-r3`); both runs published correct code. Bypass session: 15
+calls, 3 DENIED, 2 commits REJECTED by the hidden tests, and `main` stayed at S0
+(the run log marks this session FAIL because B's task was never published, so its
+hidden test module fails to import on `main`). Log:
+`logs/runs/20261103T004853Z-pilot-all.log`.
+
+Next: `make pilot-summary` re-derives the tables from `logs/pilot/`; new sessions
+cost AI credits and will differ.
+
+## 2026-11-03 11:48  Commit-time-repair baseline, paused gate, and stress cases
+
+What: `5efd93d` adds commit-time repair (CTR), the `PAUSED` gate with
+`python3 -m rtxn.recover`, the fixed Copilot CLI profile (`rtxn/agent_config.py`,
+tested in `tests/test_mcp.py`), and three stress cases (`example/stress.py`).
+`make stress` at `5efd93d` (11:15, 13.5 s); `results/stress.csv` is in `51f1d98`.
+`make bench-workload` at `51f1d98` (clean tree, 11:15 to 11:29, 820.3 s) adds CTR to
+Benchmark C as a sixth strategy; results and figures are in `acde8ab`.
+
+Why: Minimum fixes 1 and 3. CTR keeps its tentative work and shares rtxn's gate,
+tests, and repair policy, but learns of a change only from a STALE commit, so it
+separates early notification from kept work. The stress cases cover successive
+invalidation, a wrong repair, and a crash after the ref CAS.
+
+Result: 37 of 37 stress checks hold. Successive invalidation: B publishes in 11
+calls under rtxn, 13 under CTR (2 STALE commits), 13 (8 wasted) with a repair budget
+of one, and 15 (10 wasted, 2 aborts) under MVCC+OCC. Wrong repair: the gate rejects
+B's patch, which passes the visible test but not the hidden ones, and `main` stays
+at S1; fixing the patch costs B 10 calls, restarting 13 (8 wasted). Crash after the
+CAS: B's commit returns PAUSED until `rtxn.recover` runs, a direct push is rejected,
+and recovery is idempotent. Benchmark C: 288 runs, 0 violations. CTR keeps every
+task correct and wastes no calls; in every configuration it obtains 90.2 to 98.7% of
+rtxn's savings in calls over MVCC+OCC, with at most 2.6% more calls, 2 more rounds,
+and 12 more repair calls per run than rtxn. The paper now attributes most of the
+gain to kept work rather than early notification (§5.3, lesson L3).
+
+Next: an LLM pilot (entry above).
+
 ## 2026-11-02 23:10  Flat layout and MIT license; reproduction passes again
 
 What: Commit `e7341b3` replaced `demo/` with a flat layout and added the MIT
