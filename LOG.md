@@ -12,6 +12,32 @@ Result:   numbers and verdict; links to logs/runs/... and the report
 Next:     follow-up or open question
 ```
 
+## 2026-11-03 22:10  Tag v0.2.0: the version that the paper reports
+
+What: Annotated tag `v0.2.0` on `9d8e376` (clean tree), pushed to GitHub. This
+entry is committed after the tag, since a file cannot contain its own hash.
+
+Why: The paper now reports the PostgreSQL store, Benchmark D, and the sweeps over
+dependent files; reviewers need a fixed version to check out and verify
+(`ARTIFACT.md`).
+
+Result: commit `9d8e37674cfdee7f39ce797524ca5b2b15deee2b`, tree
+`b91001e9aea94e0cc9b36ec0aadb676e5366f2a2`, tag object
+`08886a44df016292bbed5aa70a3bb308040ef35c`. Source archive:
+`git archive --format=tar --prefix=rtxn-v0.2.0/ v0.2.0 | shasum -a 256` gives
+`0afac4c289b39cf0f8f71eee8418ac9ee735a89a3a20369ac87b7125bc0ad396` (5,232,640
+bytes, Git 2.54.0), both here and in a fresh clone from GitHub. At this commit,
+`make check` passes in CI (run 41624340803, Python 3.9 and 3.13), and
+`make check-pg` passes locally (21 tests, 64 of 64 checks, stress results identical
+to SQLite's; `logs/runs/20261103T110140Z-check-pg.log`). `make repro` passed at
+`df25a10` (entry below); since then, `rtxn/`, `bench/`, `example/`, `agent/`, and
+`pilot/` change only in `bench/scale.py` (the same timing values, now named) and
+`rtxn/README.md`. `make check-paper` reports the paper's CSV files up to date.
+
+Next: before submission, make the repository public or archive the tag elsewhere
+(author's decision); the paper's availability URL is
+`https://github.com/Liuguanli/rtxn`.
+
 ## 2026-11-03 22:00  Full reproduction at df25a10: PASS after fixing the compare's key
 
 What: `make repro` at `df25a10` on a clean tree, 21:06 to 21:51 (44.4 min): example
