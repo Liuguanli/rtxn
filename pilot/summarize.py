@@ -23,6 +23,7 @@ from .run import LOGS, ROOT
 RESULTS = os.path.join(ROOT, "results")
 # Tool calls with which agent B starts to handle a concurrent change.
 REACTIONS = ("notifications", "refresh", "abort", "begin")
+WRITES = ("write", "edit")
 FOOTER = "pending notification"
 
 
@@ -108,6 +109,19 @@ def reaction_split(calls: List[Call], t_pub: Optional[float]) -> Tuple[int, int]
     return first, len(after) - first
 
 
+def rework(calls: List[Call], t_pub: Optional[float]) -> Tuple[int, int]:
+    """Whether B reacted to A's publication before its next commit, and how many files
+    it had written before that reaction it wrote again afterwards."""
+    after = [i for i, c in enumerate(calls) if t_pub is not None and c.t > t_pub]
+    react = next((i for i in after if calls[i].name in REACTIONS), None)
+    if react is None:
+        return 0, 0
+    commit = next((i for i in after if calls[i].name == "commit"), len(calls))
+    before = {c.args.get("path") for c in calls[:react] if c.name in WRITES}
+    again = {c.args.get("path") for c in calls[react:] if c.name in WRITES}
+    return int(react < commit), len(before & again)
+
+
 def run_row(run_dir: str) -> Dict[str, Any]:
     meta = load(os.path.join(run_dir, "run.json"))
     final = meta.get("final", {})
@@ -116,6 +130,7 @@ def run_row(run_dir: str) -> Dict[str, Any]:
     a_calls, a_events = read_proxy_log(os.path.join(run_dir, "A-mcp.jsonl"))
     a_use, b_use = usage(run_dir, "A"), usage(run_dir, "B")
     before, after = reaction_split(b_calls, t_pub)
+    early, rewritten = rework(b_calls, t_pub)
     agents = meta.get("agents", {})
     b_info = agents.get("B", {})
     b_session = b_info.get("end", 0.0) - b_info.get("start", 0.0)
@@ -138,9 +153,10 @@ def run_row(run_dir: str) -> Dict[str, Any]:
         "b_rejected": sum(outcome(c) == "REJECTED" for c in b_calls),
         "b_notified": int(any(c.footer for c in b_calls)),
         "b_calls_before_reaction": before, "b_calls_from_reaction": after,
+        "b_early": early, "b_rewritten": rewritten,
         "a_requests": a_use["requests"], "b_requests": b_use["requests"],
         "b_input_tokens": b_use["input"], "b_cache_read_tokens": b_use["cache_read"],
-        "b_output_tokens": b_use["output"],
+        "b_output_tokens": b_use["output"], "b_tokens": b_use["input"] + b_use["output"],
         "a_credits": round(a_use["credits"], 3), "b_credits": round(b_use["credits"], 3),
         "b_api_s": round(b_use["api_s"], 1),
         "b_hold_s": round(held(b_events), 1),
@@ -166,12 +182,13 @@ def aggregate(rows: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     for pair, strategy in keys:
         group = [r for r in rows if (r["pair"], r["strategy"]) == (pair, strategy)]
         stat = {f: _stat([float(r[f]) for r in group]) for f in (
-            "b_calls", "b_calls_before_reaction", "b_calls_from_reaction", "b_requests",
-            "b_credits", "a_credits", "b_active_s", "wall_s")}
+            "b_calls", "b_calls_before_reaction", "b_calls_from_reaction", "b_rewritten",
+            "b_requests", "b_tokens", "b_credits", "a_credits", "b_active_s", "wall_s")}
         out.append({"pair": pair, "strategy": strategy, "runs": len(group),
                     "correct": sum(r["correct"] for r in group),
                     "b_published": sum(r["b_published"] for r in group),
                     "b_notified": sum(r["b_notified"] for r in group),
+                    "b_early": sum(r["b_early"] for r in group),
                     "with_problems": sum(r["problems"] != "none" or r["barrier"] != "ok"
                                          for r in group), **stat})
     return out

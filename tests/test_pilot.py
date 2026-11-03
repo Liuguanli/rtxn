@@ -10,7 +10,7 @@ from concurrent.futures import ThreadPoolExecutor
 from typing import List
 
 from pilot.barrier import PUBLISHED
-from pilot.summarize import read_proxy_log, reaction_split
+from pilot.summarize import Call, read_proxy_log, reaction_split, rework
 from pilot.tasks import ACCEPTANCE, SEED
 from rtxn.env import bootstrap
 from rtxn.gitstore import MAIN_REF
@@ -117,6 +117,34 @@ class BarrierProxy(unittest.TestCase):
         timeout = next(e for e in events if e["event"] == "timeout")
         self.assertEqual(timeout["what"], "commit")
         self.assertGreaterEqual(timeout["waited_s"], 1)
+
+
+def trace(*steps: str) -> List[Call]:
+    """B's calls from "name [path]" steps, one per second from t = 0."""
+    calls = []
+    for step in steps:
+        name, _, path = step.partition(" ")
+        calls.append(Call(float(len(calls)), name, {"path": path} if path else {}))
+    return calls
+
+
+class Rework(unittest.TestCase):
+    def test_a_repair_after_a_notice_rewrites_only_the_stale_file(self) -> None:
+        calls = trace("begin", "read users.py", "write service.py", "write formatting.py",
+                      "notifications", "refresh", "edit service.py", "commit")
+        self.assertEqual(rework(calls, 1.5), (1, 1))
+
+    def test_a_restart_after_an_abort_rewrites_every_file(self) -> None:
+        calls = trace("begin", "read users.py", "write formatting.py", "write service.py",
+                      "commit", "begin", "read users.py", "write formatting.py",
+                      "write service.py", "commit")
+        self.assertEqual(rework(calls, 1.5), (0, 2))
+
+    def test_a_file_first_written_after_the_reaction_is_not_rework(self) -> None:
+        calls = trace("begin", "read users.py", "write formatting.py", "notifications",
+                      "refresh", "write service.py", "commit")
+        self.assertEqual(rework(calls, 1.5), (1, 0))
+        self.assertEqual(rework(calls, None), (0, 0))
 
 
 if __name__ == "__main__":
