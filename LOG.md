@@ -12,6 +12,35 @@ Result:   numbers and verdict; links to logs/runs/... and the report
 Next:     follow-up or open question
 ```
 
+## 2026-11-14 18:03  Tag v0.2.3: the version that the paper reports
+
+What: Annotated tag `v0.2.3` on `b8164bb` (clean tree), not pushed yet. Since `v0.2.2`
+(`ee5fecc`): `160298d` (the entry recording `v0.2.2`) and `b8164bb` (the documentation
+that calls `example/` the paper's code example, with its entry below). This entry is
+committed after the tag, since a file cannot contain its own hash.
+
+Why: The author keeps Revision 8c of the paper (VLDB-REVIEW.md, Round 8c). The version
+that the paper reports should name its examples as the paper does.
+
+Result: commit `b8164bbe09048e22c2f752c7969780110c59cf69`, tree
+`1b8020d04e07258c668ff8af5e5b57f27d64b539`, tag object
+`f193f75bc58861e5901dd82556e399e4d9e9b3fb`. Source archive:
+`git archive --format=tar --prefix=rtxn-v0.2.3/ v0.2.3 | shasum -a 256` gives
+`baa65dc40400f0b3a7c7384a898f1e758525e089dfa88077399c06e3eafc9ffc` (7,239,680
+bytes, Git 2.54.0), both here and in a fresh local clone. In that clone, without a
+global Git configuration (as on CI), `make check` passes with Python 3.13.13 (29 tests
+and 64 checks in 99 s) and with Python 3.9.6 (111 s). From `v0.2.2` to `v0.2.3`,
+outside `LOG.md`, 17 files change (40 lines added, 35 removed), all documentation or
+comments except the sentence that `scripts/update_readme.py` writes (entry below). In
+`rtxn/` only the README changes; no file in `agent/`, `eval/`, `results/`, `figures/`,
+or `logs/` changes.
+
+Next: push (`git push origin main v0.2.2 v0.2.3`), check CI (Python 3.9 and 3.13), and
+check both archive hashes in a fresh clone from GitHub. Before submission, make the
+repository public or archive the tag elsewhere (author's decision). The paper's new
+running example (Figure 1) has no runnable version here; no measurement in Section 5
+uses it, so adding one is the author's choice.
+
 ## 2026-11-14 17:55  Docs call `example/` the code example, as the paper now does
 
 What: Documentation and comments only. Revision 8c of the paper (VLDB-REVIEW.md, Round
