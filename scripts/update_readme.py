@@ -181,7 +181,6 @@ def scale_section() -> List[str]:
     pace = scale.llm_pace(os.path.join(RESULTS, "pilot_runs.csv"))
     reps = sorted({count(get[key]["reps"]) for key in get})
     cores = table("machine.csv")[0]["cores"]
-    per_txn = 1 + scale.READS + scale.READS // scale.SEARCH_EVERY + scale.WRITES + 2
     one, top = agents[0], agents[-1]
     knee = 16 if 16 in agents else agents[len(agents) // 2]
     near = agents[-2] if len(agents) > 1 else top
@@ -195,8 +194,6 @@ def scale_section() -> List[str]:
     told = [get[key]["notified"] for key in get]
     quiet = [str(k) for k in agents if k > knee
              and all(get[(b, k)]["notified"] == 0 for b in stores)]
-    done = max(get[(b, top)]["txns"] for b in stores)
-    per_process = [get[(b, top)]["calls"] / top for b in stores]
     peak = {b: max(agents, key=lambda k: get[(b, k)]["calls_per_s"]) for b in stores}
 
     header = (["agent processes"] + [name for name, _ in SCALE_COLUMNS]
@@ -218,6 +215,8 @@ def scale_section() -> List[str]:
              f"{scale.FULL.warmup:g}-s warm-up after all processes start; each value is the "
              f"median of "
              f"{' or '.join(reps)} runs. Cells give {' / '.join(STORES[b] for b in stores)}. "
+             f"Tool-call throughput and latency exclude publisher calls; latency samples "
+             f"also exclude calls crossing the window boundary. "
              f"The last column is K times the pilot's pace of {pace:.2f} calls/s (agent B's "
              f"calls over its active session time in `results/pilot_runs.csv`), a reference "
              f"for scale, not a measured load.",
@@ -251,11 +250,11 @@ def scale_section() -> List[str]:
         + ". Every run is in `results/scale_raw.csv`.",
         f"* At {top} processes, `begin` alone takes "
         f"{cell(top, lambda r: format(r['begin_p50_ms'] / 1000, '.1f'), ' s')}, and the "
-        f"median run completes {count(done) if done else 'no'} whole transaction"
-        f"{'' if done == 1 else 's'} inside the window: each process issues about "
-        f"{min(per_process):.0f} to {max(per_process):.0f} calls there, the length of one "
-        f"transaction ({per_txn} calls without `refresh`). Throughput at {top} thus counts "
-        f"about one transaction per process, not a steady state.",
+        f"median window contains {cell(top, lambda r: count(r['txns']))} whole transactions "
+        f"and {cell(top, lambda r: count(r['refreshes']))} refresh calls. Tool-call throughput "
+        f"therefore does not establish sustained transaction throughput or "
+        f"invalidation–refresh capacity; these filtered counts do not imply that no "
+        f"transaction completes outside the window.",
         f"* At the pilot's pace, {top} agents would issue {pace * top:.1f} calls/s. This "
         f"product is a reference for scale, not a measured capacity: we did not run {top} "
         f"LLM agents, whose transactions would mix calls differently (for example, commits "

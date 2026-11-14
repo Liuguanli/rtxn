@@ -12,6 +12,34 @@ Result:   numbers and verdict; links to logs/runs/... and the report
 Next:     follow-up or open question
 ```
 
+## 2026-11-04 02:13  README: Benchmark D's window counts for each store (Revision 7; logged at commit, 2026-11-14)
+
+What: `scripts/update_readme.py` reports the median numbers of whole transactions and
+of `refresh` calls in Benchmark D's window for each store, instead of the larger of the
+two stores' median transaction counts, and drops the inference that the window at 64
+processes holds about one transaction per process. The generated Benchmark D paragraph
+adds that tool-call throughput and latency exclude publisher calls and that latency
+samples also exclude calls crossing the window boundary; the 64-process bullet adds
+that tool-call throughput does not establish sustained transaction throughput or
+invalidation–refresh capacity, as do the README's limitations. New
+`tests/test_readme.py` renders the section from synthetic results whose two stores
+have (0, 2) and (0, 0) whole transactions. The Revision 7 coordinator made these
+changes (VLDB-REVIEW.md, Revision 7); they stayed uncommitted until `v0.2.2`.
+
+Why: Round 7's T13 asked Benchmark D's text to disclose the window filter and the zero
+median of whole transactions at 64 processes, and not to present tool-call rates as
+capacity. `v0.2.1`'s README still turned 23 to 24 calls per process into "about one
+transaction per process", although its own text says the median window holds no
+whole transaction, and the larger of two medians can hide one store's zero.
+
+Result: At 64 processes the README now gives 0 / 0 whole transactions and 0 / 0
+refresh calls (`results/scale.csv`, unchanged). With `v0.2.1`'s generator the new test
+fails for both inputs (for (0, 2) it reads "completes 2 whole transactions"); with the
+fix it passes, and `python3 scripts/update_readme.py --check` exits 0. R1, R2, and R3
+checked these changes when they closed T13 and T15.
+
+Next: none.
+
 ## 2026-11-03 22:35  Tag v0.2.1: the version that the paper reports
 
 What: Annotated tag `v0.2.1` on `b0e816a` (clean tree), pushed to GitHub. This

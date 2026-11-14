@@ -150,7 +150,7 @@ Benchmark B: time to find the transactions affected by a 10-file publication on 
 
 ![Benchmark D: tool calls per second and the share of call time spent waiting for the store's write lock versus agent processes, on SQLite and PostgreSQL](figures/scale.png)
 
-Benchmark D: K agent processes share one gateway, one 1,000-module repository, and one metadata store. Each repeats a transaction without think time: `begin`, 16 reads with a search after every 8, 2 writes, a poll for notifications (and `refresh` if any arrived), and `abort`. A publisher starts a 10-file publication through the coordinator every 0.5 s, or as soon as the previous one ends if it ran longer, so 0.5 s is a target, not the achieved rate. A call, transaction, or publication counts if it starts and ends inside the 8-s window that follows a 2-s warm-up after all processes start; each value is the median of 3 runs. Cells give SQLite / PostgreSQL. The last column is K times the pilot's pace of 0.31 calls/s (agent B's calls over its active session time in `results/pilot_runs.csv`), a reference for scale, not a measured load.
+Benchmark D: K agent processes share one gateway, one 1,000-module repository, and one metadata store. Each repeats a transaction without think time: `begin`, 16 reads with a search after every 8, 2 writes, a poll for notifications (and `refresh` if any arrived), and `abort`. A publisher starts a 10-file publication through the coordinator every 0.5 s, or as soon as the previous one ends if it ran longer, so 0.5 s is a target, not the achieved rate. A call, transaction, or publication counts if it starts and ends inside the 8-s window that follows a 2-s warm-up after all processes start; each value is the median of 3 runs. Cells give SQLite / PostgreSQL. Tool-call throughput and latency exclude publisher calls; latency samples also exclude calls crossing the window boundary. The last column is K times the pilot's pace of 0.31 calls/s (agent B's calls over its active session time in `results/pilot_runs.csv`), a reference for scale, not a measured load.
 
 | agent processes | tool calls/s | median call (ms) | median `begin` (ms) | waiting for the write lock (% of call time) | publications in the window | median publication (s) | notified transactions | K × pilot's pace (calls/s) |
 |---:|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -165,7 +165,7 @@ Benchmark D: K agent processes share one gateway, one 1,000-module repository, a
 * Throughput rises from 54 / 51 tool calls/s with one process to 179 / 183 with 16, then flattens: 190 / 198 with 32 and 194 / 184 with 64 (peak at 64 / 32 processes). Through 32 processes, SQLite calls wait at most 8% of their time for the write lock, while `begin`'s worktree checkout slows from 89 / 95 ms with one process to 691 / 627 ms with 16. The processes share 10 cores with Git and the store; we did not profile the plateau.
 * At 64 processes, calls wait for the write lock 37 / 73% of their time and the median call takes 96 / 189 ms, against 13 / 14 ms with one process. Every metadata write takes one store-wide lock (SQLite `BEGIN IMMEDIATE`; a transaction-scoped PostgreSQL advisory lock), so more processes need a finer-grained lock.
 * The publisher's median commit slows from 0.6 / 0.7 s with one process to 3.0 / 2.5 s with 64, and the window holds 9 / 7 publications with one process but 1 / 1 with 64. Per window, the median number of notified transactions ranges from 0 to 3 and is 0 at 32 and 64 processes, so these points load the call path rather than `refresh`. Every run is in `results/scale_raw.csv`.
-* At 64 processes, `begin` alone takes 2.7 / 2.8 s, and the median run completes no whole transactions inside the window: each process issues about 23 to 24 calls there, the length of one transaction (23 calls without `refresh`). Throughput at 64 thus counts about one transaction per process, not a steady state.
+* At 64 processes, `begin` alone takes 2.7 / 2.8 s, and the median window contains 0 / 0 whole transactions and 0 / 0 refresh calls. Tool-call throughput therefore does not establish sustained transaction throughput or invalidation–refresh capacity; these filtered counts do not imply that no transaction completes outside the window.
 * At the pilot's pace, 64 agents would issue 19.8 calls/s. This product is a reference for scale, not a measured capacity: we did not run 64 LLM agents, whose transactions would mix calls differently (for example, commits that run validation instead of aborts), and the rates above count calls, not finished transactions. All numbers come from one machine and one repository.
 
 ### Coordination strategies (Benchmark C, paper §5.3, Fig. 5 a–e)
@@ -297,7 +297,10 @@ them.
 * Benchmark D runs on one machine with closed-loop agents that never think. Every
   metadata write takes one store-wide lock, which dominates at 64 processes (73% of
   call time on PostgreSQL); we did not profile the plateau above 16 processes; and at
-  64 processes the 8-s window holds about one transaction per process.
+  64 processes the median 8-s window contains no whole transaction or refresh.
+  Tool-call throughput does not establish sustained transaction throughput or
+  invalidation–refresh capacity; boundary-crossing calls are also excluded from
+  the latency samples.
 * The LLM pilot covers one model, one harness, one task, and a forced schedule,
   with three runs per cell: it shows that LLM agents can follow the protocol, not
   how strategies differ in cost.
