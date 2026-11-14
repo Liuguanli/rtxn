@@ -12,6 +12,75 @@ Result:   numbers and verdict; links to logs/runs/... and the report
 Next:     follow-up or open question
 ```
 
+## 2026-11-14 17:21  Tag v0.2.2: the version that the paper reports
+
+What: Annotated tag `v0.2.2` on `ee5fecc` (clean tree), not pushed yet. Since `v0.2.1`
+(`b0e816a`): `b6ebbbc` (the entry recording `v0.2.1`), `2c23b6f` (the README correction
+of Revision 7, with its entry below), `65c7611` (the CooperBench and AsynCodeBench
+passes, their tests and `make repro` steps, and `ARTIFACT.md` for `v0.2.2`), and
+`ee5fecc` (the logs of `make check-pg` and `make repro`). This entry is committed after
+the tag, since a file cannot contain its own hash.
+
+Why: The paper's Limitations (Section 5.4) report the CooperBench and AsynCodeBench
+counts (VLDB-REVIEW.md, Revision 8b); reviewers need a fixed version that holds the
+scripts, tests, logs, and CSV files behind them.
+
+Result: commit `ee5fecc3108014d1f5458e14a3b307a467be6e75`, tree
+`d91641d3384031c4e9f4ef843e0deff08bada2d3`, tag object
+`05d69a0bc128f72d76b1e5e3f1492a60b667b244`. Source archive:
+`git archive --format=tar --prefix=rtxn-v0.2.2/ v0.2.2 | shasum -a 256` gives
+`9dd14c1e7f6fc5d89af4a390bd0a85c80054e9a2e6667d49a9074dfc3bfe99ef` (7,229,440
+bytes, Git 2.54.0), both here and in a fresh local clone. In that clone, without a
+global Git configuration (as on CI), `make check` passes with Python 3.13.13 (29 tests
+and 64 checks in 108 s) and with Python 3.9.6 (110 s). At `65c7611`, which differs
+from the tag only in `logs/`, `make check`, `make check-pg`, and `make repro` passed
+(entry below). From `v0.2.1` to `v0.2.2`, no file in `rtxn/`, `example/`, `agent/`, or
+`pilot/` changes, and no CSV file of `v0.2.1` changes. Outside `logs/`, `bench/` gains
+3 files, `tests/` 4, and `results/` 7; `README.md`, `ARTIFACT.md`, `LOG.md`,
+`Makefile`, `bench/README.md`, `scripts/compare_results.py`, and
+`scripts/update_readme.py` change. `make check-paper` reports the paper's CSV files up
+to date. The entries below that call these changes uncommitted describe the state when
+they were written.
+
+Next: push (`git push origin main v0.2.2`), check CI (Python 3.9 and 3.13), and check
+the archive hash in a fresh clone from GitHub. Before submission, make the repository
+public or archive the tag elsewhere (author's decision). If the paper keeps Revision 8c
+(VLDB-REVIEW.md, Round 8c), whose Figure 1 and running example are a dataset and its
+report, `example/` holds the paper's "code example" (Section 5.1, Table 2). A
+documentation-only `v0.2.3` should then stop calling `example/` the paper's running
+example (`README.md` and its generator, `example/README.md`, whose title cites Section
+2.1, `ARTIFACT.md`, and the docstrings of `example/`) and fix two comments that cite
+Figure 1 for `get_user` (`bench/cooperbench_static.py`,
+`tests/test_cooperbench_static.py`).
+
+## 2026-11-14 17:20  Full reproduction at 65c7611: PASS
+
+What: At `65c7611`, on a clean tree: `make check` (16:37 to 16:39), `make check-pg`
+(16:39 to 16:41), and `make repro` (16:41 to 17:20, 38.9 min): the three benchmark
+passes 0.1 s each (the gold-patch tables from `logs/cooperbench_gold/`, without
+containers), example 9.3 s, stress 12.5 s, Benchmarks A and B 155 s, Benchmark C
+27.3 min, Benchmark D 8.6 min, pilot summary 0.2 s. Runs `20261114T053926Z-check-pg`
+and `20261114T054057Z-repro-cooperbench-static` to `20261114T061953Z-repro-compare`;
+logs committed in `ee5fecc`.
+
+Why: `v0.2.2` adds three passes and seven CSV files to `make repro`; every count that
+the tag reports should be reproduced from a clean tree.
+
+Result: `make check`: 29 tests and 64 checks pass in 102 s. `make check-pg`
+(PostgreSQL 18.6): 29 tests and 64 checks pass, the stress results are identical to
+SQLite's, and 44 schemas are dropped; 80.6 s. `make repro`: **PASS**. Every count
+matches (24 files, 25,291 cells), including the 652 CooperBench pairs, the 153
+gold-patch pairs and 98 features, the 44 AsynCodeBench dependencies, all 648
+Benchmark C runs (`648 runs, 0 violation(s)`), the 7 rows of the stress cases, and the
+22 pilot runs. Median timing ratios per file are 0.88 to 1.00; single raw timings in
+Benchmarks A to C are 0.41 to 1.72 times the committed ones. In Benchmark D, calls/s
+is 0.99 to 1.17 times the committed value; the medians of notifications, deltas, and
+refreshes per 8-s window are 0 to 4 and differ by up to two between the two runs; one
+p99 (SQLite, 64 processes) is 3,378 ms against 483 ms. Other jobs ran on the machine
+(load average about 7).
+
+Next: tag `v0.2.2` (entry above).
+
 ## 2026-11-14 12:01  CooperBench's own tests on the clean gold-patch merges (Copilot, assisting the author)
 
 What: New `bench/cooperbench_gold.py`. For the 153 pairs that CooperBench's report calls
