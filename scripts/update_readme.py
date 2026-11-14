@@ -424,7 +424,7 @@ def stress_section() -> Tuple[List[str], List[str]]:
     rows = table("stress.csv")
     get = {(r["case"], r["variant"]): r for r in rows}
     lines = ["### Stress cases (`make stress`, paper §5.1, Table 2 bottom)", "",
-             "The scripted agents of the running example, with one adverse condition per "
+             "The scripted agents of the code example, with one adverse condition per "
              "case. Calls, lines, repairs, commit outcomes, and aborts are agent B's, "
              "including discarded work; validator runs count the independent validation runs "
              "triggered by any agent's commit; tests are the acceptance tests that pass on "

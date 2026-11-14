@@ -1,4 +1,4 @@
-"""Executable schedules: the running example under each strategy.
+"""Executable schedules: the code example under each strategy.
 
 Every run returns a ModeResult whose ``checks`` are the expected outcomes.
 Tool-call and line counts are illustrative only: the agents are scripted

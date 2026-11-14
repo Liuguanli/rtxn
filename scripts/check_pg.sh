@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The tests, the running example, and the stress cases with the PostgreSQL store.
+# The tests, the code example, and the stress cases with the PostgreSQL store.
 #
 #   scripts/check_pg.sh URL PYTHON-COMMAND...
 #

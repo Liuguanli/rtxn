@@ -13,7 +13,7 @@ revalidate instead of aborting. Only a coordinator publishes changes. It runs OC
 validation and trusted tests, then updates the branch with a Git ref
 compare-and-swap.
 
-> **Status.** The running example, the stress cases, and Benchmarks A to D use
+> **Status.** The code example, the stress cases, and Benchmarks A to D use
 > *scripted* agents (deterministic stand-ins for LLM agents), so their counts are
 > exact and reproducible. The paper's Section 5.4 adds a small pilot with LLM agents
 > (Claude Haiku 4.5 in the GitHub Copilot CLI): 21 runs and one bypass session,
@@ -29,7 +29,7 @@ compare-and-swap.
 | Path | What it is |
 |---|---|
 | [`rtxn/`](rtxn/) | The prototype: tool gateway, metadata store on SQLite or PostgreSQL (7 tables), dependency checks, commit coordinator, validator, Git environment with a ref guard, MCP server (10 tools), and agent configuration. See [components](rtxn/README.md#components). |
-| [`example/`](example/) | The paper's running example in six modes (27 checked outcomes) and three stress cases (37 checks), with hidden acceptance tests (paper Table 2) |
+| [`example/`](example/) | The paper's code example in six modes (27 checked outcomes) and three stress cases (37 checks), with hidden acceptance tests (paper Section 5.1, Table 2) |
 | [`bench/`](bench/) | Benchmarks A and B (overhead of the layer), C (coordination strategies), and D (concurrent agent processes on SQLite and PostgreSQL), and model-free passes over CooperBench and AsynCodeBench |
 | [`pilot/`](pilot/) | The LLM pilot (paper Section 5.4, Table 3): tasks, hidden tests, scheduling proxy, runner, and summarizer |
 | [`results/`](results/) | The CSV files behind paper Figures 4 and 5, the stress rows of Table 2, Table 3, and the tables below. The paper's plots read copies of these files. |
@@ -58,7 +58,7 @@ it needs no Docker itself.
 
 ```bash
 make test     # unit and end-to-end tests
-make example  # the running example: six modes, 27 checks; exit code 1 on any failure
+make example  # the code example: six modes, 27 checks; exit code 1 on any failure
 make stress   # three stress cases, 37 checks; writes results/stress.csv
 make check    # what CI runs: tests, smoke benchmarks, README/figure check, example, stress cases
 make pg-start && make check-pg   # optional: tests, example, and stress cases on PostgreSQL
@@ -69,7 +69,7 @@ make help     # all targets
 
 | Experiment | Paper | Command | Time | Writes |
 |---|---|---|---:|---|
-| Running example: naive Git, OCC, rtxn, bypass attempts, crash recovery, phantom | Section 5.1, Table 2 (top) | `make example` | 9 s | nothing (checks 27 outcomes) |
+| Code example: naive Git, OCC, rtxn, bypass attempts, crash recovery, phantom | Section 5.1, Table 2 (top) | `make example` | 9 s | nothing (checks 27 outcomes) |
 | Stress cases: successive invalidation, a wrong repair, crash after the ref CAS | Section 5.1, Table 2 (bottom) | `make stress` | 13 s | `results/stress.csv` (checks 37 outcomes) |
 | Benchmarks A and B: overhead and scalability of the layer | Section 5.2, Figure 4 (a, b) | `make bench-overhead` | 2.8 min | `results/overhead_*.csv`, `machine.csv` |
 | Benchmark D: 1 to 64 concurrent agent processes on SQLite and PostgreSQL (needs a server: `make pg-start`) | Section 5.2, Figure 4 (c, d) | `make bench-scale` | 9 min | `results/scale.csv`, `scale_raw.csv` |
@@ -116,7 +116,7 @@ Measured on Apple M4 (10 cores), macOS-26.5.2-arm64-arm-64bit, Python 3.9.6, Git
 
 ### Stress cases (`make stress`, paper §5.1, Table 2 bottom)
 
-The scripted agents of the running example, with one adverse condition per case. Calls, lines, repairs, commit outcomes, and aborts are agent B's, including discarded work; validator runs count the independent validation runs triggered by any agent's commit; tests are the acceptance tests that pass on the final `main`.
+The scripted agents of the code example, with one adverse condition per case. Calls, lines, repairs, commit outcomes, and aborts are agent B's, including discarded work; validator runs count the independent validation runs triggered by any agent's commit; tests are the acceptance tests that pass on the final `main`.
 
 | case | variant | B's calls (wasted) | B's lines (wasted) | repairs | B's STALE / REJECTED / PAUSED commits | aborts | validator runs | final `main` | tests | checks |
 |---|---|---:|---:|---:|---:|---:|---:|---|---:|---:|
@@ -304,7 +304,7 @@ them.
 
 ## Limitations
 
-* The running example, the stress cases, and Benchmarks A to D use scripted
+* The code example, the stress cases, and Benchmarks A to D use scripted
   agents, so their tool-call counts are those of the scripts, not of LLM agents.
 * Benchmark D runs on one machine with closed-loop agents that never think. Every
   metadata write takes one store-wide lock, which dominates at 64 processes (73% of

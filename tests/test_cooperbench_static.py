@@ -37,7 +37,8 @@ class CooperBenchStatic(unittest.TestCase):
             json.dump({"all_results": results}, fh)
 
     def test_classes(self):
-        # f1 changes get_user's signature in users.py; f2 calls it from service.py (Figure 1)
+        # f1 changes get_user's signature in users.py; f2 calls it from service.py
+        # (A and B in the paper's code example)
         self._write("r", 1, 1, {"users.py": ([PY_SIG_OLD], [PY_SIG_NEW])})
         self._write("r", 1, 2, {"service.py": ([], ["def greet(uid):\n", "    return get_user(uid)\n"])})
         # f3 edits users.py too (same file, clean merge); f4 touches an unrelated file

@@ -23,5 +23,5 @@ jobs:
           python-version: ${{ matrix.python }}
       - name: Versions
         run: python --version && git --version && python -c "import sqlite3; print('SQLite', sqlite3.sqlite_version)"
-      - name: make check (tests, smoke benchmarks, README/figure check, running example, stress cases)
+      - name: make check (tests, smoke benchmarks, README/figure check, code example, stress cases)
         run: make check PYTHON=python

@@ -1,4 +1,4 @@
-"""Replay the paper's running example in one mode or in all six.
+"""Replay the paper's code example in one mode or in all six.
 
     python3 -B -m example [naive|occ|reactive|bypass|recovery|phantom|all] [--workdir DIR]
 

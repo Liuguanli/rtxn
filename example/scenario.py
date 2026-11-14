@@ -1,4 +1,4 @@
-"""Workload of the running example: seed repository S0 and two scripted coding agents.
+"""Workload of the code example: seed repository S0 and two scripted coding agents.
 
 The agents are deterministic stand-ins for LLM agents. Their *policies* mirror what
 an LLM agent would do (inspect, implement, and repair from a delta), so the example

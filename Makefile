@@ -37,7 +37,7 @@ check: test smoke check-readme ## What CI runs: tests, smoke benchmarks, README 
 test: ## Unit and end-to-end tests (standard-library unittest)
 	$(PYTHON) -B -m unittest discover -s tests -t .
 
-example: ## Running example, 6 modes and 27 checks (paper Table 2); recorded in logs/
+example: ## Code example, 6 modes and 27 checks (paper Table 2); recorded in logs/
 	$(RECORD) --name example -- $(PYTHON) -B -m example all
 
 stress: ## Stress cases, 37 checks (paper Table 2, bottom) -> results/stress.csv; recorded

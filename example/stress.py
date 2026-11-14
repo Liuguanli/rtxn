@@ -2,7 +2,7 @@
 
     python3 -B -m example.stress [successive|bad-repair|crash|all] [--out CSV]
 
-The seed repository and the scripted agents are those of the running example
+The seed repository and the scripted agents are those of the code example
 (``python3 -B -m example``); each case changes one condition.
 
 * successive: while B is still working, A publishes the tenant-scoped signature

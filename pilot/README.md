@@ -26,7 +26,7 @@ three tasks:
 
 Runs are named `<pair>-<strategy>-r<rep>`. Each run:
 
-1. bootstraps the running example's snapshot S0 in a fresh rtxn environment under
+1. bootstraps the code example's snapshot S0 in a fresh rtxn environment under
    `/tmp/rtxn-pilot` (`--work`), outside the repository;
 2. writes each agent's configuration with `rtxn.agent_config`, with the gateway in
    the run's mode, and puts the barrier proxy (`barrier.py`) between the CLI and

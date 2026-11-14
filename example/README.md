@@ -1,4 +1,4 @@
-# Running example and stress cases (paper Section 2.1 and Section 5.1)
+# Code example and stress cases (paper Section 5.1, Table 2)
 
 Two coding agents start from Git snapshot S0. Agent A changes `get_user(id)` to
 `get_user(id, tenant_id)` and publishes S1, while agent B builds `service.py` on the
@@ -26,7 +26,7 @@ make example                         # all six modes, recorded in logs/
 
 ## Stress cases (paper Table 2, bottom)
 
-Each case changes one condition of the running example:
+Each case changes one condition of the code example:
 
 ```bash
 python3 -B -m example.stress all                              # 3 cases, 37 checks; exit code 1 on a failure

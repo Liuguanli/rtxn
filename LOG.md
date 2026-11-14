@@ -12,6 +12,41 @@ Result:   numbers and verdict; links to logs/runs/... and the report
 Next:     follow-up or open question
 ```
 
+## 2026-11-14 17:55  Docs call `example/` the code example, as the paper now does
+
+What: Documentation and comments only. Revision 8c of the paper (VLDB-REVIEW.md, Round
+8c), which the author keeps, makes Figure 1 and the running example a dataset and its
+report; the paper calls the `get_user` example of `example/` its *code example*
+(Section 5.1, Table 2). Where they said "running example", `README.md`, `ARTIFACT.md`,
+`example/README.md`, `pilot/README.md`, `rtxn/README.md`, the docstrings of `example/`
+and `tests/test_example.py`, the `make help` text for `example`, the name of the CI
+step, a comment in `scripts/check_pg.sh`, and the stress-case sentence that
+`scripts/update_readme.py` writes into `README.md` now say "code example". The title
+of `example/README.md` cites Section 5.1 and Table 2 instead of Sections 2.1 and 5.1,
+and the README's row for `example/` adds Section 5.1. The docstring of
+`bench/cooperbench_static.py` and a comment in `tests/test_cooperbench_static.py` cite
+the code example, not Figure 1, for A changing `get_user` and B calling it.
+`bench/README.md` and `bench/asyncodebench_static.py` still cite Figure 1 for a
+dependency between disjoint files, which the new Figure 1 shows. `ARTIFACT.md` names
+`v0.2.3`.
+
+Why: A reader who follows "the paper's running example", Section 2.1, or Figure 1 from
+these files would find the dataset example, not `example/` (entry of 17:21, Next).
+
+Result: Outside `LOG.md` and `logs/`, "running example" now appears only in
+`ARTIFACT.md`, for the paper's Figure 1. Against `v0.2.2`, every changed Python file
+has the same syntax tree without docstrings, except for the one sentence in
+`scripts/update_readme.py`; `python3 -m example --help` prints the new first line of
+its docstring. In `rtxn/` only the README changes, and no file in `agent/`, `eval/`,
+`results/`, `figures/`, or `logs/` changes. `python3 scripts/update_readme.py --check`
+prints "README.md, figures, and results are consistent". `make check`: 29 tests and 64
+checks pass in 103 s (Python 3.9.6). `make check-paper` reports the paper's CSV files
+up to date. `make check-pg` and `make repro` are not rerun: apart from comments,
+docstrings, and that sentence, the code they run is the same as at `65c7611`, where
+both passed (entry below).
+
+Next: tag `v0.2.3` (documentation only) as the version that the paper reports.
+
 ## 2026-11-14 17:21  Tag v0.2.2: the version that the paper reports
 
 What: Annotated tag `v0.2.2` on `ee5fecc` (clean tree), not pushed yet. Since `v0.2.1`

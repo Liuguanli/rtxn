@@ -1,4 +1,4 @@
-"""End-to-end tests of the running example (``make test`` runs all tests)."""
+"""End-to-end tests of the code example (``make test`` runs all tests)."""
 from __future__ import annotations
 
 import tempfile

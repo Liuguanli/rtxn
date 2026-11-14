@@ -9,11 +9,11 @@ the PostgreSQL store also needs psycopg 3.
 * `gateway.py` – the trusted tool gateway (begin/read/search/write/edit/notifications/refresh/commit/abort/status); records read, predicate and write sets; agents write only to private worktrees.
 * `mcp_server.py` – the MCP (stdio) front end of the gateway, one server process per agent; it answers both the legacy `initialize` handshake and 2026-07-28 requests with per-request `_meta`.
 * `store.py` – SQLite schema for transactions, read/predicate/write sets, notifications, publication intents, and an event log. Write transactions run one at a time (`BEGIN IMMEDIATE`, WAL mode).
-* `pgstore.py` – the same schema and statements on PostgreSQL, used when `RTXN_STORE` holds a `postgresql://` URL: each new environment gets its own schema, and a transaction-scoped advisory lock keyed by that schema serializes write transactions as `BEGIN IMMEDIATE` does. `make check-pg` runs the tests, the running example, and the stress cases on it.
+* `pgstore.py` – the same schema and statements on PostgreSQL, used when `RTXN_STORE` holds a `postgresql://` URL: each new environment gets its own schema, and a transaction-scoped advisory lock keyed by that schema serializes write transactions as `BEGIN IMMEDIATE` does. `make check-pg` runs the tests, the code example, and the stress cases on it.
 * `deps.py` – value-based validation of observed blob ids and search results. The default `delta` strategy inspects only `diff(snapshot, commit)` and finds affected transactions through path indexes; `full` re-reads the whole tree and is kept as a reference (`tests/test_deps.py` checks that both agree on random histories).
 * `coordinator.py` – the only publisher: OCC validation, independent validation, a VALIDATED intent, then a Git ref compare-and-swap (`git update-ref ref new old`), notification of dependents, and crash recovery. Its mode sets what a stale dependency does: `reactive` (ours) notifies the agent as soon as a commit makes its reads stale; `ctr` (commit-time repair, a baseline) lets the agent keep its patch and tells it only when its commit returns `STALE`; `occ` (a baseline) aborts the transaction. A file lock serializes intent, CAS, and finalize across server processes. A commit also reads `main` and the committed tasks under this lock, validates its candidate with the hidden tests of its own task and of every committed task, and validates again if either has changed by the time it publishes, so it cannot miss the tests of a publication that has moved `main` but is not yet finalized (`tests/test_coordinator.py` forces this interleaving). After a crash, commits return `PAUSED` until recovery has reconciled every VALIDATED intent with the ref.
 * `recover.py` – operator recovery after a crash (`python3 -m rtxn.recover --root ENV`): rolls each unresolved intent forward if the ref already moved, redoes the CAS if it did not, and otherwise sends the transaction back to repair. Every MCP server also runs it at start-up.
-* `validator.py` – runs the visible tests plus hidden per-task acceptance tests (for the running example, [`example/acceptance/`](../example/acceptance/)) on the exact candidate commit.
+* `validator.py` – runs the visible tests plus hidden per-task acceptance tests (for the code example, [`example/acceptance/`](../example/acceptance/)) on the exact candidate commit.
 * `env.py` – bootstraps the protected bare repository with a `reference-transaction` hook that rejects any branch update without a matching VALIDATED intent.
 * `gitstore.py` – a thin, deterministic wrapper around Git plumbing commands.
 * `agent_config.py` – writes the per-agent MCP configuration, permission/sandbox settings, and skill (below).
@@ -35,7 +35,7 @@ cd ENV/agents/B && claude -p "<task>" --mcp-config mcp.json --strict-mcp-config 
 
 `ENV` must already be an rtxn environment, created in Python with
 `rtxn.env.bootstrap` (a new repository from seed files) or `rtxn.env.adopt` (an
-existing repository); the running example and the pilot create their own.
+existing repository); the code example and the pilot create their own.
 `--mode ctr` or `--mode occ` starts the server as one of the two baselines.
 
 * `mcp.json` starts `python3 -B -m rtxn.mcp_server --root ENV --agent B --task b`.

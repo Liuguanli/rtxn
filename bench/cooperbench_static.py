@@ -14,8 +14,9 @@ samefile   the two patches edit at least one common file, so each agent's record
            of that file (an agent reads a file before editing it) is invalidated by the
            other's publication: rtxn notifies, whether or not Git reports a conflict
 crossref   the patches touch disjoint files, but code one adds refers to a symbol the
-           other defines or whose definition line it changes (A and B in Figure 1):
-           Git is silent; rtxn catches it iff the reader read or searched that file
+           other defines or whose definition line it changes (A and B in the paper's
+           code example): Git is silent; rtxn catches it iff the reader read or
+           searched that file
 disjoint   neither
 
 Writes ``results/cooperbench_pairs.csv`` (one row per pair) and

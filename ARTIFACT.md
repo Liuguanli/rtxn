@@ -2,12 +2,15 @@
 
 This repository holds the code, results, and logs behind Section 5 of *Beyond Abort
 and Retry: Database-Enforced Reactive Transactions for Collaborative AI Agents*. The
-version that the paper reports is the tag `v0.2.2`. It adds to `v0.2.1` the model-free
-passes over CooperBench and AsynCodeBench (§5.4, Limitations): three scripts in
-`bench/`, their tests, the recorded container runs in `logs/cooperbench_gold/`, seven
-CSV files in `results/`, and their steps in `make repro`. It also corrects how the
-README reports Benchmark D's time window. The prototype, Benchmarks A to D, and the
-CSV files that `v0.2.1` already had are identical.
+version that the paper reports is the tag `v0.2.3`. It differs from `v0.2.2` only in
+documentation and comments, which now call `example/` the paper's *code example*
+(Section 5.1, Table 2), as the paper does; the paper's running example (Figure 1) is
+a data example. `v0.2.2` added to `v0.2.1` the model-free passes over CooperBench and
+AsynCodeBench (§5.4, Limitations): three scripts in `bench/`, their tests, the
+recorded container runs in `logs/cooperbench_gold/`, seven CSV files in `results/`,
+and their steps in `make repro`. It also corrected how the README reports Benchmark
+D's time window. The prototype, Benchmarks A to D, and the CSV files that `v0.2.1`
+already had are identical.
 [`LOG.md`](LOG.md) records the tag's commit id and the SHA-256 of its source
 archive; a file cannot contain its own hash.
 
@@ -36,8 +39,8 @@ The recorded runs used an Apple M4 (10 cores), macOS 26.5.2, Python 3.9.6, Git
 (SQLite only) on Ubuntu 24.04 with Python 3.9 and 3.13.
 
 ```bash
-git clone https://github.com/Liuguanli/rtxn && cd rtxn && git checkout v0.2.2
-git archive --format=tar --prefix=rtxn-v0.2.2/ v0.2.2 | shasum -a 256   # or sha256sum; compare with LOG.md
+git clone https://github.com/Liuguanli/rtxn && cd rtxn && git checkout v0.2.3
+git archive --format=tar --prefix=rtxn-v0.2.3/ v0.2.3 | shasum -a 256   # or sha256sum; compare with LOG.md
 make check     # about 2 minutes: 29 tests, smoke benchmarks, README check, example, stress cases
 make pg-start  # a throwaway PostgreSQL server (make pg-stop removes it)
 make check-pg  # about 1.5 minutes: the tests, example, and stress cases on PostgreSQL
@@ -64,7 +67,7 @@ in new container runs of CooperBench's tests. Times are from the recorded runs.
 | §4.3 | A commit validates with the hidden tests of a publication that has moved `main` but is not yet finalized | `python3 -B -m unittest tests.test_coordinator -v` | `OK`; the test prints no trace unless it fails | 1 s |
 | §4.2 | The fixed profile: the operator fixes identity and task; the ten tools; protected paths denied; a failing commit leaves `main` | `python3 -B -m unittest tests.test_mcp -v` | `Ran 3 tests ... OK` | 3 s |
 | §4.4 | The delta check notifies exactly the transactions that the full check does | `python3 -B -m unittest tests.test_deps -v` | `OK` (random histories) | 4 s |
-| §4.4 | SQLite and PostgreSQL share one schema: on PostgreSQL the tests and the running example pass, and the stress cases give SQLite's results | `make check-pg` | `check-pg: stress results identical to results/stress.csv (SQLite)` | 1.4 min |
+| §4.4 | SQLite and PostgreSQL share one schema: on PostgreSQL the tests and the code example pass, and the stress cases give SQLite's results | `make check-pg` | `check-pg: stress results identical to results/stress.csv (SQLite)` | 1.4 min |
 | §5.2, Figure 4 (a, b) | The delta check stays at 12 to 15 ms from 1k to 64k files and takes 76 ms with 10,000 active transactions; both checks notify the same 1, 6, 66, and 687 transactions | `make repro` (or `make bench-overhead`) | counts match exactly; times vary by machine | 2.8 min |
 | §5.2, Figure 4 (c, d) | 1 to 64 agent processes on each store: throughput rises from about 50 to about 190 tool calls/s and flattens above 16 processes; at 64, calls wait for the write lock 37% (SQLite) and 73% (PostgreSQL) of their time | `make repro` (or `make bench-scale`) | `results/scale.csv`; the report lists every column as a ratio, since speed sets the counts in the 8-s window | 9 min |
 | §5.3, Figure 5 (a–e) | 648 runs of six strategies: every strategy except naive Git produces the serial result; naive Git fails exactly the true dependencies; rtxn and commit-time repair never restart | `make repro` (or `make bench-workload`) | `648 runs, 0 violation(s)`; the `workload_*.csv` counts match exactly | 32 min |
@@ -130,7 +133,7 @@ without that directory. LLM sessions are not deterministic: expect correct code 
 
 ## Limitations
 
-* The running example, the stress cases, and Benchmarks A to D use scripted agents;
+* The code example, the stress cases, and Benchmarks A to D use scripted agents;
   their call counts are those of the scripts.
 * Benchmark D runs on one machine, with agents that never pause to think. Every
   metadata write takes one store-wide lock, which dominates at 64 processes, and
