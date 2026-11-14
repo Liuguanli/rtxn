@@ -1,0 +1,12 @@
+                     pairs_textual: 499 (76.5%)
+                  pairs_unverified: 6 (0.9%)
+                    pairs_samefile: 147 (22.5%)
+                    pairs_crossref: 0 (0.0%)
+                    pairs_disjoint: 0 (0.0%)
+           clean_sharing_code_file: 130 (88.4%)
+  clean_sharing_only_init_or_index: 17 (11.6%)
+           pairs_with_crossref_any: 0 (0.0%)
+                          features: 199
+          files_per_feature_median: 1
+             files_per_feature_max: 4
+                             tasks: 30
