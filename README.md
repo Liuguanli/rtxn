@@ -18,7 +18,9 @@ compare-and-swap.
 > exact and reproducible. The paper's Section 5.4 adds a small pilot with LLM agents
 > (Claude Haiku 4.5 in the GitHub Copilot CLI): 21 runs and one bypass session,
 > recorded in [`logs/pilot/`](logs/pilot/). A larger LLM-agent study on
-> AsynCodeBench and CooperBench is prepared in [`eval/`](eval/) but has not been run.
+> AsynCodeBench and CooperBench is prepared in [`eval/`](eval/) but has not been run;
+> without a model, [`bench/`](bench/README.md) characterizes both benchmarks and runs
+> CooperBench's own tests on its gold patches (paper Section 5.4, Limitations).
 > [`ARTIFACT.md`](ARTIFACT.md) maps each claim of the paper to the command that
 > checks it.
 
@@ -28,7 +30,7 @@ compare-and-swap.
 |---|---|
 | [`rtxn/`](rtxn/) | The prototype: tool gateway, metadata store on SQLite or PostgreSQL (7 tables), dependency checks, commit coordinator, validator, Git environment with a ref guard, MCP server (10 tools), and agent configuration. See [components](rtxn/README.md#components). |
 | [`example/`](example/) | The paper's running example in six modes (27 checked outcomes) and three stress cases (37 checks), with hidden acceptance tests (paper Table 2) |
-| [`bench/`](bench/) | Benchmarks A and B (overhead of the layer), C (coordination strategies), and D (concurrent agent processes on SQLite and PostgreSQL) |
+| [`bench/`](bench/) | Benchmarks A and B (overhead of the layer), C (coordination strategies), and D (concurrent agent processes on SQLite and PostgreSQL), and model-free passes over CooperBench and AsynCodeBench |
 | [`pilot/`](pilot/) | The LLM pilot (paper Section 5.4, Table 3): tasks, hidden tests, scheduling proxy, runner, and summarizer |
 | [`results/`](results/) | The CSV files behind paper Figures 4 and 5, the stress rows of Table 2, Table 3, and the tables below. The paper's plots read copies of these files. |
 | [`agent/SKILL.md`](agent/SKILL.md) | The skill given to agents |
@@ -48,7 +50,11 @@ library), `make`, and `rsync` for `make repro`. [uv](https://docs.astral.sh/uv/)
 needed only by `make figures`; it installs the pinned matplotlib in a cached
 environment. Benchmark D, `make check-pg`, and `make repro` also need a PostgreSQL
 server (`make pg-start` starts a throwaway one from PostgreSQL's binaries, or set
-`PG_URL`) and run with psycopg 3.2.13, which uv installs.
+`PG_URL`) and run with psycopg 3.2.13, which uv installs. `make repro` also reads the
+CooperBench and AsynCodeBench checkouts that `bash eval/setup.sh` installs (once; it
+needs Docker and a network connection; set `EVAL_ROOT` if they are not in
+`~/Projects/metamirror-eval`); it replays the recorded CooperBench container runs, so
+it needs no Docker itself.
 
 ```bash
 make test     # unit and end-to-end tests
@@ -70,7 +76,11 @@ make help     # all targets
 | Benchmark C: six coordination strategies, with 1 to 16 dependent files per consumer, 648 runs | Section 5.3, Figure 5 | `make bench-workload` | 32 min | `results/workload_*.csv` |
 | LLM pilot: tables from the recorded sessions | Section 5.4, Table 3 | `make pilot-summary` | 0.1 s | `results/pilot.csv`, `pilot_runs.csv`, `pilot_traces.md` |
 | LLM pilot: new sessions (needs the Copilot CLI; costs AI credits) | Section 5.4 | `make pilot PILOT=all` | 14 min | `logs/pilot/<run>/` |
-| All of the above except new pilot sessions, in a scratch copy, compared with the committed results (needs a PostgreSQL server) | | `make repro` | 45 min | `build/repro/`, verdict in `build/repro/report.md` |
+| CooperBench: which gold-patch pairs conflict textually, and which files the clean merges share | Section 5.4, Limitations | `python3 -B -m bench.cooperbench_static` | 0.1 s | `results/cooperbench_pairs.csv`, `cooperbench_summary.csv` |
+| CooperBench: its own tests on the 153 pairs that its report calls conflict-free (Docker; pulls each task's image; see [`bench/`](bench/README.md)) | Section 5.4, Limitations | `bench.cooperbench_gold` with the CooperBench checkout's interpreter | 55 min | `logs/cooperbench_gold/runs.jsonl` |
+| CooperBench: tables from those recorded runs | Section 5.4, Limitations | `python3 -B -m bench.cooperbench_gold --from-log` | 0.1 s | `results/cooperbench_gold_*.csv` |
+| AsynCodeBench: do the labeled dependencies couple disjoint files? | Section 5.4, Limitations | `python3 -B -m bench.asyncodebench_static` | 0.03 s | `results/asyncodebench_*.csv` |
+| All of the above except new pilot sessions and new container runs, in a scratch copy, compared with the committed results (needs a PostgreSQL server and the [`eval/`](eval/) checkouts) | | `make repro` | 45 min | `build/repro/`, verdict in `build/repro/report.md` |
 
 Times are from recorded runs on an Apple M4 (10 cores), with Benchmark C using 4
 worker processes (`JOBS=4`); `make check` takes about 2 minutes.
@@ -80,11 +90,13 @@ results; run `make figures` afterwards to regenerate the figures and the tables
 below. `make pilot` skips runs already recorded in `logs/pilot/` (`--force` re-runs
 and overwrites them); LLM sessions are not deterministic, so new sessions do not
 repeat the recorded counts. `make repro` leaves the committed files alone. It copies
-the code (`rtxn/`, `bench/`, `example/`, `agent/`, `pilot/`) and the recorded pilot
-sessions to `build/repro/`, re-runs everything there except new pilot sessions, and
-compares the new CSV files with `results/`. Every count must match exactly: tool
+the code (`rtxn/`, `bench/`, `example/`, `agent/`, `pilot/`), the recorded pilot
+sessions, and the recorded CooperBench container runs (`logs/cooperbench_gold/`) to
+`build/repro/`, re-runs everything there except new pilot sessions and container runs,
+and compares the new CSV files with `results/`. Every count must match exactly: tool
 calls, rounds, aborts, notifications, examined transactions, correct tasks, the
-stress cases' outcomes, and the pilot's counts derived from its logs. Timings depend
+stress cases' outcomes, the pilot's counts derived from its logs, and the CooperBench
+and AsynCodeBench counts. Timings depend
 on the machine, so they are reported as ratios and never fail the check; so are all
 columns of Benchmark D, whose counts within its time window depend on speed.
 

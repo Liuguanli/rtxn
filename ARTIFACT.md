@@ -2,9 +2,12 @@
 
 This repository holds the code, results, and logs behind Section 5 of *Beyond Abort
 and Retry: Database-Enforced Reactive Transactions for Collaborative AI Agents*. The
-version that the paper reports is the tag `v0.2.1`. It differs from `v0.2.0` only in
-documentation, in the scripts that write the README and the figure labels, and in
-`figures/scale.png`; the prototype, the benchmarks, and `results/` are identical.
+version that the paper reports is the tag `v0.2.2`. It adds to `v0.2.1` the model-free
+passes over CooperBench and AsynCodeBench (§5.4, Limitations): three scripts in
+`bench/`, their tests, the recorded container runs in `logs/cooperbench_gold/`, seven
+CSV files in `results/`, and their steps in `make repro`. It also corrects how the
+README reports Benchmark D's time window. The prototype, Benchmarks A to D, and the
+CSV files that `v0.2.1` already had are identical.
 [`LOG.md`](LOG.md) records the tag's commit id and the SHA-256 of its source
 archive; a file cannot contain its own hash.
 
@@ -17,22 +20,29 @@ archive; a file cannot contain its own hash.
   [uv](https://docs.astral.sh/uv/), which installs the pinned psycopg 3.2.13.
   `make pg-start` starts a throwaway server in `/tmp/rtxn-pg` from the binaries in
   `pg_config --bindir` (or in `PG_BIN`); to use another server, set `PG_URL`.
+* For `make repro` and the passes over CooperBench and AsynCodeBench (§5.4,
+  Limitations): both benchmarks' checkouts at pinned commits, which
+  `bash eval/setup.sh` installs in `EVAL_ROOT` (default `~/Projects/metamirror-eval`;
+  it needs uv, Docker, and a network connection). New container runs of
+  CooperBench's tests also need Docker and pull one image per task; `make repro`
+  rebuilds their tables from the recorded runs instead.
 * Optional: uv for `make figures` (it installs the pinned matplotlib), and the
   GitHub Copilot CLI with AI credits for new pilot sessions (`make pilot`). Apart
-  from uv's first download of a pinned package, no check needs a network
-  connection or a model.
+  from uv's first download of a pinned package and `eval/setup.sh`, no check needs
+  a network connection or a model.
 
 The recorded runs used an Apple M4 (10 cores), macOS 26.5.2, Python 3.9.6, Git
 2.54.0, SQLite 3.51.0, PostgreSQL 18.6, and psycopg 3.2.13. CI runs `make check`
 (SQLite only) on Ubuntu 24.04 with Python 3.9 and 3.13.
 
 ```bash
-git clone https://github.com/Liuguanli/rtxn && cd rtxn && git checkout v0.2.1
-git archive --format=tar --prefix=rtxn-v0.2.1/ v0.2.1 | shasum -a 256   # or sha256sum; compare with LOG.md
-make check     # about 2 minutes: 21 tests, smoke benchmarks, README check, example, stress cases
+git clone https://github.com/Liuguanli/rtxn && cd rtxn && git checkout v0.2.2
+git archive --format=tar --prefix=rtxn-v0.2.2/ v0.2.2 | shasum -a 256   # or sha256sum; compare with LOG.md
+make check     # about 2 minutes: 29 tests, smoke benchmarks, README check, example, stress cases
 make pg-start  # a throwaway PostgreSQL server (make pg-stop removes it)
 make check-pg  # about 1.5 minutes: the tests, example, and stress cases on PostgreSQL
-make repro     # about 45 minutes: everything below except new LLM sessions, compared with results/
+bash eval/setup.sh  # once, for make repro: the CooperBench and AsynCodeBench checkouts (needs Docker)
+make repro     # about 45 minutes: everything below except new LLM sessions and container runs, compared with results/
 ```
 
 `make repro` re-runs the experiments in `build/repro/`, leaves the committed files
@@ -43,8 +53,8 @@ them.
 
 ## Claims and how to check them
 
-Counts are deterministic except in Benchmark D's time window and in new LLM sessions.
-Times are from the recorded runs.
+Counts are deterministic except in Benchmark D's time window, in new LLM sessions, and
+in new container runs of CooperBench's tests. Times are from the recorded runs.
 
 | Paper | Claim | Command | Expected output | Time |
 |---|---|---|---|---:|
@@ -60,6 +70,9 @@ Times are from the recorded runs.
 | §5.3, Figure 5 (a–e) | 648 runs of six strategies: every strategy except naive Git produces the serial result; naive Git fails exactly the true dependencies; rtxn and commit-time repair never restart | `make repro` (or `make bench-workload`) | `648 runs, 0 violation(s)`; the `workload_*.csv` counts match exactly | 32 min |
 | §5.3, Figure 5 (f–j) | From 1 to 16 dependent files per consumer, CTR's repair calls grow from 11 to 70 and rtxn's from 8 to 32, and CTR's share of rtxn's saving over OCC falls from 95% to 15%; rtxn needs up to 22% fewer calls and 39% fewer rounds than CTR when providers publish early | the same run | `workload_deps.csv`, `workload_grid.csv`, `workload_breakdown.csv` match exactly | |
 | §5.4, Table 3 | 21 of 21 pair runs published correct code; all 309 tool calls in the 43 sessions were gateway calls; the bypass session left `main` at S0 | `make pilot-summary` | `results/pilot*.csv` and `results/pilot_traces.md` unchanged; `problems` is `none` in every row of `results/pilot_runs.csv` | 0.1 s |
+| §5.4, Limitations | Of CooperBench's 652 gold-patch pairs, 499 conflict textually and 6 were never merged by CooperBench's checker (they conflict too; next row); the 147 that merge cleanly all edit a common file (130 a code file) | `python3 -B -m bench.cooperbench_static` | `results/cooperbench_pairs.csv` and `results/cooperbench_summary.csv` unchanged: `pairs_textual` 499, `pairs_unverified` 6, `pairs_samefile` 147, `clean_sharing_code_file` 130 | 0.1 s |
+| §5.4, Limitations | Of the 153 pairs that CooperBench's report calls conflict-free, 6 conflict textually (react_hook_form task 85) and 147 merge cleanly; in 9 of the 147, a feature's tests that pass with its gold patch alone fail on the merge, also when rerun; in the other 138 both features' tests pass. All 98 features' tests fail on the base commit and pass with their gold patch | `python3 -B -m bench.cooperbench_gold --from-log` (new runs: the same without `--from-log`; needs Docker) | `results/cooperbench_gold_*.csv` unchanged: `pairs_merged_cleanly` 147, `pairs_merge_conflict` 6, `pairs_semantic_conflict` 9, `pairs_compatible` 138, `pairs_flaky` 0, `features_ok` 98 | 0.1 s (new runs: 55 min) |
+| §5.4, Limitations | 40 of the 44 dependency points annotated in AsynCodeBench's 15 pilot tasks join a producer and a consumer that edit disjoint files | `python3 -B -m bench.asyncodebench_static` | `results/asyncodebench_*.csv` unchanged: `dependencies` 44, `dependencies_disjoint_files` 40 | 0.03 s |
 
 `make bench-overhead`, `make bench-workload`, `make bench-scale`, `make stress`, and
 `make pilot-summary` overwrite files in `results/`. Prefer `make repro`; otherwise
@@ -126,6 +139,10 @@ without that directory. LLM sessions are not deterministic: expect correct code 
   measured capacity for transactions or for LLM agents.
 * The pilot covers one model, one harness, one task, and a forced schedule, with
   three runs per cell. It shows feasibility, not cost differences.
+* The passes over CooperBench and AsynCodeBench use no model. They describe the
+  benchmarks and run CooperBench's tests on its gold patches; they do not measure
+  rtxn or any other strategy with LLM agents on these benchmarks, which
+  [`eval/`](eval/) prepares but has not run.
 * All processes run as one operating-system user. The profile above restricts what
   the agent can call; a deployment would also run the gateway and the coordinator
   under a separate account.

@@ -12,6 +12,96 @@ Result:   numbers and verdict; links to logs/runs/... and the report
 Next:     follow-up or open question
 ```
 
+## 2026-11-14 12:01  CooperBench's own tests on the clean gold-patch merges (Copilot, assisting the author)
+
+What: New `bench/cooperbench_gold.py`. For the 153 pairs that CooperBench's report calls
+conflict-free, it runs the dataset's own evaluator (`cooperbench.eval.sandbox`, the
+task images, no model): each feature's tests on the base commit and with its gold patch
+alone, then both features' tests on the `git merge` of the two gold patches, and once
+more when the merge breaks a feature's tests. Run with
+`$EVAL_ROOT/CooperBench/.venv/bin/python -B -m bench.cooperbench_gold --jobs 4`, then
+again with `--tasks react_hook_form_task/85 --no-git-hooks` (that repository's
+pre-commit hook fails on the base commit and stopped the evaluator's commits). Docker
+29.5.3 on an Apple M4, 11:06 to 12:00: 260 container runs, 74 container-minutes, in
+`logs/cooperbench_gold/runs.jsonl`. Tables: `python3 -B -m bench.cooperbench_gold
+--from-log` (`logs/runs/20261114T010118Z-cooperbench-gold-tables.log`). Also new:
+`bench/asyncodebench_static.py`, which computes the AsynCodeBench count of the entry
+below; tests for both scripts; `make repro` re-runs the three passes (this one from its
+log); `scripts/compare_results.py` knows the new files' keys.
+
+Why: The static pass below cannot say whether a clean merge keeps both features working.
+A check of the paper's Revision 8 (VLDB-REVIEW.md, Round 8) also found three problems:
+its Limitations said that rtxn "would notify in every pair", which depends on when the
+two agents publish; it said that no pair couples disjoint files, which a symbol search
+cannot show; and the AsynCodeBench count had no script.
+
+Result: All 98 features have tests that fail on the base commit and pass with their gold
+patch. The 6 react_hook_form pairs conflict (505 of the 652 pairs in all). Of the 147
+clean merges, 138 pass both features' tests and 9 (6.1%) fail a feature's tests, again
+on the rerun; no pair is flaky. The 9: dspy 8563 (4 pairs: two features each add a
+`ToolCalls.validate_input` and Python keeps the later one, or `format()` changes its
+return type), dspy 8587 f1+f4, dspy 8635 f1+f5, click 2800 f1+f2, go-chi 56 f2+f4, and
+llama_index 18813 f2+f3 (Git interleaves the two patches inside the same three methods,
+which then return `None`); `bench/README.md` gives each cause. Only the two features'
+own tests run, so 9 is a lower bound. In dspy 8587, f4's new code constructs a class to
+which f1 adds a required field in a file f4 does not edit: a reference across files that
+the symbol search of the entry below misses. AsynCodeBench
+(`results/asyncodebench_summary.csv`): 44 dependencies in 15 tasks, 40 between disjoint
+files. Paper: the Limitations sentence (VLDB.tex L657) now gives 505, 147, and 9, says
+only that the clean merges share a file that rtxn tracks, and takes the disjoint-file
+case from AsynCodeBench (VLDB-REVIEW.md, Revision 8b). `python3 -B -m unittest discover
+-s tests -t .`: 29 tests, OK.
+
+Next: These changes are uncommitted; the author decides whether to commit and tag them
+(for example `v0.2.2`) and then updates ARTIFACT.md's tag lines and its test count
+(21). Whether rtxn's notification reaches the second agent in time needs the LLM study
+(AsynCodeBench first).
+
+## 2026-11-14 (Claude Fable 5.1, assisting the author)  Static pass over CooperBench's gold patches
+
+What: New `bench/cooperbench_static.py` (`python3 -B -m bench.cooperbench_static`),
+run on the CooperBench checkout that `eval/setup.sh` pins (`63b9d44`). It reads the
+dataset's own `gold_conflict_report.json` (652 feature pairs of 30 tasks, 199 gold
+feature patches; `has_conflict` from `git merge` of the two patches in the task's
+container, computed by the dataset's `scripts/check_gold_conflicts.py`) and adds, from
+the patches alone, what rtxn's file-level dependency model would see. No test, container,
+or model was run. Output: `results/cooperbench_pairs.csv` (one row per pair) and
+`results/cooperbench_summary.csv`; both copied to the paper folder.
+
+Why: Reviewers asked how often the paper's failure class arises outside the scripted
+workload, and whether the prepared benchmarks fit rtxn. This bounds, without model
+cost, what a CooperBench study could show.
+
+Result: 499 of 652 pairs (76.5%) conflict textually. All 153 clean merges still edit a
+common file (136 a code file, 17 only `__init__.py`). rtxn records an edited file's base
+version as a dependency, so in every pair it would notify whichever agent publishes
+second, provided the two transactions overlap; Git reports nothing in 23.5% of the pairs.
+A symbol search
+(definitions added or changed by one patch, referenced by the other's added code in a
+file the first does not touch) finds no pair that couples disjoint files as A and B in
+the paper's Figure 1 do. A feature edits one file in the median, at most four, so the
+dataset sits in the paper's k = 1 regime, where commit-time repair obtains most of
+rtxn's saving. For comparison, AsynCodeBench's v0.4 index lists 52 labeled dependency
+points over 19 tasks; of the 44 in the v0.3 pilot manifests, 40 name disjoint producer
+and consumer files (the Figure 1 case). Whether a clean CooperBench merge passes both
+features' tests is not measured here: it needs the task containers (Docker was not
+running), and would be the first zero-model step of the prepared study.
+
+Next: run the dataset's test oracle on the 153 clean-merge gold pairs (Docker only, no
+model) to count semantic conflicts; then the prepared LLM study, AsynCodeBench first.
+These files are uncommitted; the author decides whether to commit them.
+
+Correction (2026-11-14, Copilot, assisting the author): the report records the 6 pairs
+of `react_hook_form` task 85 as clean, but its checker never merged them
+(`patch2_apply_failed`: the repository's husky pre-commit hook stops the checker's
+commits). `bench.cooperbench_static` now classes them as `unverified`, and
+`bench.cooperbench_gold`, which commits with hooks off, finds that all 6 conflict. The
+corrected counts are 505 textual pairs (77.5%) and 147 clean merges (22.5%; 130 share a
+code file, 17 only `outlines/types/__init__.py`). The entry above records the run
+on the clean merges; it also finds a reference across files that the symbol search
+misses (dspy task 8587, f1+f4), so "finds no pair" above does not mean that none
+exists.
+
 ## 2026-11-04 02:13  README: Benchmark D's window counts for each store (Revision 7; logged at commit, 2026-11-14)
 
 What: `scripts/update_readme.py` reports the median numbers of whole transactions and

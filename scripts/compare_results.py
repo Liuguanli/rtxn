@@ -35,6 +35,10 @@ KEYS: Dict[str, Tuple[str, ...]] = {
     "overhead_fanout_raw.csv": ("txns", "strategy", "rep"),
     "stress.csv": ("case", "variant"),
     "pilot.csv": ("pair", "strategy"),
+    "cooperbench_pairs.csv": ("repo", "task", "f1", "f2"),
+    "cooperbench_gold_pairs.csv": ("repo", "task", "f1", "f2"),
+    "cooperbench_gold_features.csv": ("repo", "task", "feature"),
+    "asyncodebench_dependencies.csv": ("task", "dependency_id"),
 }
 INFORMATIONAL = {"machine.csv"}
 # Every non-key column of these files is a measurement.

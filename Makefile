@@ -8,6 +8,9 @@ REPRO  ?= build/repro
 # PostgreSQL store (Benchmark D, check-pg): URL of a running server and a Python with psycopg 3.
 PG_URL ?= $(shell scripts/pg_local.sh url)
 PG_PY  := $(UV) run --no-project --python $(shell command -v $(PYTHON)) --with 'psycopg[binary]==3.2.13' python
+# Benchmark checkouts (CooperBench, AsynCodeBench) that eval/setup.sh installs.
+EVAL_ROOT ?= $(HOME)/Projects/metamirror-eval
+export EVAL_ROOT
 # Machine-local settings such as PAPER_DIR (git-ignored).
 -include local.mk
 
@@ -17,6 +20,8 @@ RESULTS := 'results/*.csv'
 CODE    := rtxn bench example agent pilot
 NEED_PAPER_DIR = @test -n "$(PAPER_DIR)" || { echo "set PAPER_DIR, e.g. in local.mk" >&2; exit 2; }
 NEED_PG_URL = @test -n "$(PG_URL)" || { echo "no PostgreSQL server: run make pg-start, or set PG_URL" >&2; exit 2; }
+NEED_EVAL = @test -d "$(EVAL_ROOT)/CooperBench/dataset" && test -d "$(EVAL_ROOT)/AsynCodeBench/manifests" || \
+	{ echo "no CooperBench or AsynCodeBench checkout in $(EVAL_ROOT): run bash eval/setup.sh" >&2; exit 2; }
 
 .PHONY: help check test example stress smoke bench-overhead bench-workload bench-scale bench \
 	figures check-readme repro sync-paper check-paper clean pilot pilot-summary \
@@ -81,11 +86,18 @@ figures: ## figures/*.png and the README results block, from results/
 check-readme: ## Fail if the README results block is stale; re-checks all Benchmark C runs
 	$(PYTHON) scripts/update_readme.py --check
 
-repro: ## Re-run all but new pilot sessions in $(REPRO); compare with results/ (needs PostgreSQL)
+repro: ## Re-run all but new pilot sessions and container test runs in $(REPRO); compare with results/ (needs PostgreSQL, eval/setup.sh)
 	$(NEED_PG_URL)
+	$(NEED_EVAL)
 	rm -rf $(REPRO) && mkdir -p $(REPRO)/results $(REPRO)/logs
 	rsync -a --exclude __pycache__ $(CODE) $(REPRO)/
-	rsync -a logs/pilot $(REPRO)/logs/
+	rsync -a logs/pilot logs/cooperbench_gold $(REPRO)/logs/
+	$(RECORD) --name repro-cooperbench-static --cwd $(REPRO) --outputs '$(REPRO)/results/cooperbench_*.csv' -- \
+		$(PYTHON) -B -m bench.cooperbench_static
+	$(RECORD) --name repro-cooperbench-gold --cwd $(REPRO) --outputs '$(REPRO)/results/cooperbench_gold_*.csv' -- \
+		$(PYTHON) -B -m bench.cooperbench_gold --from-log
+	$(RECORD) --name repro-asyncodebench-static --cwd $(REPRO) --outputs '$(REPRO)/results/asyncodebench_*.csv' -- \
+		$(PYTHON) -B -m bench.asyncodebench_static
 	$(RECORD) --name repro-example --cwd $(REPRO) -- $(PYTHON) -B -m example all
 	$(RECORD) --name repro-stress --cwd $(REPRO) --outputs '$(REPRO)/results/*.csv' -- \
 		$(PYTHON) -B -m example.stress all --out results/stress.csv

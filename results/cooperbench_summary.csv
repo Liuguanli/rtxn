@@ -1,0 +1,13 @@
+measure,value,share
+pairs_textual,499,76.5337
+pairs_unverified,6,0.920245
+pairs_samefile,147,22.546
+pairs_crossref,0,0
+pairs_disjoint,0,0
+clean_sharing_code_file,130,88.4354
+clean_sharing_only_init_or_index,17,11.5646
+pairs_with_crossref_any,0,0
+features,199,nan
+files_per_feature_median,1,nan
+files_per_feature_max,4,nan
+tasks,30,nan
