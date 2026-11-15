@@ -215,7 +215,8 @@ class Session:
                           [(b, txn, p) for b, p in reads])
             c.executemany("UPDATE predicate_read SET result=? WHERE txn=? AND pattern=?",
                           [(r, txn, p) for r, p in preds])
-            c.execute("UPDATE txn SET snapshot=?, state='ACTIVE' WHERE id=?", (main, txn))
+            c.execute("UPDATE txn SET snapshot=?, state='ACTIVE' WHERE id=? "
+                      "AND state IN ('ACTIVE','REPAIR')", (main, txn))
         git(["checkout", "-q", "--detach", "--force", main], cwd=row["workspace"])
         for path, blob in self._writes():
             self._materialize(path, env.repo.get_blob(blob))
@@ -272,6 +273,9 @@ class Session:
         self.tool_calls += 1
         if self.txn is None:
             self._deny(call, "no open transaction")
+        if self._row()["state"] not in ("ACTIVE", "REPAIR"):  # finished: final, may be collected
+            txn, self.txn = self.txn, None
+            self._deny(call, f"{txn} is finished")
         problem = _path_problem(path, write) if path is not None else None
         if problem:
             self._deny(call, problem)
