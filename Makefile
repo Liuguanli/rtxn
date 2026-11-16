@@ -93,7 +93,7 @@ bench-agents: ## 2 to 64 agents on STORM's Manager and on rtxn -> results/storm_
 	$(RECORD) --name bench-agents-storm --outputs $(RESULTS) -- \
 		$(REPLAY_PY) -B -m bench.storm_scale
 	$(RECORD) --name bench-agents-rtxn --outputs $(RESULTS) -- \
-		$(REPLAY_PY) -B -m bench.rtxn_scale
+		$(REPLAY_PY) -B -m bench.rtxn_scale --validators tests,none
 
 bench-store: ## One commit protocol on SQLite, PostgreSQL, JSON files, and per-agent logs -> results/store_ablation*.csv (paper §5.5, Fig. 5d; 14 min); recorded
 	$(NEED_PG_URL)
@@ -149,7 +149,7 @@ repro: ## Re-run all but new pilot sessions and container test runs in $(REPRO);
 	$(RECORD) --name repro-agents-storm --cwd $(REPRO) --outputs '$(REPRO)/results/storm_scale.csv' -- \
 		$(REPLAY_PY) -B -m bench.storm_scale
 	$(RECORD) --name repro-agents-rtxn --cwd $(REPRO) --outputs '$(REPRO)/results/rtxn_scale.csv' -- \
-		$(REPLAY_PY) -B -m bench.rtxn_scale
+		$(REPLAY_PY) -B -m bench.rtxn_scale --validators tests,none
 	$(RECORD) --name repro-store --cwd $(REPRO) --outputs '$(REPRO)/results/store_ablation*.csv' -- \
 		$(STORE_PY) -B -m bench.store_ablation --pg '$(PG_URL)'
 	$(RECORD) --name repro-asyncodebench-static --cwd $(REPRO) --outputs '$(REPRO)/results/asyncodebench_*.csv' -- \

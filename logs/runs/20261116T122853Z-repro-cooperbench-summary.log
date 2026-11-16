@@ -1,0 +1,64 @@
+textual   Git worktrees  runs=1515 work=0 commit=0 after=99.9 serialized=0 none=0.066 broken=0 extra=40.3 coord=0 repair=40.3 wasted=0 idle=0 makespan=1.04 broken_runs=0 lost=0 progress=nan
+textual   Merge queue    runs=1515 work=0 commit=0 after=99.9 serialized=0 none=0.066 broken=0 extra=40.3 coord=0 repair=40.3 wasted=0 idle=0 makespan=1.04 broken_runs=0 lost=0 progress=nan
+textual   Claim Plane    runs=1515 work=0 commit=0 after=0 serialized=99.6 none=0.396 broken=0 extra=11 coord=11 repair=0 wasted=0 idle=41.6 makespan=1.02 broken_runs=0 lost=0 progress=nan
+textual   STORM          runs=1515 work=92.1 commit=0 after=0 serialized=0 none=7.85 broken=0 extra=21.7 coord=0 repair=0 wasted=21.7 idle=13.4 makespan=0.769 broken_runs=0 lost=0 progress=29.1
+textual   OCC            runs=1515 work=0 commit=99.9 after=0 serialized=0 none=0.066 broken=0 extra=53.6 coord=0 repair=0 wasted=53.6 idle=0 makespan=1.15 broken_runs=0 lost=0 progress=100
+textual   Commit repair  runs=1515 work=0 commit=99.9 after=0 serialized=0 none=0.066 broken=0 extra=32.6 coord=5.51 repair=27.1 wasted=0 idle=0 makespan=0.954 broken_runs=0 lost=0 progress=100
+textual   rtxn           runs=1515 work=34.1 commit=65.8 after=0 serialized=0 none=0.066 broken=0 extra=23.4 coord=5.51 repair=17.9 wasted=0 idle=0 makespan=0.857 broken_runs=0 lost=0 progress=78.2
+textual   Serial         runs=1515 work=0 commit=0 after=0 serialized=100 none=0 broken=0 extra=0 coord=0 repair=0 wasted=0 idle=0 makespan=1 broken_runs=0 lost=0 progress=nan
+semantic  Git worktrees  runs=27 work=0 commit=0 after=0 serialized=0 none=0 broken=100 extra=0 coord=0 repair=0 wasted=0 idle=0 makespan=0.56 broken_runs=100 lost=0 progress=nan
+semantic  Merge queue    runs=27 work=0 commit=0 after=100 serialized=0 none=0 broken=0 extra=32.6 coord=0 repair=32.6 wasted=0 idle=0 makespan=0.843 broken_runs=0 lost=0 progress=nan
+semantic  Claim Plane    runs=27 work=0 commit=40.7 after=59.3 serialized=0 none=0 broken=0 extra=37 coord=12.5 repair=24.5 wasted=0 idle=35.2 makespan=1.03 broken_runs=0 lost=0 progress=86
+semantic  STORM          runs=27 work=0 commit=66.7 after=0 serialized=0 none=0 broken=33.3 extra=22 coord=0 repair=8.33 wasted=13.7 idle=5.79 makespan=0.736 broken_runs=33.3 lost=0 progress=88.3
+semantic  OCC            runs=27 work=0 commit=100 after=0 serialized=0 none=0 broken=0 extra=72.7 coord=0 repair=14.8 wasted=57.9 idle=0 makespan=1.19 broken_runs=0 lost=0 progress=92.7
+semantic  Commit repair  runs=27 work=0 commit=100 after=0 serialized=0 none=0 broken=0 extra=33.6 coord=6.25 repair=27.3 wasted=0 idle=0 makespan=0.855 broken_runs=0 lost=0 progress=100
+semantic  rtxn           runs=27 work=0 commit=100 after=0 serialized=0 none=0 broken=0 extra=25 coord=6.25 repair=18.8 wasted=0 idle=0 makespan=0.785 broken_runs=0 lost=0 progress=94.4
+semantic  Serial         runs=27 work=0 commit=100 after=0 serialized=0 none=0 broken=0 extra=15.5 coord=0 repair=15.5 wasted=0 idle=0 makespan=1 broken_runs=0 lost=0 progress=93.3
+clean     Git worktrees  runs=414 work=0 commit=0 after=0 serialized=0 none=100 broken=0 extra=0 coord=0 repair=0 wasted=0 idle=0 makespan=0.605 broken_runs=0 lost=0 progress=nan
+clean     Merge queue    runs=414 work=0 commit=0 after=0 serialized=0 none=100 broken=0 extra=0 coord=0 repair=0 wasted=0 idle=0 makespan=0.605 broken_runs=0 lost=0 progress=nan
+clean     Claim Plane    runs=414 work=0 commit=0 after=0 serialized=36.7 none=63.3 broken=0 extra=13.7 coord=13.7 repair=0 wasted=0 idle=15.1 makespan=0.814 broken_runs=0 lost=0 progress=nan
+clean     STORM          runs=414 work=80.4 commit=0 after=0 serialized=0 none=19.6 broken=0 extra=15.7 coord=0 repair=0 wasted=15.7 idle=9.02 makespan=0.739 broken_runs=0 lost=0 progress=31.3
+clean     OCC            runs=414 work=0 commit=99.8 after=0 serialized=0 none=0.242 broken=0 extra=55.6 coord=0 repair=0 wasted=55.6 idle=0 makespan=1.19 broken_runs=0 lost=0 progress=100
+clean     Commit repair  runs=414 work=0 commit=99.8 after=0 serialized=0 none=0.242 broken=0 extra=20.5 coord=6.85 repair=13.7 wasted=0 idle=0 makespan=0.843 broken_runs=0 lost=0 progress=100
+clean     rtxn           runs=414 work=32.4 commit=67.4 after=0 serialized=0 none=0.242 broken=0 extra=12 coord=6.85 repair=5.19 wasted=0 idle=0 makespan=0.75 broken_runs=0 lost=0 progress=75.8
+clean     Serial         runs=414 work=0 commit=0 after=0 serialized=100 none=0 broken=0 extra=0 coord=0 repair=0 wasted=0 idle=0 makespan=1 broken_runs=0 lost=0 progress=nan
+all       Git worktrees  runs=1956 work=0 commit=0 after=77.4 serialized=0 none=21.2 broken=1.38 extra=32.6 coord=0 repair=32.6 wasted=0 idle=0 makespan=0.941 broken_runs=1.38 lost=0 progress=nan
+all       Merge queue    runs=1956 work=0 commit=0 after=78.8 serialized=0 none=21.2 broken=0 extra=33 coord=0 repair=33 wasted=0 idle=0 makespan=0.945 broken_runs=0 lost=0 progress=nan
+all       Claim Plane    runs=1956 work=0 commit=0.562 after=0.818 serialized=84.9 none=13.7 broken=0 extra=11.8 coord=11.5 repair=0.312 wasted=0 idle=36.8 makespan=0.98 broken_runs=0 lost=0 progress=86
+all       STORM          runs=1956 work=88.4 commit=0.92 after=0 serialized=0 none=10.2 broken=0.46 extra=20.6 coord=0 repair=0.106 wasted=20.5 idle=12.5 makespan=0.762 broken_runs=0.46 lost=0 progress=30.1
+all       OCC            runs=1956 work=0 commit=99.9 after=0 serialized=0 none=0.102 broken=0 extra=54.2 coord=0 repair=0.189 wasted=54 idle=0 makespan=1.16 broken_runs=0 lost=0 progress=99.9
+all       Commit repair  runs=1956 work=0 commit=99.9 after=0 serialized=0 none=0.102 broken=0 extra=30.5 coord=5.76 repair=24.7 wasted=0 idle=0 makespan=0.929 broken_runs=0 lost=0 progress=100
+all       rtxn           runs=1956 work=33.3 commit=66.6 after=0 serialized=0 none=0.102 broken=0 extra=21.4 coord=5.76 repair=15.6 wasted=0 idle=0 makespan=0.833 broken_runs=0 lost=0 progress=77.9
+all       Serial         runs=1956 work=0 commit=1.38 after=0 serialized=98.6 none=0 broken=0 extra=0.198 coord=0 repair=0.198 wasted=0 idle=0 makespan=1 broken_runs=0 lost=0 progress=93.3
+group3    Git worktrees  runs=414 work=0 commit=0 after=97.1 serialized=0 none=2.9 broken=0 extra=58.4 coord=0 repair=58.4 wasted=0 idle=0 makespan=0.901 broken_runs=6.28 lost=0 progress=nan
+group3    Merge queue    runs=414 work=0 commit=0 after=97.1 serialized=0 none=2.9 broken=0 extra=59.9 coord=0 repair=59.9 wasted=0 idle=0 makespan=0.909 broken_runs=0 lost=0 progress=nan
+group3    Claim Plane    runs=414 work=0 commit=0 after=0 serialized=99.3 none=0.725 broken=0 extra=12.6 coord=11.6 repair=1.03 wasted=0 idle=76.2 makespan=0.939 broken_runs=0 lost=0 progress=nan
+group3    STORM          runs=414 work=98.8 commit=0 after=0 serialized=0 none=1.21 broken=0 extra=28.9 coord=0 repair=0.447 wasted=28.5 idle=30.5 makespan=0.669 broken_runs=2.17 lost=0 progress=29.8
+group3    OCC            runs=414 work=0 commit=100 after=0 serialized=0 none=0 broken=0 extra=104 coord=0 repair=0.698 wasted=103 idle=0 makespan=1.21 broken_runs=0 lost=0 progress=100
+group3    Commit repair  runs=414 work=0 commit=100 after=0 serialized=0 none=0 broken=0 extra=52.1 coord=9.89 repair=42.2 wasted=0 idle=0 makespan=0.834 broken_runs=0 lost=0 progress=100
+group3    rtxn           runs=414 work=37.7 commit=62.3 after=0 serialized=0 none=0 broken=0 extra=39 coord=11.2 repair=27.8 wasted=0 idle=0 makespan=0.744 broken_runs=0 lost=0 progress=75.8
+group3    Serial         runs=414 work=0 commit=0 after=0 serialized=100 none=0 broken=0 extra=0.735 coord=0 repair=0.735 wasted=0 idle=0 makespan=1 broken_runs=0 lost=0 progress=nan
+group4    Git worktrees  runs=384 work=0 commit=0 after=99.2 serialized=0 none=0.781 broken=0 extra=84.7 coord=0 repair=84.7 wasted=0 idle=0 makespan=0.874 broken_runs=8.85 lost=0 progress=nan
+group4    Merge queue    runs=384 work=0 commit=0 after=99.2 serialized=0 none=0.781 broken=0 extra=86.7 coord=0 repair=86.7 wasted=0 idle=0 makespan=0.882 broken_runs=0 lost=0 progress=nan
+group4    Claim Plane    runs=384 work=0 commit=0 after=0 serialized=100 none=0 broken=0 extra=12.9 coord=11.5 repair=1.39 wasted=0 idle=113 makespan=0.917 broken_runs=0 lost=0 progress=nan
+group4    STORM          runs=384 work=99.7 commit=0 after=0 serialized=0 none=0.26 broken=0 extra=35.6 coord=0 repair=0.464 wasted=35.1 idle=52.4 makespan=0.63 broken_runs=4.69 lost=0 progress=29.3
+group4    OCC            runs=384 work=0 commit=100 after=0 serialized=0 none=0 broken=0 extra=151 coord=0 repair=0.936 wasted=150 idle=0 makespan=1.21 broken_runs=0 lost=0 progress=100
+group4    Commit repair  runs=384 work=0 commit=100 after=0 serialized=0 none=0 broken=0 extra=74.9 coord=14.1 repair=60.8 wasted=0 idle=0 makespan=0.79 broken_runs=0 lost=0 progress=100
+group4    rtxn           runs=384 work=36.2 commit=63.8 after=0 serialized=0 none=0 broken=0 extra=58.3 coord=16.4 repair=42 wasted=0 idle=0 makespan=0.702 broken_runs=0 lost=0 progress=75.1
+group4    Serial         runs=384 work=0 commit=0 after=0 serialized=100 none=0 broken=0 extra=0.943 coord=0 repair=0.943 wasted=0 idle=0 makespan=1 broken_runs=0 lost=0 progress=nan
+group6    Git worktrees  runs=198 work=0 commit=0 after=100 serialized=0 none=0 broken=0 extra=134 coord=0 repair=134 wasted=0 idle=0 makespan=0.822 broken_runs=7.58 lost=0 progress=nan
+group6    Merge queue    runs=198 work=0 commit=0 after=100 serialized=0 none=0 broken=0 extra=135 coord=0 repair=135 wasted=0 idle=0 makespan=0.829 broken_runs=0 lost=0 progress=nan
+group6    Claim Plane    runs=198 work=0 commit=0 after=0 serialized=100 none=0 broken=0 extra=12.7 coord=11.7 repair=1.02 wasted=0 idle=181 makespan=0.846 broken_runs=0 lost=0 progress=nan
+group6    STORM          runs=198 work=100 commit=0 after=0 serialized=0 none=0 broken=0 extra=59 coord=0 repair=0.343 wasted=58.7 idle=119 makespan=0.612 broken_runs=3.03 lost=0 progress=28.4
+group6    OCC            runs=198 work=0 commit=100 after=0 serialized=0 none=0 broken=0 extra=237 coord=0 repair=0.638 wasted=237 idle=0 makespan=1.17 broken_runs=0 lost=0 progress=100
+group6    Commit repair  runs=198 work=0 commit=100 after=0 serialized=0 none=0 broken=0 extra=122 coord=22.2 repair=99.6 wasted=0 idle=0 makespan=0.729 broken_runs=0 lost=0 progress=100
+group6    rtxn           runs=198 work=39.9 commit=60.1 after=0 serialized=0 none=0 broken=0 extra=100 coord=26.6 repair=73.4 wasted=0 idle=0 makespan=0.65 broken_runs=0 lost=0 progress=75.3
+group6    Serial         runs=198 work=0 commit=0 after=0 serialized=100 none=0 broken=0 extra=0.667 coord=0 repair=0.667 wasted=0 idle=0 makespan=1 broken_runs=0 lost=0 progress=nan
+group8    Git worktrees  runs=126 work=0 commit=0 after=100 serialized=0 none=0 broken=0 extra=196 coord=0 repair=196 wasted=0 idle=0 makespan=0.823 broken_runs=0 lost=0 progress=nan
+group8    Merge queue    runs=126 work=0 commit=0 after=100 serialized=0 none=0 broken=0 extra=196 coord=0 repair=196 wasted=0 idle=0 makespan=0.823 broken_runs=0 lost=0 progress=nan
+group8    Claim Plane    runs=126 work=0 commit=0 after=0 serialized=100 none=0 broken=0 extra=11.7 coord=11.7 repair=0 wasted=0 idle=262 makespan=0.83 broken_runs=0 lost=0 progress=nan
+group8    STORM          runs=126 work=100 commit=0 after=0 serialized=0 none=0 broken=0 extra=76.6 coord=0 repair=0 wasted=76.6 idle=147 makespan=0.555 broken_runs=0 lost=0 progress=28.4
+group8    OCC            runs=126 work=0 commit=100 after=0 serialized=0 none=0 broken=0 extra=311 coord=0 repair=0 wasted=311 idle=0 makespan=1.11 broken_runs=0 lost=0 progress=100
+group8    Commit repair  runs=126 work=0 commit=100 after=0 serialized=0 none=0 broken=0 extra=163 coord=29.7 repair=134 wasted=0 idle=0 makespan=0.69 broken_runs=0 lost=0 progress=100
+group8    rtxn           runs=126 work=34.9 commit=65.1 after=0 serialized=0 none=0 broken=0 extra=141 coord=36.8 repair=104 wasted=0 idle=0 makespan=0.622 broken_runs=0 lost=0 progress=73.9
+group8    Serial         runs=126 work=0 commit=0 after=0 serialized=100 none=0 broken=0 extra=0 coord=0 repair=0 wasted=0 idle=0 makespan=1 broken_runs=0 lost=0 progress=nan

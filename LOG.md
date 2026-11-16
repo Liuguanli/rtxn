@@ -12,6 +12,38 @@ Result:   numbers and verdict; links to logs/runs/... and the report
 Next:     follow-up or open question
 ```
 
+## 2026-11-17 01:30  make repro at 01251c5: every count matches after one Makefile fix (Claude, assisting the author)
+
+What: `make repro JOBS=8` on `01251c5` (the three commits of the two entries below),
+with PostgreSQL 18.6 (`make pg-start`) and STORM (`6acf0b5`) and Claim Plane
+(`82676e5`) at their pinned commits, on the Apple M4. Every step exited with 0 except
+the final comparison: `rtxn_scale.csv` matched 24 of its 48 rows. The other 24 are
+the runs without tests (`validator=none`), which `results/rtxn_scale.csv`, the README,
+and the paper's Section 5.3 report, but which `bench.rtxn_scale` runs only when asked
+(`--validators tests,none`; its default is `tests`), and neither `make bench-agents`
+nor `make repro` asked. The Makefile now passes `--validators tests,none` in both
+targets. The step then reran alone (`repro-agents-rtxn`, 476 s) and the comparison
+was repeated (`repro-compare`). `logs/runs.jsonl` keeps the records of both attempts.
+
+Why: The two entries below ran their benchmarks directly, not through
+`scripts/record.py`, on code that was not yet committed, and the replay ran before
+`ea7d03e`; their spot check covered 576 replay runs. A full rerun of the committed code
+was the remaining evidence that it regenerates every number the paper reports.
+
+Result: `build/repro/report.md`: "PASS: every count matches." All 52 CSV files match
+row for row, with 0 mismatched cells (for example 15,648 replay pair rows and 297,312
+cells, 5,130 robustness rows per phase, 27 attacks); the timed files
+(`scale*`, `storm_scale`, `rtxn_scale`, `store_ablation*`) match their keys and differ
+only in speed-dependent ratios (median 0.82 to 1.07). The steps took about 3.5 hours:
+replay 5,381 s, robustness 2,956 s, many agents 546 s and 476 s, store 814 s,
+synthetic workload 1,196 s, PostgreSQL scale 513 s. Load was high during the rerun of
+`rtxn_scale` (load average about 21 on 10 cores), which moves its timings, not its
+pass. The replay rerun on `ea7d03e` and later equals the replay recorded before it, so
+the gateway change of `ea7d03e` does not change any reported count.
+
+Next: tag this commit `v0.2.4` (ARTIFACT.md now names it), record the tag's commit and
+archive SHA-256 in the next entry, push, and check CI.
+
 ## 2026-11-16 10:32  Ablation, crashes, order, forgery, many agents, and the metadata store (Copilot, assisting the author)
 
 What: Not committed. Six new scripts in `bench/`, run by four new make targets whose

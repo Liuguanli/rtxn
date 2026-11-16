@@ -1,0 +1,54 @@
+== variants
+  variant=rtxn label=rtxn scope=all runs=1026 broken_runs=0 broken_features=0 lost=0 lost_runs=0 dirty_tests=0 makespan=0.788 makespan_ci=0.0103 extra=53.6 coord=14.5 repair=39.1 wasted=0 idle=0 notifications=2.8 aborts=0 rejections=0 order_none=100 order_G0=0 order_G1=0 order_G2=0 order_unmapped=0
+  variant=ctr label=no early notification (commit repair) scope=all runs=1026 broken_runs=0 broken_features=0 lost=0 lost_runs=0 dirty_tests=0 makespan=0.884 makespan_ci=0.0117 extra=67.8 coord=12.6 repair=55.2 wasted=0 idle=0 notifications=0 aborts=0 rejections=0 order_none=nan order_G0=nan order_G1=nan order_G2=nan order_unmapped=nan
+  variant=occ label=no repair (OCC aborts) scope=all runs=1026 broken_runs=0 broken_features=0 lost=0 lost_runs=0 dirty_tests=0 makespan=1.18 makespan_ci=0.0114 extra=131 coord=0 repair=0.433 wasted=130 idle=0 notifications=0 aborts=3.52 rejections=0 order_none=nan order_G0=nan order_G1=nan order_G2=nan order_unmapped=nan
+  variant=notrack label=no dependency tracking scope=all runs=1026 broken_runs=0 broken_features=0 lost=1931 lost_runs=100 dirty_tests=0 makespan=0.505 makespan_ci=0.00963 extra=0 coord=0 repair=0 wasted=0 idle=0 notifications=0 aborts=0 rejections=0 order_none=0 order_G0=0 order_G1=0 order_G2=100 order_unmapped=0
+  variant=rtxn label=rtxn scope=semantic runs=41 broken_runs=0 broken_features=0 lost=0 lost_runs=0 dirty_tests=0 makespan=0.656 makespan_ci=0.0385 extra=53.3 coord=15.8 repair=37.5 wasted=0 idle=0 notifications=4.02 aborts=0 rejections=0 order_none=100 order_G0=0 order_G1=0 order_G2=0 order_unmapped=0
+  variant=nogate label=no commit gate scope=semantic runs=41 broken_runs=36.6 broken_features=16 lost=0 lost_runs=0 dirty_tests=0 makespan=0.628 makespan_ci=0.0346 extra=49.3 coord=15.7 repair=33.6 wasted=0 idle=0 notifications=4 aborts=0 rejections=0 order_none=100 order_G0=0 order_G1=0 order_G2=0 order_unmapped=0
+== crash
+  method=reactive fault=crash label=rtxn, intent record runs=1026 crashed_runs=100 crashes=2052 owed=3404 signaled=3404 late=0 missed=0 missed_runs=0 delay=nan stale_writes=0 phantom=0 broken_runs=0 lost=0 makespan=0.788 makespan_normal=0.788
+  method=reactive fault=crash-nointent label=rtxn, no intent record runs=1026 crashed_runs=100 crashes=2052 owed=3548 signaled=0 late=3241 missed=307 missed_runs=15 delay=3.61 stale_writes=0 phantom=0 broken_runs=0 lost=0 makespan=1.06 makespan_normal=0.788
+  method=storm fault=restart label=STORM, caches cleared runs=1026 crashed_runs=100 crashes=1400 owed=924 signaled=0 late=0 missed=924 missed_runs=33.1 delay=nan stale_writes=0 phantom=0 broken_runs=1.46 lost=0 makespan=0.688 makespan_normal=0.72
+  method=storm fault=restart-cache label=STORM, caches kept runs=1026 crashed_runs=100 crashes=1400 owed=1061 signaled=847 late=0 missed=214 missed_runs=13.1 delay=nan stale_writes=171 phantom=1408 broken_runs=1.27 lost=231 makespan=0.752 makespan_normal=0.72
+== death
+  method=naive label=Git worktrees runs=1026 died=1026 residue_runs=0 residue=0 broken_runs=1.36 lost=0 makespan=0.571 idle=0 stuck=0
+  method=mq label=Merge queue runs=1026 died=1026 residue_runs=0 residue=0 broken_runs=0 lost=0 makespan=0.572 idle=0 stuck=0
+  method=claim label=Claim Plane runs=1026 died=1026 residue_runs=0 residue=0 broken_runs=0 lost=0 makespan=6.04 idle=743 stuck=0
+  method=storm label=STORM runs=1026 died=1026 residue_runs=98.1 residue=54.3 broken_runs=0.39 lost=0 makespan=0.593 idle=40.8 stuck=0
+  method=reactive label=rtxn runs=1026 died=1026 residue_runs=0 residue=0 broken_runs=0 lost=0 makespan=0.532 idle=0 stuck=0
+== order
+  phase=normal method=naive fault=none kind=all runs=1026 none=67.2 G0=0 G1=0 G2=32.8 unmapped=0
+  phase=normal method=mq fault=none kind=all runs=1026 none=68.8 G0=0 G1=0 G2=31.2 unmapped=0
+  phase=normal method=claim fault=none kind=all runs=1026 none=80.4 G0=0 G1=0 G2=19.6 unmapped=0
+  phase=normal method=storm fault=none kind=all runs=1026 none=29.8 G0=4.48 G1=65.7 G2=0 unmapped=0
+  phase=normal method=reactive fault=none kind=all runs=1026 none=100 G0=0 G1=0 G2=0 unmapped=0
+  phase=ablation method=reactive fault=nogate kind=all runs=41 none=100 G0=0 G1=0 G2=0 unmapped=0
+  phase=ablation method=reactive fault=notrack kind=all runs=1026 none=0 G0=0 G1=0 G2=100 unmapped=0
+  phase=crash method=reactive fault=crash kind=all runs=1026 none=100 G0=0 G1=0 G2=0 unmapped=0
+  phase=large method=naive fault=none kind=all runs=36 none=33.3 G0=0 G1=0 G2=66.7 unmapped=0
+  phase=large method=mq fault=none kind=all runs=36 none=33.3 G0=0 G1=0 G2=66.7 unmapped=0
+  phase=large method=claim fault=none kind=all runs=36 none=75 G0=0 G1=0 G2=25 unmapped=0
+  phase=large method=storm fault=none kind=all runs=36 none=8.33 G0=44.4 G1=47.2 G2=0 unmapped=0
+  phase=large method=occ fault=none kind=all runs=36 none=100 G0=0 G1=0 G2=0 unmapped=0
+  phase=large method=ctr fault=none kind=all runs=36 none=100 G0=0 G1=0 G2=0 unmapped=0
+  phase=large method=reactive fault=none kind=all runs=36 none=100 G0=0 G1=0 G2=0 unmapped=0
+  phase=large method=serial fault=none kind=all runs=36 none=100 G0=0 G1=0 G2=0 unmapped=0
+== k
+  method=naive k=10 runs=33 makespan=0.879 extra=275 idle=0 broken_runs=0 lost=0 dirty_tests=0 rejections=0
+  method=mq k=10 runs=33 makespan=0.879 extra=275 idle=0 broken_runs=0 lost=0 dirty_tests=0 rejections=0
+  method=claim k=10 runs=33 makespan=0.862 extra=11.1 idle=358 broken_runs=0 lost=0 dirty_tests=0 rejections=0
+  method=storm k=10 runs=33 makespan=0.499 extra=86.3 idle=148 broken_runs=0 lost=0 dirty_tests=8.55 rejections=77.4
+  method=occ k=10 runs=33 makespan=1.13 extra=395 idle=0 broken_runs=0 lost=0 dirty_tests=0 rejections=0
+  method=ctr k=10 runs=33 makespan=0.726 extra=228 idle=0 broken_runs=0 lost=0 dirty_tests=0 rejections=0
+  method=reactive k=10 runs=33 makespan=0.653 extra=196 idle=0 broken_runs=0 lost=0 dirty_tests=0 rejections=0
+  method=serial k=10 runs=33 makespan=1 extra=0 idle=0 broken_runs=0 lost=0 dirty_tests=0 rejections=0
+  method=naive k=12 runs=3 makespan=0.976 extra=429 idle=0 broken_runs=0 lost=0 dirty_tests=0 rejections=0
+  method=mq k=12 runs=3 makespan=0.976 extra=429 idle=0 broken_runs=0 lost=0 dirty_tests=0 rejections=0
+  method=claim k=12 runs=3 makespan=0.93 extra=10.2 idle=540 broken_runs=0 lost=0 dirty_tests=0 rejections=0
+  method=storm k=12 runs=3 makespan=0.374 extra=92.9 idle=136 broken_runs=0 lost=0 dirty_tests=11.3 rejections=110
+  method=occ k=12 runs=3 makespan=1.02 extra=484 idle=0 broken_runs=0 lost=0 dirty_tests=0 rejections=0
+  method=ctr k=12 runs=3 makespan=0.744 extra=314 idle=0 broken_runs=0 lost=0 dirty_tests=0 rejections=0
+  method=reactive k=12 runs=3 makespan=0.695 extra=284 idle=0 broken_runs=0 lost=0 dirty_tests=0 rejections=0
+  method=serial k=12 runs=3 makespan=1 extra=0 idle=0 broken_runs=0 lost=0 dirty_tests=0 rejections=0
+== stuck runs
+    none

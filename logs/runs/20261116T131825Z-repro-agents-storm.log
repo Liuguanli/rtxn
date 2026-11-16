@@ -1,0 +1,96 @@
+{'cpu': 'Apple M4', 'cores': '10', 'os': 'macOS-26.5.2-arm64-arm-64bit', 'python': '3.12.13', 'git': 'git version 2.54.0', 'sqlite': '3.53.2'}; STORM 6acf0b5; load (6.154296875, 9.4619140625, 11.53955078125)
+W1 N=2  seed=0: 1264 acked (126/s), 0.38 rej/ack, lost 0+0 shell, over 0, under 0, 0 divergent, 0 stalled, 0 errors
+W1 N=4  seed=0: 2322 acked (232/s), 0.54 rej/ack, lost 0+0 shell, over 0, under 0, 0 divergent, 0 stalled, 0 errors
+W1 N=8  seed=0: 4351 acked (435/s), 0.67 rej/ack, lost 0+0 shell, over 0, under 0, 0 divergent, 0 stalled, 0 errors
+W1 N=16 seed=0: 8011 acked (801/s), 0.77 rej/ack, lost 0+0 shell, over 0, under 0, 0 divergent, 0 stalled, 0 errors
+W1 N=32 seed=0: 14103 acked (1410/s), 0.90 rej/ack, lost 0+0 shell, over 0, under 0, 0 divergent, 0 stalled, 0 errors
+W1 N=64 seed=0: 4936 acked (494/s), 1.04 rej/ack, lost 0+0 shell, over 0, under 0, 0 divergent, 64 stalled, 0 errors
+W2 N=2  seed=0: 405 acked (40/s), 0.18 rej/ack, lost 0+0 shell, over 277, under 0, 91 divergent, 0 stalled, 0 errors
+W2 N=4  seed=0: 842 acked (84/s), 0.31 rej/ack, lost 0+0 shell, over 1441, under 0, 132 divergent, 0 stalled, 0 errors
+W2 N=8  seed=0: 1597 acked (160/s), 0.45 rej/ack, lost 0+1 shell, over 5978, under 0, 177 divergent, 0 stalled, 0 errors
+W2 N=16 seed=0: 2768 acked (277/s), 0.84 rej/ack, lost 0+5 shell, over 15724, under 0, 195 divergent, 0 stalled, 0 errors
+W2 N=32 seed=0: 2461 acked (246/s), 1.17 rej/ack, lost 0+7 shell, over 16620, under 0, 195 divergent, 28 stalled, 0 errors
+W2 N=64 seed=0: 1044 acked (104/s), 1.86 rej/ack, lost 0+4 shell, over 8339, under 0, 165 divergent, 64 stalled, 0 errors
+W3 N=2  seed=0: 488 acked (49/s), 0.21 rej/ack, lost 0+0 shell, over 0, under 39, 33 divergent, 0 stalled, 0 errors
+W3 N=4  seed=0: 982 acked (98/s), 0.30 rej/ack, lost 0+0 shell, over 0, under 69, 41 divergent, 0 stalled, 0 errors
+W3 N=8  seed=0: 1892 acked (189/s), 0.41 rej/ack, lost 0+3 shell, over 0, under 129, 69 divergent, 0 stalled, 0 errors
+W3 N=16 seed=0: 3571 acked (357/s), 0.49 rej/ack, lost 0+12 shell, over 0, under 223, 80 divergent, 0 stalled, 0 errors
+W3 N=32 seed=0: 6653 acked (665/s), 0.62 rej/ack, lost 0+48 shell, over 0, under 394, 104 divergent, 0 stalled, 0 errors
+W3 N=64 seed=0: 11478 acked (1147/s), 0.84 rej/ack, lost 0+139 shell, over 0, under 681, 129 divergent, 0 stalled, 0 errors
+W1 N=2  seed=1: 1338 acked (134/s), 0.37 rej/ack, lost 0+0 shell, over 0, under 0, 0 divergent, 0 stalled, 0 errors
+W1 N=4  seed=1: 2402 acked (240/s), 0.54 rej/ack, lost 0+0 shell, over 0, under 0, 0 divergent, 0 stalled, 0 errors
+W1 N=8  seed=1: 4420 acked (442/s), 0.67 rej/ack, lost 0+0 shell, over 0, under 0, 0 divergent, 0 stalled, 0 errors
+W1 N=16 seed=1: 8108 acked (811/s), 0.76 rej/ack, lost 0+0 shell, over 0, under 0, 0 divergent, 0 stalled, 0 errors
+W1 N=32 seed=1: 14378 acked (1438/s), 0.90 rej/ack, lost 0+0 shell, over 0, under 0, 0 divergent, 0 stalled, 0 errors
+W1 N=64 seed=1: 13825 acked (1382/s), 1.11 rej/ack, lost 0+0 shell, over 0, under 0, 0 divergent, 59 stalled, 0 errors
+W2 N=2  seed=1: 483 acked (48/s), 0.16 rej/ack, lost 0+0 shell, over 256, under 0, 81 divergent, 0 stalled, 0 errors
+W2 N=4  seed=1: 807 acked (81/s), 0.30 rej/ack, lost 0+0 shell, over 1417, under 0, 140 divergent, 0 stalled, 0 errors
+W2 N=8  seed=1: 1744 acked (174/s), 0.44 rej/ack, lost 0+2 shell, over 5936, under 0, 188 divergent, 0 stalled, 0 errors
+W2 N=16 seed=1: 2711 acked (271/s), 0.85 rej/ack, lost 0+4 shell, over 15564, under 0, 194 divergent, 0 stalled, 0 errors
+W2 N=32 seed=1: 3115 acked (311/s), 1.41 rej/ack, lost 0+11 shell, over 21646, under 0, 199 divergent, 17 stalled, 0 errors
+W2 N=64 seed=1: 1078 acked (108/s), 1.84 rej/ack, lost 0+5 shell, over 7683, under 0, 162 divergent, 64 stalled, 0 errors
+W3 N=2  seed=1: 430 acked (43/s), 0.18 rej/ack, lost 0+0 shell, over 0, under 31, 24 divergent, 0 stalled, 0 errors
+W3 N=4  seed=1: 876 acked (88/s), 0.30 rej/ack, lost 0+0 shell, over 0, under 60, 48 divergent, 0 stalled, 0 errors
+W3 N=8  seed=1: 1850 acked (185/s), 0.43 rej/ack, lost 0+5 shell, over 0, under 111, 59 divergent, 0 stalled, 0 errors
+W3 N=16 seed=1: 3754 acked (375/s), 0.49 rej/ack, lost 0+9 shell, over 0, under 216, 79 divergent, 0 stalled, 0 errors
+W3 N=32 seed=1: 6707 acked (671/s), 0.62 rej/ack, lost 0+40 shell, over 0, under 430, 106 divergent, 0 stalled, 0 errors
+W3 N=64 seed=1: 11474 acked (1147/s), 0.83 rej/ack, lost 0+134 shell, over 0, under 700, 128 divergent, 0 stalled, 0 errors
+W1 N=2  seed=2: 1312 acked (131/s), 0.38 rej/ack, lost 0+0 shell, over 0, under 0, 0 divergent, 0 stalled, 0 errors
+W1 N=4  seed=2: 2337 acked (234/s), 0.56 rej/ack, lost 0+0 shell, over 0, under 0, 0 divergent, 0 stalled, 0 errors
+W1 N=8  seed=2: 4389 acked (439/s), 0.67 rej/ack, lost 0+0 shell, over 0, under 0, 0 divergent, 0 stalled, 0 errors
+W1 N=16 seed=2: 8157 acked (816/s), 0.77 rej/ack, lost 0+0 shell, over 0, under 0, 0 divergent, 0 stalled, 0 errors
+W1 N=32 seed=2: 14107 acked (1411/s), 0.91 rej/ack, lost 0+0 shell, over 0, under 0, 0 divergent, 0 stalled, 0 errors
+W1 N=64 seed=2: 14349 acked (1435/s), 1.06 rej/ack, lost 0+0 shell, over 0, under 0, 0 divergent, 54 stalled, 0 errors
+W2 N=2  seed=2: 430 acked (43/s), 0.18 rej/ack, lost 0+0 shell, over 322, under 0, 92 divergent, 0 stalled, 0 errors
+W2 N=4  seed=2: 864 acked (86/s), 0.28 rej/ack, lost 0+0 shell, over 1470, under 0, 140 divergent, 0 stalled, 0 errors
+W2 N=8  seed=2: 1722 acked (172/s), 0.45 rej/ack, lost 0+1 shell, over 6074, under 0, 177 divergent, 0 stalled, 0 errors
+W2 N=16 seed=2: 2883 acked (288/s), 0.82 rej/ack, lost 0+3 shell, over 15938, under 0, 196 divergent, 0 stalled, 0 errors
+W2 N=32 seed=2: 2421 acked (242/s), 1.09 rej/ack, lost 0+1 shell, over 14469, under 0, 192 divergent, 26 stalled, 0 errors
+W2 N=64 seed=2: 894 acked (89/s), 1.98 rej/ack, lost 0+7 shell, over 6628, under 0, 153 divergent, 64 stalled, 0 errors
+W3 N=2  seed=2: 483 acked (48/s), 0.19 rej/ack, lost 0+0 shell, over 0, under 23, 18 divergent, 0 stalled, 0 errors
+W3 N=4  seed=2: 918 acked (92/s), 0.27 rej/ack, lost 0+1 shell, over 0, under 68, 43 divergent, 0 stalled, 0 errors
+W3 N=8  seed=2: 1714 acked (171/s), 0.39 rej/ack, lost 0+1 shell, over 0, under 100, 52 divergent, 0 stalled, 0 errors
+W3 N=16 seed=2: 3614 acked (361/s), 0.49 rej/ack, lost 0+17 shell, over 0, under 245, 84 divergent, 0 stalled, 0 errors
+W3 N=32 seed=2: 6653 acked (665/s), 0.62 rej/ack, lost 0+40 shell, over 0, under 428, 107 divergent, 0 stalled, 0 errors
+W3 N=64 seed=2: 11265 acked (1126/s), 0.83 rej/ack, lost 0+135 shell, over 0, under 696, 132 divergent, 0 stalled, 0 errors
+ W  N acked ed/s rej/ack target stale preempt spur gaveup dangl waits w95ms wmax_ms cmds c95ms stall gap_s  blk err lag95 lagmax
+W1  2  1305  130    0.38     21   470       0    0    0.0   0.0     7    15      15    0   nan   0.0   0.1  0.0   0     2     15
+W1  4  2354  235    0.55    114  1176       1    0    0.0   0.0    48    35      40    0   nan   0.0   0.1  0.0   0     1     16
+W1  8  4387  439    0.67    453  2469      17    0    0.0   0.0   201    36      65    0   nan   0.0   0.1  0.0   0     1     17
+W1 16  8092  809    0.77   1639  4386     173    0    0.0   0.0   949    34      70    0   nan   0.0   0.1  0.0   0     1     24
+W1 32 14196 1420    0.90   4995  6780    1046    0    0.3   0.0  3659    31      79    0   nan   0.0   0.2  0.0   0     0     17
+W1 64 11037 1104    1.07   4725  4460    2723    0   58.0   6.7  5546    35    5340    0   nan  59.0   5.9 21.3   0     1     32
+W2  2   439   44    0.17      3    72       0   57    0.0   0.0     0    19      19  109   219   0.0   0.2  0.0   0     5     24
+W2  4   838   84    0.30     34   214       0  198    0.0   0.0     4    14      14  214   212   0.0   0.2  0.0   0     5     14
+W2  8  1688  169    0.45    272   478       1  614    0.0   0.0    22    28      29  415   211   0.0   0.2  0.0   0     6     20
+W2 16  2787  279    0.83   1518   790      11 1827    0.0   0.0   161    42      82  681   215   0.0   0.3  0.0   0    12     26
+W2 32  2666  267    1.22   2316   725     265 2422   15.7   4.3   549  1950    4617  691   224  23.7   6.7  9.0   0    15     48
+W2 64  1005  101    1.89   1478   210     211 1294    5.7   5.3   517  8051    9223  267   238  64.0   9.6 64.0   0    14     48
+W3  2   467   47    0.19      2    89       0    0    0.0   0.0     0     9       9  116   206   0.0   0.2  0.0   0     1     15
+W3  4   925   93    0.29     12   258       0    0    0.0   0.0     4    18      18  237   207   0.0   0.2  0.0   0     1     12
+W3  8  1819  182    0.41     75   668       1    0    0.0   0.0    25    23      33  458   202   0.0   0.2  0.0   0     2     14
+W3 16  3646  365    0.49    300  1484       6    0    0.0   0.0   111    28      43  906   202   0.0   0.2  0.0   0     2     15
+W3 32  6671  667    0.62   1126  2940      79    0    0.0   0.0   550    28      66 1717   203   0.0   0.2  0.0   0     3     22
+W3 64 11406 1140    0.84   3874  4899     768    0    0.0   0.0  2729    33      88 2843   206   0.0   0.3  0.0   0     8     47
+
+ W  N acked lost shell lostsh invis  over under misat hashdiv verdiv owndiv   div torn  kb
+W1  2  1305  0.0     0    0.0     0     0     0     0     0.0    0.0    0.0   0.0    0  23
+W1  4  2354  0.0     0    0.0     0     0     0     0     0.0    0.0    0.0   0.0    0  37
+W1  8  4387  0.0     0    0.0     0     0     0     0     0.0    0.0    0.0   0.0    0  64
+W1 16  8092  0.0     0    0.0     0     0     0     0     0.0    0.0    0.0   0.0    0 114
+W1 32 14196  0.0     0    0.0     0     0     0     0     0.0    0.0    0.0   0.0    0 196
+W1 64 11037  0.0     0    0.0     0     0     0     0     0.0    0.0    0.0   0.0    0 150
+W2  2   439  0.0    26    0.0     0   285     0   285     0.0   88.0   74.0  88.0    0  11
+W2  4   838  0.0    50    0.0     0  1443     0  1443     0.0  137.3  133.7 137.3    0  17
+W2  8  1688  0.0   108    1.3     0  5996     0  5996     0.0  180.7  179.7 180.7    0  29
+W2 16  2787  0.0   167    4.0     0 15742     0 15742     0.0  195.0  195.0 195.0    0  44
+W2 32  2666  0.0   182    6.3     0 17578     0 17578     0.0  195.3  195.0 195.3    0  41
+W2 64  1005  0.0    72    5.3     0  7550     0  7550     0.0  160.0  141.7 160.0    0  18
+W3  2   467  0.0    31    0.0    31     0    31     0     7.0   25.0    5.0  25.0    0  12
+W3  4   925  0.0    66    0.3    66     0    66     0    12.0   44.0    9.3  44.0    0  18
+W3  8  1819  0.0   113    3.0   113     0   113     0    13.3   60.0   12.7  60.0    0  31
+W3 16  3646  0.0   228   12.7   228     0   228     0    12.0   81.0   10.0  81.0    0  56
+W3 32  6671  0.0   417   42.7   417     0   417     0    11.3  105.7   11.3 105.7    0  98
+W3 64 11406  0.0   692  136.0   692     0   692     0    11.3  129.7   11.3 129.7    0 162
+wrote results/storm_scale.csv (54 runs, 18 means)
+546 s; load (10.61767578125, 9.51318359375, 10.298828125)

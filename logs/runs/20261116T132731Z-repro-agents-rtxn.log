@@ -1,0 +1,28 @@
+{'cpu': 'Apple M4', 'cores': '10', 'os': 'macOS-26.5.2-arm64-arm-64bit', 'python': '3.12.13', 'git': 'git version 2.54.0', 'sqlite': '3.53.2'}; load (10.61767578125, 9.51318359375, 10.298828125)
+tests N=2  seed=0: 43 acked (4.1/s), 0.00 rej/ack, 0 gave up, 0 violations, 0 stalled, 0 errors
+tests N=4  seed=0: 40 acked (3.7/s), 0.35 rej/ack, 0 gave up, 0 violations, 0 stalled, 0 errors
+tests N=8  seed=0: 29 acked (2.6/s), 1.86 rej/ack, 0 gave up, 0 violations, 8 stalled, 0 errors
+tests N=16 seed=0: 21 acked (1.8/s), 4.19 rej/ack, 0 gave up, 0 violations, 16 stalled, 0 errors
+tests N=32 seed=0: 17 acked (1.3/s), 5.88 rej/ack, 0 gave up, 0 violations, 32 stalled, 0 errors
+tests N=64 seed=0: 13 acked (0.8/s), 9.31 rej/ack, 0 gave up, 0 violations, 64 stalled, 0 errors
+tests N=2  seed=1: 42 acked (4.0/s), 0.00 rej/ack, 0 gave up, 0 violations, 0 stalled, 0 errors
+tests N=4  seed=1: 40 acked (3.7/s), 0.38 rej/ack, 0 gave up, 0 violations, 1 stalled, 0 errors
+tests N=8  seed=1: 30 acked (2.7/s), 1.73 rej/ack, 0 gave up, 0 violations, 8 stalled, 0 errors
+tests N=16 seed=1: 21 acked (1.8/s), 4.24 rej/ack, 0 gave up, 0 violations, 16 stalled, 0 errors
+tests N=32 seed=1: 17 acked (1.3/s), 6.18 rej/ack, 0 gave up, 0 violations, 32 stalled, 0 errors
+tests N=64 seed=1: 16 acked (1.0/s), 7.69 rej/ack, 0 gave up, 0 violations, 64 stalled, 0 errors
+tests N=2  seed=2: 43 acked (4.1/s), 0.02 rej/ack, 0 gave up, 0 violations, 0 stalled, 0 errors
+tests N=4  seed=2: 41 acked (3.8/s), 0.37 rej/ack, 0 gave up, 0 violations, 0 stalled, 0 errors
+tests N=8  seed=2: 30 acked (2.7/s), 1.77 rej/ack, 0 gave up, 0 violations, 8 stalled, 0 errors
+tests N=16 seed=2: 21 acked (1.8/s), 4.14 rej/ack, 0 gave up, 0 violations, 16 stalled, 0 errors
+tests N=32 seed=2: 17 acked (1.4/s), 6.06 rej/ack, 0 gave up, 0 violations, 32 stalled, 0 errors
+tests N=64 seed=2: 13 acked (0.8/s), 9.54 rej/ack, 0 gave up, 0 violations, 64 stalled, 0 errors
+  val  N acked ed/s rej/ack stale retry gaveup p50_s p95_s stall idle lost phant torn viol err
+tests  2    43  4.1    0.01     0     0    0.0  0.44  0.65   0.0  0.0  0.0   0.0  0.0    0   0
+tests  4    40  3.7    0.36     1    14    0.0  0.75  1.65   0.3  0.0  0.0   0.0  0.0    0   0
+tests  8    30  2.7    1.79     3    50    0.0  1.95  4.76   8.0  0.3  0.0   0.0  0.0    0   0
+tests 16    21  1.8    4.19     4    84    0.0  3.69  8.93  16.0  4.3  0.0   0.0  0.0    0   0
+tests 32    17  1.3    6.04     5    98    0.0  4.41  9.17  32.0 21.3  0.0   0.0  0.0    0   0
+tests 64    14  0.9    8.84    12   111    0.0  6.27  9.48  64.0 55.7  0.0   0.0  0.0    0   0
+wrote results/rtxn_scale.csv (18 runs, 6 means)
+239 s; load (24.21142578125, 16.71435546875, 13.234375)

@@ -2,8 +2,8 @@
 
 This repository holds the code, results, and logs behind Section 5 of *Beyond Abort
 and Retry: Reactive Transactions for Concurrent AI Agents*. The version that the
-paper reports is not tagged yet; [`LOG.md`](LOG.md) will name its tag. To the tag
-`v0.2.3`, it adds the CooperBench replay of Section 5.2 and the robustness, forgery,
+paper reports is the tag `v0.2.4`; [`LOG.md`](LOG.md) records its commit and the
+SHA-256 of its source archive. To the tag `v0.2.3`, it adds the CooperBench replay of Section 5.2 and the robustness, forgery,
 many-agent, and metadata-store benchmarks of Sections 5.3 and 5.5: eleven scripts in
 `bench/` (`cooperbench_base.py`, `realbench*.py`, `robust*.py`, `forge.py`,
 `storm_scale.py`, `rtxn_scale.py`, and `store_ablation.py`), their tests, the
@@ -58,7 +58,7 @@ benchmarks), Git 2.54.0, SQLite 3.51.0, PostgreSQL 18.6, and psycopg 3.2.13. CI 
 
 ```bash
 git clone https://github.com/Liuguanli/rtxn && cd rtxn
-TAG=vX.Y.Z     # the release tag that LOG.md names for the paper; v0.2.3 predates the replay and the robustness benchmarks
+TAG=v0.2.4     # the version that the paper reports; v0.2.3 predates the replay and the robustness benchmarks
 git checkout "$TAG"
 git archive --format=tar --prefix="rtxn-$TAG/" "$TAG" | shasum -a 256   # or sha256sum; compare with LOG.md
 make check     # about 2 minutes: 71 tests (some skip without the baselines, Python >= 3.10, or PostgreSQL), smoke benchmarks, README check, example, stress cases
