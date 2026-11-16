@@ -4,12 +4,14 @@
     python3 scripts/compare_results.py EXPECTED_DIR ACTUAL_DIR [--out REPORT.md]
 
 Counts (tool calls, rounds, aborts, notifications, candidates, Git tree ids, ...)
-are deterministic and must match exactly. Timings (``*_ms``, ``*_s``, ``ms``)
-depend on the machine and its load, so they are reported as ratios
-actual/expected but never fail the comparison; so are all columns of the
-throughput benchmark (Benchmark D, ``scale*.csv``), whose counts depend on
-speed. Rows are matched by a key (``KEYS``, else the first column), which must
-be unique. Exits with 1 if a count differs, a row is missing, or a key repeats.
+are deterministic and must match exactly. Timings (``*_ms``, ``*_s``, ``ms``,
+``seconds``) depend on the machine and its load, so they are reported as ratios
+actual/expected but never fail the comparison; so are all columns of the timed
+benchmarks (``scale*.csv``, ``storm_scale.csv``, ``rtxn_scale.csv``) and of the store
+ablation (``store_ablation*.csv``), whose counts depend on speed or on when a crash
+trial kills a process. Rows are
+matched by a key (``KEYS``, else the first column), which must be unique.
+Exits with 1 if a count differs, a row is missing, or a key repeats.
 Standard library only.
 """
 from __future__ import annotations
@@ -39,11 +41,29 @@ KEYS: Dict[str, Tuple[str, ...]] = {
     "cooperbench_gold_pairs.csv": ("repo", "task", "f1", "f2"),
     "cooperbench_gold_features.csv": ("repo", "task", "feature"),
     "asyncodebench_dependencies.csv": ("task", "dependency_id"),
+    "realbench_pairs.csv": ("repo", "task", "members", "method", "seed"),
+    "realbench_groups.csv": ("repo", "task", "members", "method", "seed"),
+    "realbench_methods.csv": ("kind", "method"),
+    "realbench_k.csv": ("method", "k"),
+    "realbench_k_all.csv": ("method", "k"),
+    **{f"robust_{phase}_raw.csv": ("repo", "task", "members", "method", "seed", "fault")
+       for phase in ("normal", "ablation", "crash", "death", "large")},
+    "robust_variants.csv": ("variant", "scope"),
+    "robust_crash.csv": ("method", "fault"),
+    "robust_order.csv": ("phase", "method", "fault", "kind"),
+    "robust_k.csv": ("method", "k"),
+    "storm_scale.csv": ("row", "workload", "agents", "seed"),
+    "rtxn_scale.csv": ("row", "validator", "agents", "seed"),
+    "store_ablation.csv": ("backend", "agents", "history"),
+    "store_ablation_crash_trials.csv": ("backend", "trial"),
 }
 INFORMATIONAL = {"machine.csv"}
-# Every non-key column of these files is a measurement.
-MEASURED = {"scale_raw.csv", "scale.csv"}
-TIMING = re.compile(r"(^ms$|_ms$|_s$)")
+# Every non-key column of these files is a measurement: runs of fixed length whose counts
+# depend on speed, and crash trials whose outcomes depend on when a process is killed.
+MEASURED = {"scale_raw.csv", "scale.csv", "storm_scale.csv", "rtxn_scale.csv",
+            "store_ablation.csv", "store_ablation_crash.csv",
+            "store_ablation_crash_trials.csv"}
+TIMING = re.compile(r"(^ms$|_ms$|_s$|^seconds$)")
 Row = Dict[str, str]
 
 
