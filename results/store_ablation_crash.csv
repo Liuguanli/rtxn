@@ -1,0 +1,8 @@
+backend,trials,hit_checked,hit_bumped,hit_half,hit_final,not_hit,corrupt,partial,lost_acked,dup_seq,order_violations,lost_updates,missed_notifications,stuck,recovered,probe_failed,acked,errors,engine,load1,cpu,cores,os,python,sqlite
+sqlite,20,4,5,5,5,1,0,0,0,0,0,0,0,0,20,0,5927,0,SQLite 3.53.2,14.0283,Apple M4,10,macOS-26.5.2-arm64-arm-64bit,3.12.13,3.53.2
+pg,20,5,5,5,5,0,0,0,0,0,0,0,0,0,20,0,15259,0,PostgreSQL 18.6 with psycopg 3.2.13,8.92969,Apple M4,10,macOS-26.5.2-arm64-arm-64bit,3.12.13,3.53.2
+json-nolock,20,0,0,0,0,20,20,0,0,4,1,0,0,0,0,20,18,6772,files,6.06152,Apple M4,10,macOS-26.5.2-arm64-arm-64bit,3.12.13,3.53.2
+json-lockfile,20,5,5,5,5,0,5,0,0,0,0,0,0,20,0,0,1664,0,files,3.49658,Apple M4,10,macOS-26.5.2-arm64-arm-64bit,3.12.13,3.53.2
+json-flock,20,5,5,5,5,0,5,0,0,0,0,0,0,0,15,5,4075,3035,files,4.44824,Apple M4,10,macOS-26.5.2-arm64-arm-64bit,3.12.13,3.53.2
+json-atomic,20,5,5,5,5,0,0,0,0,0,0,0,0,0,20,0,4109,0,files,4.32666,Apple M4,10,macOS-26.5.2-arm64-arm-64bit,3.12.13,3.53.2
+per-agent,20,5,5,5,5,0,0,0,0,20,0,7,19,0,20,0,17921,0,files,3.78076,Apple M4,10,macOS-26.5.2-arm64-arm-64bit,3.12.13,3.53.2

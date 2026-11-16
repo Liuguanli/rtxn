@@ -1,0 +1,7 @@
+variant,label,scope,runs,broken_runs,broken_features,lost,lost_runs,dirty_tests,makespan,makespan_ci,extra,coord,repair,wasted,idle,notifications,aborts,rejections,order_none,order_G0,order_G1,order_G2,order_unmapped
+rtxn,rtxn,all,1026,0,0,0,0,0,0.787702,0.0102634,53.5624,14.511,39.0513,0,0,2.80409,0,0,100,0,0,0,0
+ctr,no early notification (commit repair),all,1026,0,0,0,0,0,0.883559,0.011727,67.8235,12.5864,55.2372,0,0,0,0,0,nan,nan,nan,nan,nan
+occ,no repair (OCC aborts),all,1026,0,0,0,0,0,1.18135,0.0113544,130.798,0,0.43334,130.365,0,0,3.51657,0,nan,nan,nan,nan,nan
+notrack,no dependency tracking,all,1026,0,0,1931,100,0,0.505139,0.00963309,0,0,0,0,0,0,0,0,0,0,0,100,0
+rtxn,rtxn,semantic,41,0,0,0,0,0,0.655646,0.0384511,53.3036,15.8129,37.4907,0,0,4.02439,0,0,100,0,0,0,0
+nogate,no commit gate,semantic,41,36.5854,16,0,0,0,0.627806,0.0346241,49.2947,15.7387,33.5561,0,0,4,0,0,100,0,0,0,0

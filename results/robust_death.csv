@@ -1,0 +1,6 @@
+method,label,runs,died,residue_runs,residue,broken_runs,lost,makespan,idle,stuck
+naive,Git worktrees,1026,1026,0,0,1.36452,0,0.571017,0,0
+mq,Merge queue,1026,1026,0,0,0,0,0.572339,0,0
+claim,Claim Plane,1026,1026,0,0,0,0,6.03803,743.033,0
+storm,STORM,1026,1026,98.0507,54.2872,0.389864,0,0.592929,40.8276,0
+reactive,rtxn,1026,1026,0,0,0,0,0.532455,0,0

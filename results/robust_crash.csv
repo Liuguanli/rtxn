@@ -1,0 +1,5 @@
+method,fault,label,runs,crashed_runs,crashes,owed,signaled,late,missed,missed_runs,delay,stale_writes,phantom,broken_runs,lost,makespan,makespan_normal
+reactive,crash,"rtxn, intent record",1026,100,2052,3404,3404,0,0,0,nan,0,0,0,0,0.787702,0.787702
+reactive,crash-nointent,"rtxn, no intent record",1026,100,2052,3548,0,3241,307,15.0097,3.61401,0,0,0,0,1.05717,0.787702
+storm,restart,"STORM, caches cleared",1026,100,1400,924,0,0,924,33.1384,nan,0,0,1.46199,0,0.688337,0.719892
+storm,restart-cache,"STORM, caches kept",1026,100,1400,1061,847,0,214,13.0604,nan,171,1408,1.26706,231,0.752177,0.719892

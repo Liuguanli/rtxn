@@ -61,7 +61,14 @@ def _stream(files: Mapping[str, str]) -> str:
 def build(root: str, count: int, acceptance_tasks: Sequence[str] = ("x",),
           strategy: str = DELTA) -> Environment:
     """A protected repository with ``count`` modules plus a smoke test, under management."""
-    files = {path_of(i): content_of(i) for i in range(count)}
+    return build_files(root, {path_of(i): content_of(i) for i in range(count)},
+                       acceptance_tasks, strategy)
+
+
+def build_files(root: str, seed: Mapping[str, str], acceptance_tasks: Sequence[str] = ("x",),
+                strategy: str = DELTA) -> Environment:
+    """A protected repository with ``seed``'s files plus a smoke test, under management."""
+    files = dict(seed)
     files.update({"tests/__init__.py": "", "tests/test_smoke.py": _SMOKE})
     protected = os.path.join(root, "protected.git")
     git(["init", "-q", "--bare", "-b", "main", protected])
