@@ -12,6 +12,31 @@ Result:   numbers and verdict; links to logs/runs/... and the report
 Next:     follow-up or open question
 ```
 
+## 2026-11-17 01:45  Tag v0.2.4: the version that the paper reports
+
+What: Annotated tag `v0.2.4` on `19947ad` (clean tree), not pushed yet. Since `v0.2.3`
+(`b8164bb`): `ea7d03e` (`rtxn/gc.py` and the gateway's guard for finished
+transactions), `e787a74` (README "How it works"), `71cc7fe`, `a66460d`, and `01251c5`
+(the replay and the robustness, forgery, many-agent, and store benchmarks of the
+entries below), and `19947ad` (the Makefile fix and the record of `make repro`). This
+entry is committed after the tag, since a file cannot contain its own hash.
+
+Why: `make repro` at `01251c5` with the fix matched every count of the 52 result files
+(entry below), so this is the version whose numbers the paper reports.
+
+Result: commit `19947aded98d746850a35a304049a0448b0ced4f`, tree
+`dff98506c13d97530b4d9eaa8c92cab218cc8d2d`, tag object
+`45e9f1a0cbce5e5a0cd4c56e456502de11c8ce1f`. Source archive:
+`git archive --format=tar --prefix=rtxn-v0.2.4/ v0.2.4 | shasum -a 256` gives
+`2e8a92e4899bd1399096a6449ba9e80db880dca8f390da55b9b53f2cf62d3b24` (22,251,520
+bytes, Git 2.54.0), both here and in a fresh local clone. In that clone, without a
+global Git configuration (as on CI), `make check` passes with Python 3.9.6 (71 tests,
+9 skipped, in 136 s).
+
+Next: push (`git push origin main v0.2.4`), check CI, and check the archive hash in a
+fresh clone from GitHub. Before submission, make the repository public (the paper's
+availability URL points to it; author's decision).
+
 ## 2026-11-17 01:30  make repro at 01251c5: every count matches after one Makefile fix (Claude, assisting the author)
 
 What: `make repro JOBS=8` on `01251c5` (the three commits of the two entries below),
