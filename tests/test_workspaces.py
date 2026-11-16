@@ -3,7 +3,7 @@
 Every begin registers a private Git worktree in the shared staging clone. Git does not
 serialize worktree registration: a concurrent ``git worktree add`` or ``remove`` lists
 the registered worktrees and dies if it reads one whose metadata is half written
-("failed to read .git/worktrees/<id>/commondir"). Benchmark D hit this with 32 agents.
+("failed to read .git/worktrees/<id>/commondir"). bench.scale hit this with 32 agents.
 """
 from __future__ import annotations
 

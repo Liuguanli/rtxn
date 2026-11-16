@@ -1,4 +1,4 @@
-"""Benchmark C: a concurrent multi-agent coding workload under six strategies.
+"""A synthetic concurrent multi-agent coding workload under six strategies (not in the paper).
 
     python3 -B -m bench.workload [--quick] [--jobs N] [--seeds K]
 
@@ -694,7 +694,7 @@ def print_rows(rows: Sequence[Mapping[str, object]]) -> None:
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
-    parser = argparse.ArgumentParser(description="Benchmark C: concurrent agent workload")
+    parser = argparse.ArgumentParser(description="Synthetic concurrent agent workload")
     parser.add_argument("--quick", action="store_true", help="one small configuration")
     parser.add_argument("--jobs", type=int, default=max(1, (os.cpu_count() or 2) // 2))
     parser.add_argument("--seeds", type=int, default=len(SEEDS))

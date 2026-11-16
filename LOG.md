@@ -12,6 +12,169 @@ Result:   numbers and verdict; links to logs/runs/... and the report
 Next:     follow-up or open question
 ```
 
+## 2026-11-16 10:32  Ablation, crashes, order, forgery, many agents, and the metadata store (Copilot, assisting the author)
+
+What: Not committed. Six new scripts in `bench/`, run by four new make targets whose
+steps `make repro` also runs. `robust.py` and `robust_summary.py`
+(`make bench-robust`) replay CooperBench's 1,026 seed-1 jobs with one mechanism
+removed (early notification, repair, dependency tracking, or the commit gate) or one
+fault injected (a crash, a restart of STORM's `Manager`, or a dead agent), check the
+serialization order of every history (Adya's G0, G1, and G2 at file granularity), and
+run groups of 10 and 12 features (`results/robust_*.csv`, 10 files). `forge.py`
+(`make bench-forge`) runs 27 forged-metadata attacks against the code of rtxn (13),
+STORM (7), and Claim Plane (7) (`results/forge_matrix.csv`). `storm_scale.py` and
+`rtxn_scale.py` (`make bench-agents`) run 2 to 64 agents on STORM's `Manager` and on
+rtxn (`results/storm_scale.csv`, `rtxn_scale.csv`). `store_ablation.py`
+(`make bench-store`) runs one commit protocol on SQLite, PostgreSQL, four JSON-file
+stores, and per-agent logs, with 20 crash trials per store
+(`results/store_ablation*.csv`, 3 files). Five new test files: `tests/test_robust.py`,
+`test_forge.py`, `test_storm_scale.py`, `test_rtxn_scale.py`, and
+`test_store_ablation.py`. `scripts/update_readme.py` writes a README section for each
+benchmark and re-checks its invariants on the raw runs; `scripts/compare_results.py`
+compares the speed-dependent counts of the many-agent and store benchmarks as ratios.
+`README.md` and `ARTIFACT.md` take the paper's title (*Beyond Abort and Retry:
+Reactive Transactions for Concurrent AI Agents*). The claims table in `ARTIFACT.md`
+follows the paper's numbering (replay §5.2; ablation and robustness §5.3 and Table 2;
+pilot §5.4; overhead and the metadata store §5.5 and Figure 5) and gains rows for the
+new benchmarks; its limitations add the test oracle, process-kill crashes, rtxn's
+undetected forgeries, and the synthetic many-agent and store benchmarks. The runs use
+`rtxn/` at `ea7d03e` (the author's commit of 2026-11-15 12:17, which adds
+`rtxn/gc.py` and makes the gateway deny calls in a finished transaction; no earlier
+entry records it).
+
+Why: The author asked for an ablation; a crash test of whether rtxn keeps detecting
+stale work after recovery while STORM and the other baselines do not; a test of
+whether agents can forge metadata; an experiment on atomicity and order; a test of
+whether STORM's records become inconsistent with many parallel agents; and an
+argument for a database rather than files, building on the existing benchmark where
+possible. The robustness runs therefore change one parameter of the replay at a time;
+forgery, many agents, and the store need setups that the replay cannot express. The
+paper's §5.3 (Table 2) and §5.5 (Figure 5 (d)) report them, and §4.5 ("Why a
+database?") cites the store results.
+
+Result: The runs ran directly with Python 3.12.13 on the Apple M4, not through
+`scripts/record.py`, so `logs/runs.jsonl` does not record them: the robustness runs
+(15,719) took about 50 minutes with 8 worker processes, the many-agent runs (90)
+about 20 minutes, and the store runs (56, and 140 crash trials) 14 minutes. Only
+`make bench-forge` (27 attacks, 5 s) is recorded
+(`logs/runs/20261115T085712Z-bench-forge.log`). The result files of these benchmarks
+were last written at 19:57 on 2026-11-15. Main results, all in the README block that
+`scripts/update_readme.py` regenerates from the raw runs:
+
+* Ablation, makespan relative to serial: rtxn 0.79; without early notification
+  (= commit-time repair) 0.88; without repair (= OCC) 1.18, so kept work explains 76%
+  of the saving over OCC. Without dependency tracking 0.51, but 65.2% of the features
+  are lost; without the commit gate, 37% of the 41 runs with a semantic pair publish
+  a broken feature.
+* Crashes: with the intent record, recovery delivered all 3,404 notifications owed by
+  2,052 crashed publications; without it, 307 of 3,548 were never delivered (15% of
+  the runs). STORM's `Manager`, restarted with its caches cleared, signaled none of
+  924 stale (agent, file) pairs; with its caches kept, it missed 214 of 1,061,
+  accepted 171 stale writes, and lost 231 features.
+* Dead agent: STORM left part of its work in the shared workspace in 98% of the runs;
+  under Claim Plane, the others idled 7.4× the plan until the lease expired.
+* Order: every rtxn history was conflict serializable. 70% of STORM's runs had G1 or
+  G0; Git worktrees, the merge queue, and Claim Plane had G2 in 20–33% of theirs
+  (file granularity overstates G2).
+* k = 10 / 12: STORM had the lowest makespan (0.50 / 0.37) but idled 148% / 136% of
+  the plan and ran 8.5 / 11.3 tests per run on unfinished edits; rtxn 0.65 / 0.69,
+  10.0% and 6.5% below commit-time repair.
+* Forgery: rtxn blocked 7 and caught 2 of its 13 attacks; R5b, R6b, R7, and R9 went
+  undetected (R7 needs database write access, which the deployment denies; R9 plants
+  `os._exit(0)` on import, so the tests exit with status 0 before any test runs).
+  STORM missed 6 of 7, Claim Plane 5 of 7.
+* Many agents: with commands through STORM's `Manager`, 90–197 of the 200 files
+  disagree with its records; with shell commands, 22–132, and up to 148 shell edits
+  are lost; editor-only agents stay consistent but gave up 57 edits at N = 64. rtxn
+  lost no edit and its audit found no mismatch, but with tests its publications fell
+  from 4.2 to 0.9/s at N = 64, with 8.6 rejected commits per publication, and 56 of
+  64 agents published nothing in 10 s.
+* Store: SQLite 157 and PostgreSQL 212 commits/s at N = 64 and H = 10,000; per-agent
+  logs 1,036/s, but with 752 duplicate seqs, 25 lost updates, and 97 of 5,442
+  notifications missed. In the crash trials, SQLite, PostgreSQL, and the atomic-rename
+  JSON store recovered in all 20; a stale lock file blocked all 20, rewriting in place
+  under `flock` left 5 unreadable stores, and per-agent logs missed notifications in
+  19.
+
+The README's invariant checks report 0 violations for 24,624 replay runs, 15,719
+robustness runs, 27 attacks, 90 many-agent runs, 56 store runs and 140 crash trials,
+and 648 synthetic-workload runs; the 5,130 seed-1 normal runs equal the replay's,
+which ran before `ea7d03e`. The agent-scale invariant now reads "no lost acknowledged
+edit in STORM", which is what it checks (`lost_edits`); shell edits that bypass the
+`Manager` are counted separately. `python3 -B scripts/update_readme.py --check` and
+`scripts/compare_results.py results results` pass. `make check` passes in 131 s
+(71 tests; 9 skip under Python 3.9.6). With Python 3.12.13 and the local PostgreSQL
+18.6 (`RTXN_STORE`), the 37 tests of `test_robust`, `test_forge`, `test_storm_scale`,
+`test_rtxn_scale`, `test_store_ablation`, and `test_realbench` pass in 32 s, none
+skipped. `make repro` is not rerun.
+
+Next: commit the six scripts, five test files, and 16 CSV files, with the files of the
+previous entry; run `make repro JOBS=8` (about 4 hours; no full run has covered the
+robustness, forgery, many-agent, and store benchmarks); tag the version that the
+paper reports, record its commit and archive SHA-256 here, and replace `TAG=vX.Y.Z`
+in `ARTIFACT.md`; push and check CI. Open: R9 needs a validator that rejects a run
+with zero tests; `rtxn/validator.py:41` calls `tar.extractall` without a `filter`
+(a DeprecationWarning on Python 3.12).
+
+## 2026-11-15 06:42  CooperBench replay for the paper's Section 5; docs follow its numbering (Copilot, assisting the author)
+
+What: Not committed. Five new scripts in `bench/`: `cooperbench_base.py` caches the
+CooperBench files that the replay reads (`logs/realbench_base/`, 30 files, 9.1 MB),
+and `realbench.py`, `realbench_agents.py`, `realbench_data.py`, and
+`realbench_summary.py` replay CooperBench's gold patches under eight methods (serial,
+Git worktrees, a merge queue, Claim Plane, STORM, OCC, commit-time repair, and rtxn),
+each running its own code: STORM's `Manager` and Claim Plane's `AdmissionEngine` from
+their pinned checkouts, and rtxn's coordinator. `tests/test_realbench.py` adds 5 tests.
+The replay covers all 652 feature pairs and 374 groups of 3 to 8 features, with three
+seeds each: 24,624 runs, summarized in eleven `results/realbench_*.csv` files. New
+`make bench-cooperbench`, its steps in `make repro`, and `bash eval/setup.sh
+baselines`, which clones STORM (`6acf0b5`) and Claim Plane (`82676e5`, v0.56.3) into
+`EVAL_ROOT/baselines/`; the replay finds them through `EVAL_ROOT`.
+`scripts/update_readme.py` writes a replay section into `README.md` and re-checks the
+replay's invariants on the raw runs; `scripts/compare_results.py` treats the replay's
+`seconds` column as a timing (new case in `tests/test_compare.py`). `README.md`,
+`ARTIFACT.md`, the READMEs of `bench/`, `eval/`, `example/`, and `pilot/`, the
+`make help` texts, docstrings, and a comment in `scripts/pg_local.sh` follow the
+paper's new numbering (Figures 5 to 7, Table 2, Sections 5.1 to 5.4) and no longer
+say "Benchmark A" to "D". `.gitignore` ignores the journal of an interrupted replay
+(`results/.realbench_*.jsonl`). In the author's paper folder, `results/README.md`
+names Figures 5 to 7.
+
+Why: The author asked that Section 5 use a real benchmark instead of Benchmarks A to
+D, introduce it and the compared methods, and compare rtxn with STORM and other
+existing methods. The paper's Section 5.3 (Figures 6 and 7) now reports this replay;
+the paper no longer reports the synthetic workload (formerly Benchmark C), which stays
+in `bench/` and in `make repro`.
+
+Result: The full replay ran directly, with 8 worker processes on the Apple M4 and
+Python 3.12.13, not through `scripts/record.py`, so `logs/runs.jsonl` does not record
+it: the pair jobs took 3,303 s; the group jobs were interrupted after 281 of 1,122
+jobs and resumed from the journal, which finished the rest in 2,172 s. A spot check
+re-ran every 37th pair job and every 61st group job with the current code (576 runs):
+all 13,824 compared cells match `results/realbench_pairs.csv` and
+`realbench_groups.csv`, with `seconds` excluded. `python3 scripts/update_readme.py
+--check` prints "README.md, figures, and results are consistent"; the README block
+that it regenerates from the raw runs reports 24,624 replay runs with 0 violations
+(and 648 synthetic-workload runs with 0 violations). `make check`: 35 tests and 64
+checks pass in 122 s (Python 3.9.6, where the replay's tests leave out STORM and
+Claim Plane, which need Python 3.10); `python3.12 -B -m unittest
+tests.test_realbench`: 5 tests pass with all eight methods.
+`make check-pg` (`logs/runs/20261114T194049Z-check-pg.log`): 35 tests on PostgreSQL
+18.6, the example, and the stress cases pass in 88.7 s; the stress results equal
+`results/stress.csv`. `scripts/compare_results.py results results` and
+`make check-paper` pass. Of the changed Python files that `v0.2.3` has,
+`bench/overhead.py`, `scripts/make_figures.py`, and `tests/test_workspaces.py` keep
+the same syntax tree without docstrings, and `bench/scale.py` and `bench/workload.py`
+change only docstrings and `--help` descriptions. `rtxn/`, `agent/`, the code in
+`example/` and `pilot/`, and every committed CSV file and figure are unchanged.
+`make repro` is not rerun.
+
+Next: commit the code, `logs/realbench_base/`, and `results/realbench_*.csv`; run
+`make repro JOBS=8` (it now includes the replay, about 2 hours more); tag the version
+that the paper reports and record its commit and archive SHA-256 here; in
+`ARTIFACT.md`, replace the placeholder `TAG=vX.Y.Z` and the sentence saying the
+version is not tagged yet; push and check CI.
+
 ## 2026-11-14 18:03  Tag v0.2.3: the version that the paper reports
 
 What: Annotated tag `v0.2.3` on `b8164bb` (clean tree), not pushed yet. Since `v0.2.2`

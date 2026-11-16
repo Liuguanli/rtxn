@@ -7,27 +7,105 @@ README run the same commands and record each run in `logs/`.
 
 | Command | `make` target | Paper | Writes to `results/` |
 |---|---|---|---|
-| `python3 -B -m example all` | `make example` | Table 2, top (Section 5.1) | nothing; checks 27 expected outcomes |
-| `python3 -B -m example.stress all --out results/stress.csv` | `make stress` | Table 2, bottom (Section 5.1) | `stress.csv`; checks 37 expected outcomes |
-| `python3 -B -m bench.overhead` | `make bench-overhead` | Figure 4 (Benchmarks A and B) | `overhead_repo_size.csv`, `overhead_fanout.csv`, their `_raw` files, `machine.csv` |
-| `python3 -B -m bench.workload --seeds 3 --jobs 4` | `make bench-workload` | Figure 5 (Benchmark C) | `workload_{conflict,agents,timing,false}.csv`, `workload_raw.csv` |
-| `python3 -B -m bench.cooperbench_static` | — | Section 5.4, Limitations (static pass over CooperBench) | `cooperbench_pairs.csv`, `cooperbench_summary.csv` |
-| `python3 -B -m bench.cooperbench_gold --from-log` (new runs: see below; Docker) | — | Section 5.4, Limitations (CooperBench's tests on its clean merges) | `cooperbench_gold_{features,pairs,summary}.csv` |
+| `python3 -B -m example all` | `make example` | Section 5.1 | nothing; checks 27 expected outcomes |
+| `python3 -B -m example.stress all --out results/stress.csv` | `make stress` | Section 5.1 (stress cases) | `stress.csv`; checks 37 expected outcomes |
+| `python3 -B -m bench.overhead` | `make bench-overhead` | Section 5.5, Figure 5 (a, b) | `overhead_repo_size.csv`, `overhead_fanout.csv`, their `_raw` files, `machine.csv` |
+| `python3 -B -m bench.scale --pg URL` (needs psycopg) | `make bench-scale` | Section 5.5, Figure 5 (c) | `scale.csv`, `scale_raw.csv` |
+| `python -B -m bench.store_ablation --pg URL` (Python >= 3.10, psycopg) | `make bench-store` | Section 5.5, Figure 5 (d) (metadata store) | `store_ablation.csv`, `store_ablation_crash.csv`, `store_ablation_crash_trials.csv` |
+| `python3 -B -m bench.workload --seeds 3 --jobs 4` | `make bench-workload` | not in the paper (synthetic workload) | `workload_{conflict,agents,false,timing,deps,grid,breakdown}.csv`, `workload_raw.csv` |
+| `python3 -B -m bench.cooperbench_base` (needs the dataset and a network connection) | — | Section 5.2 (the replay's input) | nothing; caches files in `logs/realbench_base/` (committed) |
+| `python -B -m bench.realbench --workers 8` (Python >= 3.10; `bash eval/setup.sh baselines`) | `make bench-cooperbench` | Section 5.2, Figures 6 and 7 (CooperBench replay) | `realbench_pairs.csv`, `realbench_groups.csv` |
+| `python3 -B -m bench.realbench_summary` | `make bench-cooperbench` | Section 5.2, Figures 6 and 7 | `realbench_{methods,m_all,m_textual,m_semantic,m_clean,k,cdf,repo,bench}.csv` |
+| `python -B -m bench.robust --workers 8` (Python >= 3.10; baselines) | `make bench-robust` | Section 5.3, Table 2 (ablation, crashes, a dead agent, order); Section 5.2 (k = 10, 12) | `robust_{normal,ablation,crash,death,large}_raw.csv` |
+| `python3 -B -m bench.robust_summary` (after the replay) | `make bench-robust` | Section 5.3, Table 2; Section 5.2 (k = 10, 12) | `robust_{variants,crash,death,order,k}.csv`, `realbench_k_all.csv` |
+| `python -B -m bench.forge` (Python >= 3.10; baselines) | `make bench-forge` | Section 5.3, Table 2 (forged metadata) | `forge_matrix.csv` |
+| `python -B -m bench.storm_scale` and `python -B -m bench.rtxn_scale` (Python >= 3.10; baselines) | `make bench-agents` | Section 5.3 (many agents) | `storm_scale.csv`, `rtxn_scale.csv` |
+| `python3 -B -m bench.cooperbench_static` | — | Section 5 (benchmark; static pass over CooperBench) | `cooperbench_pairs.csv`, `cooperbench_summary.csv` |
+| `python3 -B -m bench.cooperbench_gold --from-log` (new runs: see below; Docker) | — | Sections 5 and 5.2 (CooperBench's tests on its clean merges; the replay's test outcomes) | `cooperbench_gold_{features,pairs,summary}.csv` |
 | `python3 -B -m bench.asyncodebench_static` | — | Section 5.4, Limitations (AsynCodeBench's dependencies) | `asyncodebench_dependencies.csv`, `asyncodebench_summary.csv` |
 
-* Benchmark A: one transaction on synthetic repositories of 1k to 64k files
-  (latency of every tool; full vs. delta dependency check). Benchmark B: 10 to
-  10,000 active transactions on 4k files, one 10-file publication. Medians of
-  five (A) or three (B) repetitions; both strategies must find the same stale
-  dependencies.
-* Benchmark C: N scripted agents under six strategies (`serial`, `naive`,
-  `occ`, `notify`, `ctr`, `reactive`; see the docstring of `workload.py`),
-  sweeping the share of true and false dependencies, the number of agents, and
-  update timing: 16 configurations x 3 seeds x 6 strategies = 288 runs. A
-  checker verifies every run (the code on `main` equals the serial result,
-  hidden acceptance tests pass, `naive` fails exactly the true dependencies,
-  `ctr` and `reactive` never restart) and the command exits with 1 on any
-  violation.
+* Overhead (`overhead.py`): one transaction on synthetic repositories of 1k to 64k
+  files (latency of every tool; full vs. delta dependency check), and 10 to 10,000
+  active transactions on 4k files with one 10-file publication. Medians of five
+  (latency) or three (dependency checks) repetitions; both checks must find the
+  same stale dependencies.
+* Concurrent agent processes (`scale.py`): 1 to 64 agent processes share one
+  gateway, a 1k-file repository, and one metadata store (SQLite, or PostgreSQL with
+  `--pg URL`), running transactions back to back while a publisher commits a 10-file
+  change every 0.5 s. It counts tool calls per second, latency, and the share of
+  call time spent on the store's write lock in an 8-s window; these counts depend on
+  the machine's speed.
+* Synthetic workload (`workload.py`, not in the paper): N scripted agents under six
+  strategies (`serial`, `naive`, `occ`, `notify`, `ctr`, `reactive`; see the
+  docstring of `workload.py`), sweeping the share of true and false dependencies,
+  the number of agents, update timing, and the number of dependent files, plus a
+  grid of dependent files by update timing: 36 configurations x 3 seeds x 6
+  strategies = 648 runs. A checker verifies every run (the code on `main` equals the
+  serial result, hidden acceptance tests pass, `naive` fails exactly the true
+  dependencies, `ctr` and `reactive` never restart) and the command exits with 1 on
+  any violation.
+* CooperBench replay (`realbench*.py`; Python >= 3.10, which STORM and Claim Plane
+  need, and `bash eval/setup.sh baselines`, which clones both at pinned commits
+  under `$EVAL_ROOT/baselines/`).
+  `cooperbench_base.py` caches, once, for each task, the files that its gold patches
+  touch at the task's pinned commit and each feature's version of them
+  (`logs/realbench_base/`, committed). `realbench.py` replays every pair of features of a task
+  (652) and up to five seeded groups of 3, 4, 6, and 8 features per task (374), with
+  three seeds each, under eight methods on each system's own code: `serial`; Git
+  worktrees (`naive`); a merge queue that also tests each merge (`mq`); Claim
+  Plane's admission engine in front of that queue (`claim`); STORM's `Manager` (its
+  `multiagent_sync` package) on one shared workspace (`storm`); and rtxn's coordinator as OCC (`occ`), as
+  commit-time repair (`ctr`), and as rtxn (`reactive`). That makes 24,624 runs. Each
+  agent replays its feature's gold patch as tool calls (begin, a read per touched
+  file, a write per hunk, a test, a commit), and CooperBench's recorded test outcomes
+  (`results/cooperbench_gold_pairs.csv`, below) decide which trees break a feature.
+  A run journal (`results/.realbench_<pairs|groups>.jsonl`, removed at the end) lets
+  an interrupted run resume. `realbench_summary.py` writes the tables and the plot
+  data, and `scripts/update_readme.py` re-checks the replay's invariants on every
+  run. With 8 workers on an Apple M4 and Python 3.12.13, the pairs took 55 min and
+  the groups 58 min.
+* Robustness (`robust.py`; Python >= 3.10 and the baselines): seed 1 of the replay's
+  1,026 jobs (652 pairs, 374 groups), changing one thing per phase. `normal` reruns
+  rtxn, STORM, the merge queue, Claim Plane, and Git worktrees (identical to the
+  replay's rows but for `seconds`) and adds an order check; `ablation` removes rtxn's
+  dependency tracking (every job) or its commit gate (the 41 jobs with a semantic
+  pair); `crash` crashes rtxn inside each run's first two publications (after the
+  intent, then after the ref update) and restarts it with recovery, or does the same
+  without the intent record, and restarts STORM's Manager after each of the first two
+  agents finishes, with the agents' caches cleared or kept; `death` stops one seeded
+  agent after half of its edits; `large` replays groups of 10 and 12 features under
+  every method with three seeds. The order check builds each run's direct
+  serialization graph at file granularity and reports Adya's G0, G1, and G2. That
+  makes 15,719 runs, about 50 min with 8 workers. `robust_summary.py` writes Table 2's
+  data (its CTR and OCC rows come from the replay's seed-1 runs) and
+  `realbench_k_all.csv` (the replay's k = 3 to 8, then k = 10 and 12).
+* Forged metadata (`forge.py`; Python >= 3.10 and the baselines; about 5 s): 27
+  attacks in which an agent forges or bypasses coordination metadata, 13 on rtxn, 7
+  on STORM, and 7 on Claim Plane, each through the interface that system gives its
+  agents and against its real code (rtxn's MCP server, gateway, hook, and validator;
+  STORM's Manager; Claim Plane's MCP server). Each row of `forge_matrix.csv` records
+  the outcome (`blocked`, `caught`, or `undetected`), what the attack requires, and
+  the lines of code that decide it; the module's docstring lists the attacks.
+* Many agents (`storm_scale.py`, `rtxn_scale.py`; Python >= 3.10 and the baselines;
+  about 10 and 8 min): 2 to 64 agents, three seeds, 10 s per run, on 200 small text
+  files, 40 of which get 80% of the edits. `storm_scale.py` drives one instance of
+  STORM's real Manager through its editor only (W1), with 20% of the steps running
+  commands through the Manager (W2), or with those commands run in the shell (W3),
+  and compares its records (versions, `last_modified_by`) with the files.
+  `rtxn_scale.py` runs W1 on rtxn's real gateway, coordinator, guard hook, and
+  validator, one OS process per agent, and audits every publication against Git
+  offline. Both count lost, duplicated, and torn edits and give-ups after 10 rejected
+  writes or commits. The agents are scripted, so these counts depend on the machine's
+  speed.
+* Metadata store (`store_ablation.py`; Python >= 3.10, and psycopg for `--pg`; about
+  14 min): one commit protocol (record reads; then check, publish, and notify in one
+  step) from 1 to 64 agent processes over SQLite, PostgreSQL, a JSON file (unlocked,
+  with a lock file, with `flock`, or also with an atomic rename), and per-agent logs,
+  with no or 10k prefilled transactions. Each client logs its calls to its own file,
+  and the checker compares every store with these logs (lost acknowledged commits,
+  duplicate sequence numbers, lost updates, missed notifications, corruption). A crash
+  test kills one of 8 processes inside a commit, 20 times per store, and checks
+  recovery. Commit rates depend on the machine.
 * Static pass over CooperBench (no test or model runs): for each of the 652
   pairs of gold feature patches in CooperBench's dataset (30 tasks, 199
   features), it takes the dataset's own `gold_conflict_report.json` verdict on
@@ -107,18 +185,33 @@ README run the same commands and record each run in `logs/`.
   container or model): of the 44 producer-consumer dependency points in the 15
   task manifests of the pinned pilot release (v0.3), 40 name disjoint producer
   and consumer files, the case of the paper's Figure 1, and 4 share a file.
-* `--quick` is a smoke test: `bench.overhead --quick` writes separate
-  `*_quick.csv` files, and `bench.workload --quick` runs one small
-  configuration and writes nothing.
+* `--quick` is a smoke test: `bench.overhead --quick` and `bench.scale --quick`
+  write separate `*_quick.csv` files, `bench.workload --quick` runs one small
+  configuration and writes nothing, and `bench.realbench --quick` replays three
+  pairs under every method and prints the result. `bench.robust --quick` (two
+  jobs under every phase but `large`), `bench.storm_scale --quick` and
+  `bench.rtxn_scale --quick` (2 and 8 agents, 1-s runs), and
+  `bench.store_ablation --quick` (under 60 s) print and write nothing.
 
 Timings depend on the machine; tool-call counts and rounds do not.
 
 ## Files
 
-* `overhead.py` – Benchmarks A and B.
-* `workload.py` – Benchmark C, its six strategies, and the outcome checker.
+* `overhead.py` – the overhead benchmark (Figure 5 a, b).
+* `scale.py` – concurrent agent processes on SQLite and PostgreSQL (Figure 5 c).
+* `store_ablation.py` – one commit protocol over database, JSON-file, and per-agent-log metadata stores (Figure 5 d).
+* `workload.py` – the synthetic workload (not in the paper), its six strategies, and the outcome checker.
+* `cooperbench_base.py` – caches the files that CooperBench's gold patches touch, at each task's pinned commit (the replay's input).
+* `realbench_data.py` – CooperBench features as replayable agent plans, and the recorded test outcomes.
+* `realbench_agents.py` – the scripted agents under each of the eight methods.
+* `realbench.py` – the CooperBench replay of pairs and groups of features (Section 5.2).
+* `realbench_summary.py` – the replay's tables and the plot data of Figures 6 and 7.
+* `robust.py` – the replay with one change: ablation, crashes and restarts, a dead agent, groups of 10 and 12, and the order check (Section 5.3).
+* `robust_summary.py` – Table 2's data and `realbench_k_all.csv`.
+* `forge.py` – the forged-metadata attacks on rtxn, STORM, and Claim Plane (Section 5.3).
+* `storm_scale.py`, `rtxn_scale.py` – 2 to 64 agents on STORM's Manager and on rtxn (Section 5.3).
 * `cooperbench_static.py` – static pass over CooperBench's gold-patch pairs.
 * `cooperbench_gold.py` – CooperBench's own tests on the clean gold-patch merges (Docker).
 * `asyncodebench_static.py` – static pass over AsynCodeBench's dependency annotations.
-* `synth.py` – synthetic repositories for Benchmarks A and B.
+* `synth.py` – synthetic repositories for the overhead and concurrent-process benchmarks.
 * `common.py` – timing, CSV output, and the machine description.

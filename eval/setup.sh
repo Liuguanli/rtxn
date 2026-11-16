@@ -5,8 +5,11 @@
 # Clones AsynCodeBench and CooperBench at pinned commits, installs their
 # Python environments, pulls a small image subset, and checks that the
 # benchmarks' test oracles work. It makes no LLM call and needs no API key.
+# Step `baselines` (also part of `all`) only clones STORM and Claim Plane at
+# pinned commits: the CooperBench replay of paper §5.3 (bench.realbench) runs
+# their code. It needs only git.
 #
-# Usage: bash eval/setup.sh [all|asyncodebench|cooperbench|verify]  (default: all)
+# Usage: bash eval/setup.sh [all|asyncodebench|cooperbench|baselines|verify]  (default: all)
 # EVAL_ROOT selects the install directory (default: ~/Projects/metamirror-eval).
 # Keep it outside Dropbox/Overleaf: it holds virtualenvs, datasets, and logs.
 set -euo pipefail
@@ -34,6 +37,13 @@ CB_IMAGES=(
   "akhatua/cooperbench-pallets-jinja:task1559 sha256:0dd982105dc8afbbee465f50796540002546c0764ca1166ff82ee015af8e58e2"
   "redis:7-alpine sha256:8da19c7399dca900c6822a1cf30f9d2285585e2c4b457ff4095b0f4500054d3f"
 )
+
+# Baselines of the CooperBench replay; bench.realbench imports their code from here.
+BASE_DIR="$EVAL_ROOT/baselines"
+STORM_URL="https://github.com/RISE-X-Lab/STORM.git"
+STORM_SHA="6acf0b5662c5451b26edebeb4063f68d329c86ae"
+CLAIM_URL="https://github.com/SkeinRank/claim-plane.git"
+CLAIM_SHA="82676e587d77731aa784b447a8ce4392a5b84304"
 
 log() { printf '[eval-setup] %s\n' "$*"; }
 die() {
@@ -99,6 +109,13 @@ setup_cooperbench() {
   done
 }
 
+setup_baselines() {
+  mkdir -p "$BASE_DIR"
+  checkout_pinned "$STORM_URL" "$BASE_DIR/STORM" "$STORM_SHA"
+  checkout_pinned "$CLAIM_URL" "$BASE_DIR/claim-plane" "$CLAIM_SHA"
+  log "baselines: STORM and Claim Plane pinned in $BASE_DIR"
+}
+
 # Runs a CooperBench dataset check on one task; every feature must report OK.
 check_oracle() {
   local script="$1" logfile="$2"
@@ -129,17 +146,23 @@ verify() {
 
 main() {
   local step="${1:-all}"
+  if [[ "$step" == baselines ]]; then
+    command -v git >/dev/null 2>&1 || die "missing command: git"
+    setup_baselines
+    return
+  fi
   preflight
   case "$step" in
   all)
     setup_asyncodebench
     setup_cooperbench
+    setup_baselines
     verify
     ;;
   asyncodebench) setup_asyncodebench ;;
   cooperbench) setup_cooperbench ;;
   verify) verify ;;
-  *) die "usage: $0 [all|asyncodebench|cooperbench|verify]" ;;
+  *) die "usage: $0 [all|asyncodebench|cooperbench|baselines|verify]" ;;
   esac
 }
 

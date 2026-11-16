@@ -1,4 +1,4 @@
-# Code example and stress cases (paper Section 5.1, Table 2)
+# Code example and stress cases (paper Section 5.1)
 
 Two coding agents start from Git snapshot S0. Agent A changes `get_user(id)` to
 `get_user(id, tenant_id)` and publishes S1, while agent B builds `service.py` on the
@@ -24,7 +24,7 @@ make example                         # all six modes, recorded in logs/
 | `recovery` | Crashes around the atomic publication point | Crash before the ref CAS: recovery redoes it. Crash after the CAS: metadata rolled forward. Recovery is idempotent |
 | `phantom` | Predicate (search) dependency | B publishes a new caller first; A's earlier `search("get_user(")` result is stale; A migrates the new caller and publishes |
 
-## Stress cases (paper Table 2, bottom)
+## Stress cases (paper Section 5.1)
 
 Each case changes one condition of the code example:
 

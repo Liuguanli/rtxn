@@ -1,4 +1,4 @@
-# LLM pilot (paper Section 5.4, Table 3)
+# LLM pilot (paper Section 5.4, Table 2)
 
 Can an off-the-shelf coding agent work through rtxn's tools, and what does it do
 when its reads go stale? The pilot is small: one model (Claude Haiku 4.5), one
@@ -74,7 +74,7 @@ not deterministic, so new sessions do not repeat the recorded counts.
 * `results/pilot_runs.csv`: one row per run, with correctness, B's tool calls,
   denials, stale and rejected commits, rewritten files, model requests, tokens, AI
   credits, and active time, plus the run's settings and a `problems` column;
-* `results/pilot.csv`: mean and range per pair and strategy (paper Table 3);
+* `results/pilot.csv`: mean and range per pair and strategy (paper Table 2);
 * `results/pilot_traces.md`: agent B's tool calls in every run.
 
 Every number comes from the recorded logs: the proxy's JSON-RPC log

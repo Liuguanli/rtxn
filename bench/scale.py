@@ -1,4 +1,4 @@
-"""Benchmark D: concurrent agent processes on one gateway and metadata store.
+"""Concurrent agent processes on one gateway and metadata store (paper Fig. 5c, d).
 
     python3 -B -m bench.scale [--quick] [--pg URL] [--reps N]
 
@@ -10,7 +10,7 @@ for notifications, refresh if any arrived, and abort. A publisher process
 commits a 10-file change through the coordinator every 0.5 s (validation, ref
 CAS, notification of affected transactions), so agents are notified and
 refresh while they work. Agents abort rather than commit: publication is
-bounded by validation, which Benchmark A measures; this benchmark loads the
+bounded by validation, which bench.overhead measures; this benchmark loads the
 path that every tool call takes.
 
 Per backend and K we report completed tool calls per second, per-call latency,
@@ -66,7 +66,7 @@ def llm_pace(path: str) -> float:
     """Tool calls per second of an LLM agent: the pilot's pace (paper Section 5.4).
 
     Agent B's calls over its active session time, summed over every run in
-    ``results/pilot_runs.csv``. The figures compare Benchmark D's throughput with
+    ``results/pilot_runs.csv``. The figures compare this benchmark's throughput with
     K agents calling at this pace.
     """
     with open(path, newline="", encoding="utf-8") as handle:
@@ -323,7 +323,7 @@ def _version(backend: str, url: str) -> str:
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
-    parser = argparse.ArgumentParser(description="Benchmark D: concurrent agent processes")
+    parser = argparse.ArgumentParser(description="Concurrent agent processes")
     parser.add_argument("--quick", action="store_true", help="K in (1, 4), short windows")
     parser.add_argument("--pg", default="", help="PostgreSQL base URL (default: SQLite only)")
     parser.add_argument("--reps", type=int, default=0, help="repetitions per point")

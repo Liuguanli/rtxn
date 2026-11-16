@@ -4,19 +4,22 @@ This folder prepares the larger study that Section 5.4 of the paper names under
 Limitations. **No agent has been run on these benchmarks, and there are no results
 here.** The scripted-agent experiments of Section 5 are in
 [`../example`](../example/) and [`../bench`](../bench/) (see
-[`bench/README.md`](../bench/README.md)); the small LLM pilot of Section 5.4
-(Table 3) is in [`../pilot`](../pilot/), with its sessions in
-[`../logs/pilot`](../logs/pilot/).
+[`bench/README.md`](../bench/README.md)), including the CooperBench replay of
+Section 5.3, which runs the code of two baselines that `setup.sh` also pins; the
+small LLM pilot of Section 5.4 (Table 2) is in [`../pilot`](../pilot/), with its
+sessions in [`../logs/pilot`](../logs/pilot/).
 
 `setup.sh` installs both benchmarks into `EVAL_ROOT` (default
 `~/Projects/metamirror-eval`). That directory is outside Dropbox/Overleaf because
-it holds virtualenvs, datasets, and logs. The Docker images take about 6.6 GB.
-The script makes no LLM call and needs no API key. Every step can be rerun, and
-it never moves an existing checkout to another commit.
+it holds virtualenvs, datasets, and logs. The script also clones the replay's
+baselines, STORM and Claim Plane, into `EVAL_ROOT/baselines`. The Docker images
+take about 6.6 GB. The script makes no LLM call and needs no API key. Every step
+can be rerun, and it never moves an existing checkout to another commit.
 
 ```bash
-bash eval/setup.sh          # clone, install, pull images, then verify (about 1.5 min once installed)
-bash eval/setup.sh verify   # only re-check an existing installation
+bash eval/setup.sh            # clone, install, pull images, then verify (about 1.5 min once installed)
+bash eval/setup.sh verify     # only re-check an existing installation
+bash eval/setup.sh baselines  # only clone STORM and Claim Plane (needs only git), for make bench-cooperbench
 ```
 
 You need git, uv, and a running Docker. AsynCodeBench needs exactly Python
@@ -31,6 +34,8 @@ arm64-native.
 | AsynCodeBench | <https://github.com/KaituoZhang/AsynCodeBench> | `2a639b0` (v0.4.2, 2026-10-04; task release v0.3) |
 | OpenHands software-agent-sdk | fetched by AsynCodeBench's `scripts/setup_evaluation.sh` | `9442843` |
 | CooperBench | <https://github.com/cooperbench/CooperBench> | `63b9d44` (2026-09-14) |
+| STORM (replay baseline; its `multiagent_sync` package) | <https://github.com/RISE-X-Lab/STORM> | `6acf0b5` (2026-10-15) |
+| Claim Plane (replay baseline; its `src/`) | <https://github.com/SkeinRank/claim-plane> | `82676e5` (v0.56.3, 2026-09-17) |
 
 | Image | Digest | Used by |
 |---|---|---|

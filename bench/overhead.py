@@ -1,4 +1,4 @@
-"""Benchmarks A and B: gateway overhead vs repository size; publication fan-out.
+"""Gateway overhead vs repository size (A) and publication fan-out (B); paper Fig. 5a, b.
 
     python3 -B -m bench.overhead [--quick]
 

@@ -5,15 +5,17 @@
 # [tool.uv]
 # exclude-newer = "2026-11-01T00:00:00Z"
 # ///
-"""Draw the README figures from results/; they mirror the paper's Figures 4 and 5.
+"""Draw the README figures from results/.
 
     uv run --script scripts/make_figures.py        (or: make figures)
 
-Writes figures/overhead.png and figures/scale.png (Figure 4), figures/workload.png
-and figures/dependents.png (Figure 5), plus figures/manifest.json
+Writes figures/overhead.png and figures/scale.png (the data of the paper's Figure 5),
+figures/workload.png and figures/dependents.png (the synthetic workload, which the paper
+does not report), plus figures/manifest.json
 with the SHA-256 of every input CSV and output PNG, which lets
 ``scripts/update_readme.py --check`` detect stale figures without matplotlib.
-The paper draws the same data with pgfplots, so the two never disagree on values.
+The paper draws Figure 5 from the same data with pgfplots, so the two never disagree on
+values.
 """
 from __future__ import annotations
 
@@ -87,7 +89,7 @@ def import_repo() -> None:
 
 
 def workload_setup() -> Tuple[int, object]:
-    """Number of seeds in the raw results and the default configuration of Benchmark C."""
+    """Number of seeds in the raw results and the default configuration of bench.workload."""
     import_repo()
     from bench.workload import BASE
 

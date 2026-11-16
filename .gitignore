@@ -12,5 +12,10 @@ __pycache__/
 *_quick.csv
 build/
 
+# Journals of an interrupted CooperBench replay or robustness run (bench.realbench and
+# bench.robust resume from them)
+results/.realbench_*.jsonl
+results/.robust_*.jsonl
+
 # Machine-local settings (e.g. PAPER_DIR for `make sync-paper`)
 local.mk

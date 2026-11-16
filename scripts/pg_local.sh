@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# A throwaway local PostgreSQL server for Benchmark D and `make check-pg`.
+# A throwaway local PostgreSQL server for `make bench-scale` and `make check-pg`.
 #
 #   scripts/pg_local.sh start   # initdb (first time) and start; prints the URL
 #   scripts/pg_local.sh url     # the URL if the server runs, else nothing

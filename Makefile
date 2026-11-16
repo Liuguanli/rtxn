@@ -5,12 +5,17 @@ JOBS   ?= 4
 SEEDS  ?= 3
 PILOT  ?= core
 REPRO  ?= build/repro
-# PostgreSQL store (Benchmark D, check-pg): URL of a running server and a Python with psycopg 3.
+# PostgreSQL store (bench-scale, check-pg): URL of a running server and a Python with psycopg 3.
 PG_URL ?= $(shell scripts/pg_local.sh url)
 PG_PY  := $(UV) run --no-project --python $(shell command -v $(PYTHON)) --with 'psycopg[binary]==3.2.13' python
-# Benchmark checkouts (CooperBench, AsynCodeBench) that eval/setup.sh installs.
+# Benchmark checkouts (CooperBench, AsynCodeBench) and the baselines of the CooperBench
+# replay (STORM, Claim Plane) that eval/setup.sh installs.
 EVAL_ROOT ?= $(HOME)/Projects/metamirror-eval
 export EVAL_ROOT
+# The CooperBench replay imports STORM and Claim Plane, which need Python 3.10 or later.
+REPLAY_PY ?= $(UV) run --no-project --python 3.12 python
+# bench-store: the same Python, with psycopg for its PostgreSQL store.
+STORE_PY ?= $(UV) run --no-project --python 3.12 --with 'psycopg[binary]==3.2.13' python
 # Machine-local settings such as PAPER_DIR (git-ignored).
 -include local.mk
 
@@ -22,13 +27,16 @@ NEED_PAPER_DIR = @test -n "$(PAPER_DIR)" || { echo "set PAPER_DIR, e.g. in local
 NEED_PG_URL = @test -n "$(PG_URL)" || { echo "no PostgreSQL server: run make pg-start, or set PG_URL" >&2; exit 2; }
 NEED_EVAL = @test -d "$(EVAL_ROOT)/CooperBench/dataset" && test -d "$(EVAL_ROOT)/AsynCodeBench/manifests" || \
 	{ echo "no CooperBench or AsynCodeBench checkout in $(EVAL_ROOT): run bash eval/setup.sh" >&2; exit 2; }
+NEED_BASELINES = @test -d "$(EVAL_ROOT)/baselines/STORM" && test -d "$(EVAL_ROOT)/baselines/claim-plane" || \
+	{ echo "no STORM or Claim Plane checkout in $(EVAL_ROOT)/baselines: run bash eval/setup.sh baselines" >&2; exit 2; }
 
-.PHONY: help check test example stress smoke bench-overhead bench-workload bench-scale bench \
-	figures check-readme repro sync-paper check-paper clean pilot pilot-summary \
-	pg-start pg-stop check-pg
+.PHONY: help check test example stress smoke bench-overhead bench-workload bench-scale \
+	bench-cooperbench bench-robust bench-forge bench-agents bench-store bench figures \
+	check-readme repro sync-paper check-paper clean pilot pilot-summary pg-start pg-stop \
+	check-pg
 
 help: ## List the targets
-	@grep -hE '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-15s %s\n", $$1, $$2}'
+	@grep -hE '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-18s %s\n", $$1, $$2}'
 
 check: test smoke check-readme ## What CI runs: tests, smoke benchmarks, README check, example, stress cases
 	$(PYTHON) -B -m example all
@@ -37,10 +45,10 @@ check: test smoke check-readme ## What CI runs: tests, smoke benchmarks, README 
 test: ## Unit and end-to-end tests (standard-library unittest)
 	$(PYTHON) -B -m unittest discover -s tests -t .
 
-example: ## Code example, 6 modes and 27 checks (paper Table 2); recorded in logs/
+example: ## Code example, 6 modes and 27 checks (paper §5.1); recorded in logs/
 	$(RECORD) --name example -- $(PYTHON) -B -m example all
 
-stress: ## Stress cases, 37 checks (paper Table 2, bottom) -> results/stress.csv; recorded
+stress: ## Stress cases, 37 checks (paper §5.1) -> results/stress.csv; recorded
 	$(RECORD) --name stress --outputs results/stress.csv -- \
 		$(PYTHON) -B -m example.stress all --out results/stress.csv
 
@@ -48,20 +56,51 @@ smoke: ## Small benchmark configurations (SQLite only); writes only git-ignored 
 	$(PYTHON) -B -m bench.overhead --quick && $(PYTHON) -B -m bench.workload --quick
 	$(PYTHON) -B -m bench.scale --quick
 
-bench-overhead: ## Benchmarks A and B -> results/overhead_*.csv (paper Fig. 4); recorded
+bench-overhead: ## Overhead vs repository size and fan-out -> results/overhead_*.csv (paper Fig. 5a, b); recorded
 	$(RECORD) --name bench-overhead --outputs $(RESULTS) -- \
 		$(PYTHON) -B -m bench.overhead
 
-bench-workload: ## Benchmark C -> results/workload_*.csv (paper Fig. 5); recorded
+bench-workload: ## Synthetic six-strategy workload -> results/workload_*.csv (not in the paper); recorded
 	$(RECORD) --name bench-workload --outputs $(RESULTS) -- \
 		$(PYTHON) -B -m bench.workload --seeds $(SEEDS) --jobs $(JOBS)
 
-bench-scale: ## Benchmark D, concurrent agents on SQLite and PostgreSQL -> results/scale*.csv; recorded
+bench-scale: ## Concurrent agents on SQLite and PostgreSQL -> results/scale*.csv (paper Fig. 5c); recorded
 	$(NEED_PG_URL)
 	$(RECORD) --name bench-scale --outputs $(RESULTS) -- \
 		$(PG_PY) -B -m bench.scale --pg '$(PG_URL)'
 
-bench: bench-overhead bench-workload bench-scale ## All benchmarks (overwrites the committed results)
+bench-cooperbench: ## CooperBench replay, 8 methods -> results/realbench_*.csv (paper §5.2, Figs. 6, 7; ~2 h with JOBS=8); recorded
+	$(NEED_BASELINES)
+	$(RECORD) --name bench-cooperbench --outputs $(RESULTS) -- \
+		$(REPLAY_PY) -B -m bench.realbench --workers $(JOBS)
+	$(RECORD) --name bench-cooperbench-summary --outputs $(RESULTS) -- \
+		$(PYTHON) -B -m bench.realbench_summary
+
+bench-robust: ## Replay with one change: ablation, crashes, a dead agent, order check, k = 10, 12 -> results/robust_*.csv (paper §5.3, Table 2; ~50 min with JOBS=8; after bench-cooperbench); recorded
+	$(NEED_BASELINES)
+	$(RECORD) --name bench-robust --outputs $(RESULTS) -- \
+		$(REPLAY_PY) -B -m bench.robust --workers $(JOBS)
+	$(RECORD) --name bench-robust-summary --outputs $(RESULTS) -- \
+		$(PYTHON) -B -m bench.robust_summary
+
+bench-forge: ## 27 forged-metadata attacks on rtxn, STORM, and Claim Plane -> results/forge_matrix.csv (paper §5.3, Table 2; 5 s); recorded
+	$(NEED_BASELINES)
+	$(RECORD) --name bench-forge --outputs $(RESULTS) -- \
+		$(REPLAY_PY) -B -m bench.forge
+
+bench-agents: ## 2 to 64 agents on STORM's Manager and on rtxn -> results/storm_scale.csv, rtxn_scale.csv (paper §5.3; ~20 min); recorded
+	$(NEED_BASELINES)
+	$(RECORD) --name bench-agents-storm --outputs $(RESULTS) -- \
+		$(REPLAY_PY) -B -m bench.storm_scale
+	$(RECORD) --name bench-agents-rtxn --outputs $(RESULTS) -- \
+		$(REPLAY_PY) -B -m bench.rtxn_scale
+
+bench-store: ## One commit protocol on SQLite, PostgreSQL, JSON files, and per-agent logs -> results/store_ablation*.csv (paper §5.5, Fig. 5d; 14 min); recorded
+	$(NEED_PG_URL)
+	$(RECORD) --name bench-store --outputs $(RESULTS) -- \
+		$(STORE_PY) -B -m bench.store_ablation --pg '$(PG_URL)'
+
+bench: bench-overhead bench-workload bench-scale bench-cooperbench bench-robust bench-forge bench-agents bench-store ## All benchmarks, in this order (overwrites the committed results)
 
 pg-start: ## Start a throwaway local PostgreSQL server (scripts/pg_local.sh); prints PG_URL
 	scripts/pg_local.sh start
@@ -76,26 +115,43 @@ check-pg: ## Tests, example, and stress cases on PostgreSQL; stress must equal S
 pilot: ## LLM pilot, PILOT=core|occ|adversarial|all (Copilot CLI; costs AI credits; not in check)
 	$(RECORD) --name pilot-$(PILOT) -- $(PYTHON) -B -m pilot.run --set $(PILOT)
 
-pilot-summary: ## results/pilot*.csv, pilot_traces.md (paper Table 3), from logs/pilot/
+pilot-summary: ## results/pilot*.csv, pilot_traces.md (paper §5.4), from logs/pilot/
 	$(PYTHON) -B -m pilot.summarize
 
 figures: ## figures/*.png and the README results block, from results/
 	$(UV) run --script scripts/make_figures.py
 	$(PYTHON) scripts/update_readme.py
 
-check-readme: ## Fail if the README results block is stale; re-checks all Benchmark C runs
+check-readme: ## Fail if the README results block is stale; re-checks the synthetic-workload runs and the invariants of the replay, robustness, forgery, many-agent, and store benchmarks
 	$(PYTHON) scripts/update_readme.py --check
 
-repro: ## Re-run all but new pilot sessions and container test runs in $(REPRO); compare with results/ (needs PostgreSQL, eval/setup.sh)
+repro: ## Re-run all but new pilot sessions and container test runs in $(REPRO); compare with results/ (needs PostgreSQL, eval/setup.sh incl. baselines)
 	$(NEED_PG_URL)
 	$(NEED_EVAL)
+	$(NEED_BASELINES)
 	rm -rf $(REPRO) && mkdir -p $(REPRO)/results $(REPRO)/logs
 	rsync -a --exclude __pycache__ $(CODE) $(REPRO)/
-	rsync -a logs/pilot logs/cooperbench_gold $(REPRO)/logs/
+	rsync -a logs/pilot logs/cooperbench_gold logs/realbench_base $(REPRO)/logs/
 	$(RECORD) --name repro-cooperbench-static --cwd $(REPRO) --outputs '$(REPRO)/results/cooperbench_*.csv' -- \
 		$(PYTHON) -B -m bench.cooperbench_static
 	$(RECORD) --name repro-cooperbench-gold --cwd $(REPRO) --outputs '$(REPRO)/results/cooperbench_gold_*.csv' -- \
 		$(PYTHON) -B -m bench.cooperbench_gold --from-log
+	$(RECORD) --name repro-cooperbench-replay --cwd $(REPRO) --outputs '$(REPRO)/results/realbench_*.csv' -- \
+		$(REPLAY_PY) -B -m bench.realbench --workers $(JOBS)
+	$(RECORD) --name repro-cooperbench-summary --cwd $(REPRO) --outputs '$(REPRO)/results/realbench_*.csv' -- \
+		$(PYTHON) -B -m bench.realbench_summary
+	$(RECORD) --name repro-robust --cwd $(REPRO) --outputs '$(REPRO)/results/robust_*.csv' -- \
+		$(REPLAY_PY) -B -m bench.robust --workers $(JOBS)
+	$(RECORD) --name repro-robust-summary --cwd $(REPRO) --outputs '$(REPRO)/results/*.csv' -- \
+		$(PYTHON) -B -m bench.robust_summary
+	$(RECORD) --name repro-forge --cwd $(REPRO) --outputs '$(REPRO)/results/forge_matrix.csv' -- \
+		$(REPLAY_PY) -B -m bench.forge
+	$(RECORD) --name repro-agents-storm --cwd $(REPRO) --outputs '$(REPRO)/results/storm_scale.csv' -- \
+		$(REPLAY_PY) -B -m bench.storm_scale
+	$(RECORD) --name repro-agents-rtxn --cwd $(REPRO) --outputs '$(REPRO)/results/rtxn_scale.csv' -- \
+		$(REPLAY_PY) -B -m bench.rtxn_scale
+	$(RECORD) --name repro-store --cwd $(REPRO) --outputs '$(REPRO)/results/store_ablation*.csv' -- \
+		$(STORE_PY) -B -m bench.store_ablation --pg '$(PG_URL)'
 	$(RECORD) --name repro-asyncodebench-static --cwd $(REPRO) --outputs '$(REPRO)/results/asyncodebench_*.csv' -- \
 		$(PYTHON) -B -m bench.asyncodebench_static
 	$(RECORD) --name repro-example --cwd $(REPRO) -- $(PYTHON) -B -m example all
