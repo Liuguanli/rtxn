@@ -174,3 +174,43 @@ class Profile(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class BarrierHook(unittest.TestCase):
+    """``pilot.barrier_hook``: the cell's own hook runs first; then only the consumer is
+    held, right after its first write of the watched file, until the release mark."""
+
+    def run_hook(self, marks: str, ws: str, agent: str, inner: List[str]) -> dict:
+        import io
+        from unittest.mock import patch
+
+        from pilot import barrier_hook
+        out = io.StringIO()
+        with patch.dict(os.environ, {"RTXN_AGENT": agent}), \
+                patch("sys.stdin", io.StringIO('{"toolName": "create"}')), patch("sys.stdout", out):
+            barrier_hook.main(["--marks", marks, "--consumer", "B", "--watch", "analysis.md",
+                               "--workspace", ws, "--hold", "30", "--", *inner])
+        return json.loads(out.getvalue())
+
+    def test_the_consumer_is_held_after_its_first_write_until_released(self) -> None:
+        from pilot.barrier_hook import OBSERVED, RELEASED, mark
+        inner = [sys.executable, "-c", 'import sys; sys.stdin.read(); print(\'{"x": 1}\')']
+        with tempfile.TemporaryDirectory() as tmp:
+            marks, ws = os.path.join(tmp, "marks"), os.path.join(tmp, "ws")
+            os.makedirs(ws)
+            self.assertEqual(self.run_hook(marks, ws, "B", inner), {"x": 1})  # nothing written
+            self.assertFalse(os.path.exists(os.path.join(marks, OBSERVED)))
+            with open(os.path.join(ws, "analysis.md"), "w") as handle:
+                handle.write("Total sales: $300\n")
+            self.assertEqual(self.run_hook(marks, ws, "A", inner), {"x": 1})  # not the consumer
+            self.assertFalse(os.path.exists(os.path.join(marks, OBSERVED)))
+            with ThreadPoolExecutor(1) as pool:
+                held = pool.submit(self.run_hook, marks, ws, "B", inner)
+                time.sleep(1.0)
+                self.assertTrue(os.path.exists(os.path.join(marks, OBSERVED)))
+                self.assertFalse(held.done())
+                mark(marks, RELEASED, "A")
+                self.assertEqual(held.result(timeout=10), {"x": 1})
+            start = time.time()
+            self.run_hook(marks, ws, "B", inner)  # held once only
+            self.assertLess(time.time() - start, 5)

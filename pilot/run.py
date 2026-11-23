@@ -25,7 +25,7 @@ import subprocess
 import sys
 import time
 from dataclasses import dataclass
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 from rtxn.agent_config import AgentConfig, write_agent_config
 from rtxn.coordinator import CTR, OCC, REACTIVE
@@ -189,8 +189,9 @@ def _copy(src: str, dest: str) -> None:
             handle.write(text)
 
 
-def _session_events(src: str, dest: str) -> None:
-    """Keep the persistent session events plus the configuration events."""
+def _session_events(src: str, dest: str, keep: Tuple[str, ...] = ("rtxn",)) -> None:
+    """Keep the persistent session events plus the configuration events; of the MCP
+    servers, only those named in ``keep`` (the others: their status only)."""
     if not os.path.exists(src):
         return
     kept = []
@@ -206,9 +207,9 @@ def _session_events(src: str, dest: str) -> None:
             if kind == "session.mcp_servers_loaded":  # other servers: disabled, unnamed
                 servers = event["data"].get("servers", [])
                 event["data"] = {
-                    "servers": [s for s in servers if s.get("name") == "rtxn"],
+                    "servers": [s for s in servers if s.get("name") in keep],
                     "others": sorted({s.get("status", "?") for s in servers
-                                      if s.get("name") != "rtxn"})}
+                                      if s.get("name") not in keep})}
             if kind == "session.usage_checkpoint":
                 event["data"] = _checkpoint(event["data"])
             kept.append(json.dumps(event, ensure_ascii=False))
