@@ -110,12 +110,26 @@ class Session:
         """The agent's private tentative workspace (a Git worktree it may write)."""
         return self._row()["workspace"]
 
+    @property
+    def snapshot(self) -> str:
+        """The commit the open transaction reads from."""
+        return self._row()["snapshot"]
+
+    def writes(self) -> List[Tuple[str, str]]:
+        """The open transaction's tentative writes as (path, blob) pairs."""
+        return self._writes()
+
     # ----------------------------------------------------------------- tools
-    def begin(self, task: str) -> str:
+    def begin(self, task: str, workspace: Optional[str] = None) -> str:
+        """Open a transaction on the current main.
+
+        ``workspace`` reuses an existing worktree instead of creating one (an agent
+        product whose working directory is fixed); it is reset to the new snapshot.
+        """
         if self.txn is not None:
             raise ProtocolError(f"{self.txn} is still open")
         self.tool_calls += 1
-        env = self.env
+        env, reuse = self.env, workspace is not None
         with env.store.tx() as c:
             # Snapshot and registration are atomic with respect to publications: a commit
             # published after this point sees the transaction when it notifies dependents.
@@ -126,10 +140,14 @@ class Session:
             while c.execute("SELECT 1 FROM txn WHERE id=?", (f"{self.agent}{n}",)).fetchone():
                 n += 1
             txn = f"{self.agent}{n}"
-            workspace = os.path.join(env.ws_root, txn)
+            workspace = workspace or os.path.join(env.ws_root, txn)
             c.execute("INSERT INTO txn(id, agent, task, snapshot, state, workspace) "
                       "VALUES (?,?,?,?, 'ACTIVE', ?)", (txn, self.agent, task, main, workspace))
-        env.add_workspace(workspace, main)
+        if reuse:
+            git(["checkout", "-q", "--detach", "--force", main], cwd=workspace)
+            git(["clean", "-q", "-fd"], cwd=workspace)  # ignored files are kept
+        else:
+            env.add_workspace(workspace, main)
         self.txn = txn
         self._record(f"begin(task={task})", f"{txn} @ {env.labels.name(main)}")
         return txn
@@ -186,6 +204,42 @@ class Session:
         self._put(path, content.replace(old, new, 1))
         self.lines_written += _lines(new)
         self._record(call, f"~{_lines(new)} line(s) (tentative)")
+
+    def capture(self, path: str, content: str) -> bool:
+        """Adopt an edit the agent made directly in its workspace (agent-product hooks).
+
+        Returns whether ``path`` is now a tentative write; content equal to the
+        snapshot version drops the write.
+        """
+        call = f"capture({path})"
+        self._admit(call, path, write=True)
+        repo, own = self.env.repo, self._own_blob(path)
+        blob = repo.put_blob(content)
+        if blob == own:
+            return True
+        base = repo.blob_at(self._row()["snapshot"], path)
+        with self.env.store.tx() as c:
+            if blob == base:
+                c.execute("DELETE FROM write_set WHERE txn=? AND path=?", (self.txn, path))
+            else:
+                c.execute("INSERT INTO write_set(txn, path, base_blob, new_blob, conflict) "
+                          "VALUES (?,?,?,?,0) ON CONFLICT(txn, path) DO UPDATE SET "
+                          "new_blob=excluded.new_blob, conflict=0",
+                          (self.txn, path, base, blob))
+        if blob == base:
+            self._record(call, "back to the snapshot version (no tentative write)")
+            return False
+        self.lines_written += _lines(content)
+        self._record(call, f"{_lines(content)} lines (tentative)")
+        return True
+
+    def discard(self, path: str) -> None:
+        """Drop the tentative write of ``path`` (the agent deleted a file it created)."""
+        call = f"discard({path})"
+        self._admit(call, path, write=True)
+        with self.env.store.tx() as c:
+            c.execute("DELETE FROM write_set WHERE txn=? AND path=?", (self.txn, path))
+        self._record(call, "tentative write dropped")
 
     def notifications(self) -> List[Delta]:
         self._admit("notifications()", None, write=False)
