@@ -130,7 +130,7 @@ compare (in `realbench_pairs.csv`, `realbench_groups.csv`, and the
 `robust_*_raw.csv` files, only the `seconds` column may change; the counts in
 `storm_scale.csv`, `rtxn_scale.csv`, and `store_ablation*.csv` depend on speed) and
 `git checkout results/` to restore.
-[`README.md`](README.md#results) shows the tables generated from `results/`.
+[`EXPERIMENTS.md`](EXPERIMENTS.md#generated-results) shows the tables generated from `results/`.
 
 ## The fixed agent profile
 

@@ -38,7 +38,7 @@ NEED_BASELINES = @test -d "$(EVAL_ROOT)/baselines/STORM" && test -d "$(EVAL_ROOT
 help: ## List the targets
 	@grep -hE '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-18s %s\n", $$1, $$2}'
 
-check: test smoke check-readme ## What CI runs: tests, smoke benchmarks, README check, example, stress cases
+check: test smoke check-readme ## What CI runs: tests, smoke benchmarks, results check (EXPERIMENTS.md, figures), example, stress cases
 	$(PYTHON) -B -m example all
 	$(PYTHON) -B -m example.stress all
 
@@ -118,11 +118,11 @@ pilot: ## LLM pilot, PILOT=core|occ|adversarial|all (Copilot CLI; costs AI credi
 pilot-summary: ## results/pilot*.csv, pilot_traces.md (paper §5.4), from logs/pilot/
 	$(PYTHON) -B -m pilot.summarize
 
-figures: ## figures/*.png and the README results block, from results/
+figures: ## figures/*.png and the generated results in EXPERIMENTS.md, from results/
 	$(UV) run --script scripts/make_figures.py
 	$(PYTHON) scripts/update_readme.py
 
-check-readme: ## Fail if the README results block is stale; re-checks the synthetic-workload runs and the invariants of the replay, robustness, forgery, many-agent, and store benchmarks
+check-readme: ## Fail if the generated results in EXPERIMENTS.md are stale; re-checks the synthetic-workload runs and the invariants of the replay, robustness, forgery, many-agent, and store benchmarks
 	$(PYTHON) scripts/update_readme.py --check
 
 repro: ## Re-run all but new LLM sessions and container test runs in $(REPRO); compare with results/ (needs PostgreSQL, eval/setup.sh incl. baselines)

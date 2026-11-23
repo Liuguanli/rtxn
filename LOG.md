@@ -12,6 +12,37 @@ Result:   numbers and verdict; links to logs/runs/... and the report
 Next:     follow-up or open question
 ```
 
+## 2026-11-23 22:59  README split: key results in README.md, every experiment in EXPERIMENTS.md (Copilot, assisting the author)
+
+What: Not committed. `README.md` (780 → 337 lines) now gives the motivation (Figure 1),
+the design (record, notify, admit, collect; the architecture; the store's rows in one
+recorded Figure 1 run, `logs/fig1/claude-opus-5.5/rtxn-r1/`), how rtxn attaches to the
+Copilot CLI by hooks, and the key results of the live runs, the replay, and the robustness
+runs. `EXPERIMENTS.md` holds every experiment: the live runs (Figure 1 under five methods,
+the CooperBench pair, the earlier hooks pilot of 2026-11-21, and hook coverage), the
+generated results, the reproduction table, provenance, the sync workflow, and the full
+limitations. `scripts/update_readme.py` now writes its block into `EXPERIMENTS.md`; the
+transaction loop moved to `rtxn/README.md`. `make repro` now copies `logs/native`,
+`logs/cooper`, and `logs/fig1` and reruns their summaries, and `scripts/compare_results.py`
+keys their tables by model, so the six live-run CSV files in `results/` no longer fail the
+comparison as missing.
+
+Why: The author asked for a shorter README with layers: the motivation first, then the
+core design, then the experiments that show rtxn's advantage and its integration with
+Copilot, with every experiment in a separate file.
+
+Result: `python3 -B scripts/update_readme.py --check` prints "EXPERIMENTS.md, figures, and
+results are consistent". The only change to the generated text is in the replay's scope,
+which no longer says that no LLM agent has run on CooperBench. Run in a scratch copy as
+`make repro` runs them, the three live-run summaries match the committed CSV files (6
+files, 6,924 cells, 0 mismatches; the traces are byte-identical). The hook coverage that the
+paper's §5.2 cites was recounted from the logs: 120 sessions, 3,198 successful tool calls,
+3,198 post hooks. `make test`: 89 tests OK, 9 skipped. The reproduction paragraph now
+names the last full reproduction (2026-11-17, `01251c5`) instead of the one of 2026-11-14.
+
+Next: a full `make repro` that includes the live runs' steps. The live runs themselves are
+recorded in the entry below.
+
 ## 2026-11-22 22:28  Live runs in the GitHub Copilot CLI: hooks pilot, CooperBench pair, and Figure 1 (Copilot, assisting the author; written on 2026-11-23)
 
 What: Two stock GitHub Copilot CLI 1.0.107 sessions at a time, with the product's own

@@ -84,7 +84,7 @@ profile: the tools offered, the MCP servers loaded, and that every tool call was
 gateway call that the proxy logged. Any deviation, timeout, non-zero exit, or
 incomplete credit accounting is listed under `problems`, which reads `none` for all
 22 recorded runs. Judge runs by these logs and the final `main`, not by the agents'
-own reports (see the bypass session in the [top-level README](../README.md#limitations)).
+own reports (see the bypass session in the [limitations](../EXPERIMENTS.md#limitations)).
 
 ## Files
 

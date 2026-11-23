@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Regenerate the results section of README.md from the committed CSV files.
+"""Regenerate the generated results in EXPERIMENTS.md from the committed CSV files.
 
     python3 scripts/update_readme.py            # rewrite the block between the markers
     python3 scripts/update_readme.py --check    # exit 1 if anything is stale (CI)
@@ -34,7 +34,7 @@ from typing import Dict, List, Optional, Sequence, Tuple
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RESULTS = os.path.join(REPO, "results")
-README = os.path.join(REPO, "README.md")
+DOC = os.path.join(REPO, "EXPERIMENTS.md")
 MANIFEST = os.path.join(REPO, "figures", "manifest.json")
 BEGIN, END = "<!-- results:begin -->", "<!-- results:end -->"
 LABELS = {"serial": "serial", "naive": "naive Git", "occ": "MVCC+OCC",
@@ -868,8 +868,8 @@ def cooperbench_section() -> Tuple[List[str], List[str]]:
         "measures when conflicts are found and how much work is redone, not how well a model "
         "explores or repairs. Claim Plane gets exact intents, its best case; the pairwise test "
         "oracle would miss conflicts that need three features; STORM and Claim Plane run under "
-        "our scheduler, not their own harnesses. No LLM agent has run on CooperBench yet "
-        "(`eval/` prepares it).",
+        "our scheduler, not their own harnesses. LLM agents have run on one CooperBench pair "
+        "only (the live runs); `eval/` prepares the rest.",
         "",
         f"Replay invariants (re-checked by this script on the raw runs): "
         f"**{len(pairs) + len(groups):,} runs, {len(problems)} violation(s)**. They require that "
@@ -1579,14 +1579,14 @@ def manifest_problems() -> List[str]:
 def main(argv: Optional[Sequence[str]] = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--check", action="store_true",
-                        help="only verify README.md and the figures; exit 1 if stale")
+                        help="only verify EXPERIMENTS.md and the figures; exit 1 if stale")
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(message)s", stream=sys.stdout)
-    with open(README, encoding="utf-8") as handle:
+    with open(DOC, encoding="utf-8") as handle:
         current = handle.read()
     start, end = current.find(BEGIN), current.find(END)
     if start < 0 or end < start:
-        logger.error("README.md must contain %s ... %s", BEGIN, END)
+        logger.error("EXPERIMENTS.md must contain %s ... %s", BEGIN, END)
         return 2
     text, problems = block()
     updated = current[:start] + text + current[end + len(END):]
@@ -1594,23 +1594,24 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         logger.error("VIOLATION %s", problem)
     if not args.check:
         if updated != current:
-            with open(README, "w", encoding="utf-8") as handle:
+            with open(DOC, "w", encoding="utf-8") as handle:
                 handle.write(updated)
-            logger.info("updated README.md")
+            logger.info("updated EXPERIMENTS.md")
         else:
-            logger.info("README.md is up to date")
+            logger.info("EXPERIMENTS.md is up to date")
         return 1 if problems else 0
     stale = manifest_problems()
     if updated != current:
-        diff = difflib.unified_diff(current.splitlines(), updated.splitlines(), "README.md",
-                                    "README.md (regenerated)", lineterm="", n=1)
+        diff = difflib.unified_diff(current.splitlines(), updated.splitlines(),
+                                    "EXPERIMENTS.md", "EXPERIMENTS.md (regenerated)",
+                                    lineterm="", n=1)
         logger.error("%s", "\n".join(diff))
-        stale.append("README.md results section is stale: run `make figures`")
+        stale.append("EXPERIMENTS.md results section is stale: run `make figures`")
     for item in stale:
         logger.error("%s", item)
     if stale or problems:
         return 1
-    logger.info("README.md, figures, and results are consistent")
+    logger.info("EXPERIMENTS.md, figures, and results are consistent")
     return 0
 
 

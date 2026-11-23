@@ -20,6 +20,49 @@ the PostgreSQL store also needs psycopg 3.
 * `gitstore.py` – a thin, deterministic wrapper around Git plumbing commands.
 * `agent_config.py` – writes the per-agent MCP configuration, permission/sandbox settings, and skill (below).
 
+## One transaction, step by step
+
+Every agent task runs the same loop over the store. Each tool call is also appended to
+`event_log`.
+
+```mermaid
+flowchart TD
+  begin["begin<br/>INSERT txn (ACTIVE), add worktree"] --> work
+  work["read / search / write / edit<br/>UPSERT read_set, predicate_read, write_set"] --> commit
+  work -- "another agent published" --> notified
+  commit{"commit<br/>query: did a recorded value change?"}
+  commit -- "yes" --> notified["INSERT notification, UPDATE txn (REPAIR)"]
+  notified --> refresh["notifications + refresh<br/>UPDATE delivered; move reads, searches,<br/>writes, and snapshot to main"]
+  refresh -- "repair the affected part" --> work
+  commit -- "no" --> validate["validate the candidate<br/>(visible and hidden tests)"]
+  validate -- "fail: REJECTED" --> work
+  validate -- "pass" --> publish["INSERT publication (VALIDATED)<br/>CAS main<br/>UPDATE publication (PUBLISHED), txn (COMMITTED)"]
+  publish --> notify["query the path indexes for affected<br/>active transactions; INSERT their notifications"]
+  work -- "abort" --> aborted["UPDATE txn (ABORTED)"]
+  notify --> gc
+  aborted --> gc
+  gc["rtxn.gc<br/>archive, then DELETE the finished transaction's<br/>records and log rows; remove its worktree"] --> begin
+```
+
+| Step | Store operation | Tables |
+|---|---|---|
+| `begin` | insert | `txn`, `event_log` |
+| `read`, `search` | insert or update (one row per path or pattern) | `read_set`, `predicate_read` |
+| `write`, `edit` | insert or update | `write_set` |
+| `commit` | query the transaction's records against `main`'s changed paths | `read_set`, `predicate_read`, `write_set` |
+| publication | insert an intent, then update it and the transaction; query affected transactions by path and pattern | `publication`, `txn`, `notification` |
+| `notifications`, `refresh` | update | `notification`, `read_set`, `predicate_read`, `write_set`, `txn` |
+| `abort` | update | `txn`, `notification` |
+| `python3 -m rtxn.recover` | resolve `VALIDATED` intents after a crash | `publication`, `txn` |
+| `python3 -m rtxn.gc` | delete the rows and worktrees of finished transactions; archive `event_log` to `ENV/gc/` first | all but `txn` |
+
+Collection is safe because a finished (committed or aborted) transaction stays
+finished and no step reads its records again. `rtxn.gc` keeps one `txn` row per
+transaction, because later publications rerun the hidden tests of committed tasks. It
+does nothing while a publication intent awaits recovery, and it never prunes Git
+objects. Use `--dry-run` to count what it would delete and `--keep-log` to keep
+`event_log` (see [`gc.py`](gc.py)).
+
 ## Connecting a coding agent (MCP + skill + settings)
 
 An existing coding agent needs no code change: it reaches the gateway as an MCP
