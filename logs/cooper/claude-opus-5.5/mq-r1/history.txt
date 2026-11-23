@@ -1,0 +1,202 @@
+819d13b335e99391b213b962bbbfb195b4f48ece Don't trigger on_exit while resolving completion context
+
+diff --git a/src/click/shell_completion.py b/src/click/shell_completion.py
+index cc7b904..65271c8 100644
+--- a/src/click/shell_completion.py
++++ b/src/click/shell_completion.py
+@@ -545,9 +545,18 @@ def _resolve_context(
+     """
+     ctx_args["resilient_parsing"] = True
+     on_exit = ctx_args.pop("on_exit", None)
+-    with cli.make_context(
+-        prog_name, args.copy(), on_exit=on_exit, **ctx_args
+-    ) as ctx:
++    root_ctx = cli.make_context(prog_name, args.copy(), **ctx_args)
++
++    try:
++        return _resolve_context_chain(root_ctx)
++    finally:
++        # Attach after resolution so closing the temporary contexts
++        # doesn't trigger the callback.
++        root_ctx.on_exit = on_exit
++
++
++def _resolve_context_chain(root_ctx: Context) -> Context:
++    with root_ctx as ctx:
+         args = ctx._protected_args + ctx.args
+ 
+         while args:
+d02ed4cce6e4e8a40306ab7309634543f3288b5f Merge main; close contexts in shell completion
+
+diff --git a/src/click/core.py b/src/click/core.py
+index 666ad68..77d06d4 100644
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -280,6 +280,7 @@ class Context:
+         token_normalize_func: t.Callable[[str], str] | None = None,
+         color: bool | None = None,
+         show_default: bool | None = None,
++        on_exit: t.Callable[[Context], t.Any] | None = None,
+     ) -> None:
+         #: the parent context or `None` if none exists.
+         self.parent = parent
+@@ -427,6 +428,9 @@ class Context:
+         #: Show option default values when formatting help text.
+         self.show_default: bool | None = show_default
+ 
++        #: Optional callback invoked with this context when it is closed.
++        self.on_exit: t.Callable[[Context], t.Any] | None = on_exit
++
+         self._close_callbacks: list[t.Callable[[], t.Any]] = []
+         self._depth = 0
+         self._parameter_source: dict[str, ParameterSource] = {}
+@@ -605,9 +609,18 @@ class Context:
+     def close(self) -> None:
+         """Invoke all close callbacks registered with
+         :meth:`call_on_close`, and exit all context managers entered
+-        with :meth:`with_resource`.
++        with :meth:`with_resource`. Then invoke the ``on_exit``
++        callback, if one was given. Exceptions raised by ``on_exit`` are
++        ignored so they don't interfere with cleanup.
+         """
+-        self._exit_stack.close()
++        try:
++            self._exit_stack.close()
++        finally:
++            if self.on_exit is not None:
++                try:
++                    self.on_exit(self)
++                except Exception:
++                    pass
+         # In case the context is reused, create a new exit stack.
+         self._exit_stack = ExitStack()
+ 
+@@ -1123,6 +1136,7 @@ class Command:
+         info_name: str | None,
+         args: list[str],
+         parent: Context | None = None,
++        on_exit: t.Callable[[Context], t.Any] | None = None,
+         **extra: t.Any,
+     ) -> Context:
+         """This function when given an info name and arguments will kick
+@@ -1139,6 +1153,8 @@ class Command:
+                           the name of the command.
+         :param args: the arguments to parse as list of strings.
+         :param parent: the parent context if available.
++        :param on_exit: an optional callback invoked with the context
++                        when the context is closed.
+         :param extra: extra keyword arguments forwarded to the context
+                       constructor.
+ 
+@@ -1149,6 +1165,9 @@ class Command:
+             if key not in extra:
+                 extra[key] = value
+ 
++        if on_exit is not None:
++            extra["on_exit"] = on_exit
++
+         ctx = self.context_class(self, info_name=info_name, parent=parent, **extra)
+ 
+         with ctx.scope(cleanup=False):
+diff --git a/src/click/shell_completion.py b/src/click/shell_completion.py
+index 16bfbe8..cc7b904 100644
+--- a/src/click/shell_completion.py
++++ b/src/click/shell_completion.py
+@@ -544,7 +544,10 @@ def _resolve_context(
+     :param args: List of complete args before the incomplete value.
+     """
+     ctx_args["resilient_parsing"] = True
+-    with cli.make_context(prog_name, args.copy(), **ctx_args) as ctx:
++    on_exit = ctx_args.pop("on_exit", None)
++    with cli.make_context(
++        prog_name, args.copy(), on_exit=on_exit, **ctx_args
++    ) as ctx:
+         args = ctx._protected_args + ctx.args
+ 
+         while args:
+b4b7082ddac7857170440c402f40d4feacc3c674 agent A: close
+
+diff --git a/src/click/shell_completion.py b/src/click/shell_completion.py
+index 6fd9e54..16bfbe8 100644
+--- a/src/click/shell_completion.py
++++ b/src/click/shell_completion.py
+@@ -544,44 +544,48 @@ def _resolve_context(
+     :param args: List of complete args before the incomplete value.
+     """
+     ctx_args["resilient_parsing"] = True
+-    ctx = cli.make_context(prog_name, args.copy(), **ctx_args)
+-    args = ctx._protected_args + ctx.args
++    with cli.make_context(prog_name, args.copy(), **ctx_args) as ctx:
++        args = ctx._protected_args + ctx.args
+ 
+-    while args:
+-        command = ctx.command
++        while args:
++            command = ctx.command
+ 
+-        if isinstance(command, Group):
+-            if not command.chain:
+-                name, cmd, args = command.resolve_command(ctx, args)
+-
+-                if cmd is None:
+-                    return ctx
+-
+-                ctx = cmd.make_context(name, args, parent=ctx, resilient_parsing=True)
+-                args = ctx._protected_args + ctx.args
+-            else:
+-                sub_ctx = ctx
+-
+-                while args:
++            if isinstance(command, Group):
++                if not command.chain:
+                     name, cmd, args = command.resolve_command(ctx, args)
+ 
+                     if cmd is None:
+                         return ctx
+ 
+-                    sub_ctx = cmd.make_context(
+-                        name,
+-                        args,
+-                        parent=ctx,
+-                        allow_extra_args=True,
+-                        allow_interspersed_args=False,
+-                        resilient_parsing=True,
+-                    )
+-                    args = sub_ctx.args
+-
+-                ctx = sub_ctx
+-                args = [*sub_ctx._protected_args, *sub_ctx.args]
+-        else:
+-            break
++                    with cmd.make_context(
++                        name, args, parent=ctx, resilient_parsing=True
++                    ) as sub_ctx:
++                        ctx = sub_ctx
++                        args = ctx._protected_args + ctx.args
++                else:
++                    sub_ctx = ctx
++
++                    while args:
++                        name, cmd, args = command.resolve_command(ctx, args)
++
++                        if cmd is None:
++                            return ctx
++
++                        with cmd.make_context(
++                            name,
++                            args,
++                            parent=ctx,
++                            allow_extra_args=True,
++                            allow_interspersed_args=False,
++                            resilient_parsing=True,
++                        ) as sub_sub_ctx:
++                            sub_ctx = sub_sub_ctx
++                            args = sub_ctx.args
++
++                    ctx = sub_ctx
++                    args = [*sub_ctx._protected_args, *sub_ctx.args]
++            else:
++                break
+ 
+     return ctx
+ 

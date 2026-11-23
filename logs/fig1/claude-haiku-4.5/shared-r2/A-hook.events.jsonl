@@ -1,0 +1,10 @@
+{"t0": 1795346397.704, "event": "post", "tool": "view", "txn": "T1-A", "writes": {}, "notified": [], "reads": [], "delivered": 0, "t1": 1795346397.722, "reply": {}}
+{"t0": 1795346400.615, "event": "post", "tool": "view", "txn": "T1-A", "writes": {}, "notified": [], "reads": ["source/orders.csv"], "delivered": 0, "t1": 1795346400.633, "reply": {}}
+{"t0": 1795346400.755, "event": "post", "tool": "view", "txn": "T1-A", "writes": {}, "notified": [], "reads": ["data.csv"], "delivered": 0, "t1": 1795346400.772, "reply": {}}
+{"t0": 1795346400.843, "event": "post", "tool": "view", "txn": "T1-A", "writes": {}, "notified": [], "reads": ["results.md"], "delivered": 0, "t1": 1795346400.859, "reply": {}}
+{"t0": 1795346404.738, "event": "post", "tool": "edit", "txn": "T1-A", "writes": {}, "notified": [], "reads": ["data.csv"], "delivered": 0, "t1": 1795346404.762, "reply": {}}
+{"t0": 1795346410.453, "event": "post", "tool": "edit", "txn": "T1-A", "writes": {"data.csv": "812d88a1d738 -> 8e3ac729456f", "results.md": "ff28993852d3 -> 38524fa006fe"}, "notified": ["T2-B[data.csv]"], "reads": ["data.csv"], "delivered": 0, "t1": 1795346410.471, "reply": {}}
+{"t0": 1795346410.546, "event": "post", "tool": "edit", "txn": "T1-A", "writes": {}, "notified": [], "reads": ["results.md"], "delivered": 0, "t1": 1795346410.562, "reply": {}}
+{"t0": 1795346413.035, "event": "post", "tool": "view", "txn": "T1-A", "writes": {}, "notified": [], "reads": ["data.csv"], "delivered": 0, "t1": 1795346413.053, "reply": {}}
+{"t0": 1795346413.127, "event": "post", "tool": "view", "txn": "T1-A", "writes": {}, "notified": [], "reads": ["results.md"], "delivered": 0, "t1": 1795346413.157, "reply": {}}
+{"t0": 1795346416.073, "event": "stop", "txn": "T1-A", "writes": {}, "notified": [], "outcome": "ADMITTED (2/2 tests pass)", "t1": 1795346416.419, "reply": {}}

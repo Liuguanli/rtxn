@@ -1,0 +1,141 @@
+{
+  "totalPremiumRequestCost": 0.66,
+  "totalUserRequests": 2,
+  "totalNanoAiu": 28196670000,
+  "aiCreditsStatus": "complete",
+  "tokenDetails": {
+    "input": {
+      "tokenCount": 3658
+    },
+    "cache_read": {
+      "tokenCount": 1281262
+    },
+    "cache_write": {
+      "tokenCount": 38182
+    },
+    "output": {
+      "tokenCount": 20491
+    }
+  },
+  "totalApiDurationMs": 225361,
+  "sessionStartTime": "2026-11-21T14:16:07.537Z",
+  "codeChanges": {
+    "linesAdded": 15,
+    "linesRemoved": 4,
+    "filesModifiedCount": 1,
+    "filesModified": [
+      "/private/tmp/rtxn-cooper/reactive-r1/env/workspaces/B1/src/click/core.py"
+    ]
+  },
+  "modelMetrics": {
+    "claude-haiku-4.5": {
+      "requests": {
+        "count": 51,
+        "cost": 0.66
+      },
+      "usage": {
+        "inputTokens": 1323102,
+        "outputTokens": 20491,
+        "cacheReadTokens": 1281262,
+        "cacheWriteTokens": 38182,
+        "reasoningTokens": 7731
+      },
+      "cacheExpiresAt": "2026-11-21T14:25:24.074Z",
+      "totalNanoAiu": 28196670000,
+      "aiCreditsStatus": "complete",
+      "tokenDetails": {
+        "input": {
+          "tokenCount": 3658
+        },
+        "cache_read": {
+          "tokenCount": 1281262
+        },
+        "cache_write": {
+          "tokenCount": 38182
+        },
+        "output": {
+          "tokenCount": 20491
+        }
+      }
+    }
+  },
+  "agentMetrics": {
+    "main": {
+      "totalApiDurationMs": 225361,
+      "totalNanoAiu": 28196670000,
+      "modelMetrics": {
+        "claude-haiku-4.5": {
+          "requests": {
+            "count": 51,
+            "cost": 0.66
+          },
+          "usage": {
+            "inputTokens": 1323102,
+            "outputTokens": 20491,
+            "cacheReadTokens": 1281262,
+            "cacheWriteTokens": 38182,
+            "reasoningTokens": 7731
+          },
+          "totalNanoAiu": 28196670000,
+          "tokenDetails": {
+            "input": {
+              "tokenCount": 3658
+            },
+            "cache_read": {
+              "tokenCount": 1281262
+            },
+            "cache_write": {
+              "tokenCount": 38182
+            },
+            "output": {
+              "tokenCount": 20491
+            }
+          }
+        }
+      }
+    }
+  },
+  "providerModelMetrics": [
+    {
+      "provider": {
+        "id": "copilot",
+        "label": "GitHub Copilot",
+        "kind": "copilot"
+      },
+      "modelId": "claude-haiku-4.5",
+      "metrics": {
+        "requests": {
+          "count": 51,
+          "cost": 0.66
+        },
+        "usage": {
+          "inputTokens": 1323102,
+          "outputTokens": 20491,
+          "cacheReadTokens": 1281262,
+          "cacheWriteTokens": 38182,
+          "reasoningTokens": 7731
+        },
+        "totalNanoAiu": 28196670000,
+        "aiCreditsStatus": "complete",
+        "tokenDetails": {
+          "input": {
+            "tokenCount": 3658
+          },
+          "cache_read": {
+            "tokenCount": 1281262
+          },
+          "cache_write": {
+            "tokenCount": 38182
+          },
+          "output": {
+            "tokenCount": 20491
+          }
+        }
+      },
+      "modelDisplayName": "Claude Haiku 4.5"
+    }
+  ],
+  "currentModel": "claude-haiku-4.5",
+  "lastCallInputTokens": 38263,
+  "lastCallOutputTokens": 485
+}

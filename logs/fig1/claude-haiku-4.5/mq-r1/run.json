@@ -1,0 +1,70 @@
+{
+ "run": "mq-r1",
+ "cell": "mq",
+ "rep": 1,
+ "model": "claude-haiku-4.5",
+ "cli": "GitHub Copilot CLI 1.0.107.",
+ "tools": [
+  "bash",
+  "read_bash",
+  "stop_bash",
+  "list_bash",
+  "view",
+  "create",
+  "edit",
+  "grep",
+  "glob"
+ ],
+ "context": null,
+ "max_ai_credits": 30.0,
+ "timeout_s": 900.0,
+ "checks": "pilot/fig1_checks",
+ "agents": {
+  "B": {
+   "task": "analysis",
+   "role": "consumer",
+   "cwd": "/private/tmp/rtxn-fig1/claude-haiku-4.5/mq-r1/B",
+   "start": 1795345513.905,
+   "timed_out": false,
+   "end": 1795345549.842,
+   "exit": 0
+  },
+  "A": {
+   "task": "reload",
+   "role": "provider",
+   "cwd": "/private/tmp/rtxn-fig1/claude-haiku-4.5/mq-r1/A",
+   "start": 1795345524.092,
+   "timed_out": false,
+   "end": 1795345543.977,
+   "exit": 0
+  }
+ },
+ "wall_s": 35.938,
+ "final": {
+  "oid": "f9b5a225b0b942d1bc0f7bcbe798543d206d7d86",
+  "tasks": [
+   "reload",
+   "analysis"
+  ],
+  "passed": false,
+  "tests": {
+   "reload": "3/3 tests pass",
+   "analysis": "2/3 tests fail: AssertionError: analysis.md: the Status line does not match the total and the target"
+  },
+  "main": "main",
+  "merged": [
+   "reload",
+   "analysis"
+  ]
+ },
+ "barrier": {
+  "observed": {
+   "agent": "B",
+   "t": 1795345524.057
+  },
+  "released": {
+   "agent": "A",
+   "t": 1795345544.005
+  }
+ }
+}

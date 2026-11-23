@@ -1,0 +1,10 @@
+{
+ "src/click/core.py": {
+  "version": 18,
+  "last_modified_by": "agent-B"
+ },
+ "src/click/shell_completion.py": {
+  "version": 3,
+  "last_modified_by": "agent-A"
+ }
+}

@@ -1,0 +1,59 @@
+{
+ "run": "occ-r1",
+ "cell": "occ",
+ "rep": 1,
+ "model": "gpt-6.2-sol",
+ "cli": "GitHub Copilot CLI 1.0.107.",
+ "tools": [
+  "bash",
+  "read_bash",
+  "stop_bash",
+  "list_bash",
+  "view",
+  "create",
+  "edit",
+  "grep",
+  "glob",
+  "apply_patch",
+  "rg"
+ ],
+ "context": "default",
+ "max_ai_credits": 300.0,
+ "timeout_s": 1800.0,
+ "task": "pallets_click_task/2800",
+ "base": "d8763b93021c416549b5f8b4b5497234619410db",
+ "agents": {
+  "A": {
+   "task": "close",
+   "feature": 1,
+   "cwd": "/private/tmp/rtxn-cooper/gpt-6.2-sol/occ-r1/env/workspaces/A1",
+   "start": 1795307143.359,
+   "timed_out": false,
+   "end": 1795307189.276,
+   "exit": 0
+  },
+  "B": {
+   "task": "onexit",
+   "feature": 2,
+   "cwd": "/private/tmp/rtxn-cooper/gpt-6.2-sol/occ-r1/env/workspaces/B1",
+   "start": 1795307143.361,
+   "timed_out": false,
+   "end": 1795307334.417,
+   "exit": 0
+  }
+ },
+ "wall_s": 191.059,
+ "final": {
+  "oid": "3c45014f2943be60e21b121026707e9cd63ae13b",
+  "tasks": [
+   "close",
+   "onexit"
+  ],
+  "passed": true,
+  "tests": {
+   "close": "68/68 tests pass",
+   "onexit": "76/76 tests pass"
+  },
+  "main": "S2"
+ }
+}

@@ -1,0 +1,267 @@
+{
+ "txn": [
+  {
+   "id": "A1",
+   "agent": "A",
+   "task": "reload",
+   "snapshot": "b7bbb9a03a8cb7e96b9f2ef9dc06b22de84b93a3",
+   "state": "COMMITTED",
+   "workspace": "/private/tmp/rtxn-fig1/gemini-4-carbon/rtxn-r1/env/workspaces/A1",
+   "commit_oid": "5b0fc085802ad2c09d00a33cfdc26b1f643dd75e"
+  },
+  {
+   "id": "B1",
+   "agent": "B",
+   "task": "analysis",
+   "snapshot": "5b0fc085802ad2c09d00a33cfdc26b1f643dd75e",
+   "state": "COMMITTED",
+   "workspace": "/private/tmp/rtxn-fig1/gemini-4-carbon/rtxn-r1/env/workspaces/B1",
+   "commit_oid": "244d052860b9fe280be39f4ee73c0ad58a378685"
+  }
+ ],
+ "read_set": [
+  {
+   "txn": "B1",
+   "path": "data.csv",
+   "blob": "8e3ac729456f7f2d8cd8afa3f4fce663cd878021"
+  },
+  {
+   "txn": "B1",
+   "path": "README.md",
+   "blob": "d6e77c6418e883a22db295b39ef2137b8b2bb63b"
+  },
+  {
+   "txn": "B1",
+   "path": "results.md",
+   "blob": "38524fa006fe9fd75a5a931ba797a52f62256d10"
+  },
+  {
+   "txn": "A1",
+   "path": "data.csv",
+   "blob": "812d88a1d7388735d47009dc99de1625b8491221"
+  },
+  {
+   "txn": "A1",
+   "path": "source/orders.csv",
+   "blob": "8e3ac729456f7f2d8cd8afa3f4fce663cd878021"
+  },
+  {
+   "txn": "A1",
+   "path": "results.md",
+   "blob": "ff28993852d33da0f00ec74da78c58af6c311b24"
+  }
+ ],
+ "predicate_read": [],
+ "write_set": [
+  {
+   "txn": "B1",
+   "path": "analysis.md",
+   "base_blob": "0000000000000000000000000000000000000000",
+   "new_blob": "70467c9ce2c9dce19ad930c84a5b71ac47a0e099",
+   "conflict": 0
+  },
+  {
+   "txn": "A1",
+   "path": "data.csv",
+   "base_blob": "812d88a1d7388735d47009dc99de1625b8491221",
+   "new_blob": "8e3ac729456f7f2d8cd8afa3f4fce663cd878021",
+   "conflict": 0
+  },
+  {
+   "txn": "A1",
+   "path": "results.md",
+   "base_blob": "ff28993852d33da0f00ec74da78c58af6c311b24",
+   "new_blob": "38524fa006fe9fd75a5a931ba797a52f62256d10",
+   "conflict": 0
+  }
+ ],
+ "notification": [
+  {
+   "id": 1,
+   "txn": "B1",
+   "cause": "5b0fc085802ad2c09d00a33cfdc26b1f643dd75e",
+   "kind": "file",
+   "target": "data.csv",
+   "old_value": "812d88a1d7388735d47009dc99de1625b8491221",
+   "new_value": "8e3ac729456f7f2d8cd8afa3f4fce663cd878021",
+   "delivered": 1
+  },
+  {
+   "id": 2,
+   "txn": "B1",
+   "cause": "5b0fc085802ad2c09d00a33cfdc26b1f643dd75e",
+   "kind": "file",
+   "target": "results.md",
+   "old_value": "ff28993852d33da0f00ec74da78c58af6c311b24",
+   "new_value": "38524fa006fe9fd75a5a931ba797a52f62256d10",
+   "delivered": 1
+  }
+ ],
+ "publication": [
+  {
+   "id": 1,
+   "txn": "A1",
+   "ref": "refs/heads/main",
+   "old_oid": "b7bbb9a03a8cb7e96b9f2ef9dc06b22de84b93a3",
+   "new_oid": "5b0fc085802ad2c09d00a33cfdc26b1f643dd75e",
+   "state": "PUBLISHED"
+  },
+  {
+   "id": 2,
+   "txn": "B1",
+   "ref": "refs/heads/main",
+   "old_oid": "5b0fc085802ad2c09d00a33cfdc26b1f643dd75e",
+   "new_oid": "244d052860b9fe280be39f4ee73c0ad58a378685",
+   "state": "PUBLISHED"
+  }
+ ],
+ "event_log": [
+  {
+   "seq": 1,
+   "agent": "A",
+   "txn": "A1",
+   "kind": "begin(task=reload)",
+   "detail": "A1 @ S0"
+  },
+  {
+   "seq": 2,
+   "agent": "B",
+   "txn": "B1",
+   "kind": "begin(task=analysis)",
+   "detail": "B1 @ S0"
+  },
+  {
+   "seq": 3,
+   "agent": "B",
+   "txn": "B1",
+   "kind": "read(data.csv)",
+   "detail": "data.csv@S0, 3 lines"
+  },
+  {
+   "seq": 4,
+   "agent": "B",
+   "txn": "B1",
+   "kind": "read(README.md)",
+   "detail": "README.md@S0, 7 lines"
+  },
+  {
+   "seq": 5,
+   "agent": "B",
+   "txn": "B1",
+   "kind": "read(results.md)",
+   "detail": "results.md@S0, 3 lines"
+  },
+  {
+   "seq": 6,
+   "agent": "B",
+   "txn": "B1",
+   "kind": "capture(analysis.md)",
+   "detail": "6 lines (tentative)"
+  },
+  {
+   "seq": 7,
+   "agent": "A",
+   "txn": "A1",
+   "kind": "read(data.csv)",
+   "detail": "data.csv@S0, 3 lines"
+  },
+  {
+   "seq": 8,
+   "agent": "A",
+   "txn": "A1",
+   "kind": "read(source/orders.csv)",
+   "detail": "source/orders.csv@S0, 4 lines"
+  },
+  {
+   "seq": 9,
+   "agent": "A",
+   "txn": "A1",
+   "kind": "read(results.md)",
+   "detail": "results.md@S0, 3 lines"
+  },
+  {
+   "seq": 10,
+   "agent": "A",
+   "txn": "A1",
+   "kind": "read(data.csv)",
+   "detail": "data.csv@S0, 3 lines"
+  },
+  {
+   "seq": 11,
+   "agent": "A",
+   "txn": "A1",
+   "kind": "capture(data.csv)",
+   "detail": "4 lines (tentative)"
+  },
+  {
+   "seq": 12,
+   "agent": "A",
+   "txn": "A1",
+   "kind": "capture(results.md)",
+   "detail": "3 lines (tentative)"
+  },
+  {
+   "seq": 13,
+   "agent": "A",
+   "txn": "A1",
+   "kind": "read(results.md)",
+   "detail": "own tentative version, 3 lines"
+  },
+  {
+   "seq": 14,
+   "agent": "A",
+   "txn": "A1",
+   "kind": "read(data.csv)",
+   "detail": "own tentative version, 4 lines"
+  },
+  {
+   "seq": 15,
+   "agent": "A",
+   "txn": "A1",
+   "kind": "read(source/orders.csv)",
+   "detail": "source/orders.csv@S0, 4 lines"
+  },
+  {
+   "seq": 16,
+   "agent": "A",
+   "txn": null,
+   "kind": "commit()",
+   "detail": "PUBLISHED S1 (2/2 tests pass); notify B1[data.csv, results.md]"
+  },
+  {
+   "seq": 17,
+   "agent": "B",
+   "txn": "B1",
+   "kind": "commit()",
+   "detail": "STALE data.csv, results.md changed in S1; repair first [2 pending notifications]"
+  },
+  {
+   "seq": 18,
+   "agent": "B",
+   "txn": "B1",
+   "kind": "refresh()",
+   "detail": "now @ S1; rebased 0 file(s)"
+  },
+  {
+   "seq": 19,
+   "agent": "B",
+   "txn": "B1",
+   "kind": "read(analysis.md)",
+   "detail": "own tentative version, 6 lines"
+  },
+  {
+   "seq": 20,
+   "agent": "B",
+   "txn": "B1",
+   "kind": "capture(analysis.md)",
+   "detail": "6 lines (tentative)"
+  },
+  {
+   "seq": 21,
+   "agent": "B",
+   "txn": null,
+   "kind": "commit()",
+   "detail": "PUBLISHED S2 (3/3 tests pass)"
+  }
+ ]
+}

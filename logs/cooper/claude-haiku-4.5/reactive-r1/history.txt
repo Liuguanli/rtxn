@@ -1,0 +1,77 @@
+72fb351eabd7b75a0128dfeb2b6fd51af15e5bc4 A1: task close
+
+diff --git a/src/click/shell_completion.py b/src/click/shell_completion.py
+index 6fd9e54..b11828d 100644
+--- a/src/click/shell_completion.py
++++ b/src/click/shell_completion.py
+@@ -270,9 +270,21 @@ class ShellComplete:
+         :param args: List of complete args before the incomplete value.
+         :param incomplete: Value being completed. May be empty.
+         """
++        from contextlib import ExitStack
++        
+         ctx = _resolve_context(self.cli, self.ctx_args, self.prog_name, args)
+-        obj, incomplete = _resolve_incomplete(ctx, args, incomplete)
+-        return obj.shell_complete(ctx, incomplete)
++        try:
++            obj, incomplete = _resolve_incomplete(ctx, args, incomplete)
++            return obj.shell_complete(ctx, incomplete)
++        finally:
++            # Close all contexts in the hierarchy, starting from the innermost
++            # Close exit stacks to clean up resources (like file handles)
++            # but don't call on_exit callbacks
++            current = ctx
++            while current is not None:
++                current._exit_stack.close()
++                current._exit_stack = ExitStack()
++                current = current.parent
+ 
+     def format_completion(self, item: CompletionItem) -> str:
+         """Format a completion item into the form recognized by the
+5e2af32d4c33729d85f3445f8eeac2043e798f4f B1: task onexit
+
+diff --git a/src/click/core.py b/src/click/core.py
+index 666ad68..ae402db 100644
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -280,6 +280,7 @@ class Context:
+         token_normalize_func: t.Callable[[str], str] | None = None,
+         color: bool | None = None,
+         show_default: bool | None = None,
++        on_exit: t.Callable[[Context], t.Any] | None = None,
+     ) -> None:
+         #: the parent context or `None` if none exists.
+         self.parent = parent
+@@ -431,6 +432,8 @@ class Context:
+         self._depth = 0
+         self._parameter_source: dict[str, ParameterSource] = {}
+         self._exit_stack = ExitStack()
++        self._on_exit: t.Callable[[Context], t.Any] | None = on_exit
++
+ 
+     @property
+     def protected_args(self) -> list[str]:
+@@ -608,9 +611,15 @@ class Context:
+         with :meth:`with_resource`.
+         """
+         self._exit_stack.close()
++        if self._on_exit is not None:
++            try:
++                self._on_exit(self)
++            except Exception:
++                pass
+         # In case the context is reused, create a new exit stack.
+         self._exit_stack = ExitStack()
+ 
++
+     @property
+     def command_path(self) -> str:
+         """The computed command path.  This is used for the ``usage``
+@@ -1155,6 +1164,7 @@ class Command:
+             self.parse_args(ctx, args)
+         return ctx
+ 
++
+     def parse_args(self, ctx: Context, args: list[str]) -> list[str]:
+         if not args and self.no_args_is_help and not ctx.resilient_parsing:
+             raise NoArgsIsHelpError(ctx)

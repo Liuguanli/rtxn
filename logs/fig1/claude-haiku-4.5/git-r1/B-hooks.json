@@ -1,0 +1,53 @@
+{
+ "version": 1,
+ "hooks": {
+  "postToolUse": [
+   {
+    "type": "command",
+    "exec": "/Library/Developer/CommandLineTools/usr/bin/python3",
+    "args": [
+     "-B",
+     "-m",
+     "pilot.barrier_hook",
+     "--marks",
+     "/private/tmp/rtxn-fig1/claude-haiku-4.5/git-r1/barrier",
+     "--consumer",
+     "B",
+     "--watch",
+     "analysis.md",
+     "--workspace",
+     "/private/tmp/rtxn-fig1/claude-haiku-4.5/git-r1/B",
+     "--hold",
+     "900"
+    ],
+    "cwd": "~/Projects/rtxn",
+    "timeoutSec": 1200
+   }
+  ],
+  "agentStop": [
+   {
+    "type": "command",
+    "exec": "/Library/Developer/CommandLineTools/usr/bin/python3",
+    "args": [
+     "-B",
+     "-m",
+     "pilot.ci_hook",
+     "--repo",
+     "/private/tmp/rtxn-fig1/claude-haiku-4.5/git-r1/repo",
+     "--worktree",
+     "/private/tmp/rtxn-fig1/claude-haiku-4.5/git-r1/B",
+     "--agent",
+     "B",
+     "--task",
+     "analysis",
+     "--acceptance",
+     "~/Projects/rtxn/pilot/fig1_checks",
+     "--state",
+     "/private/tmp/rtxn-fig1/claude-haiku-4.5/git-r1/ci"
+    ],
+    "cwd": "~/Projects/rtxn",
+    "timeoutSec": 300
+   }
+  ]
+ }
+}

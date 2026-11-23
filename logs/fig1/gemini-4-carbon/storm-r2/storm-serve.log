@@ -1,0 +1,26 @@
+  [Manager] agent-B reads data.csv -> v1
+  [Manager] agent-B reads README.md -> v1
+  [Manager] agent-B reads results.md -> v1
+  [Manager] agent-B reads tests/test_data.py -> v1
+  [Manager] agent-B reads data.csv -> v1
+  [Manager] agent-B creates analysis.md -> v1
+  [Manager] agent-A reads source/orders.csv -> v1
+  [Manager] agent-A reads data.csv -> v1
+  [Manager] agent-A reads results.md -> v1
+  [Manager] agent-A writes data.csv -> v2
+  [Manager] agent-A writes results.md -> v2
+  [Manager] agent-A reads data.csv -> v2
+  [Manager] agent-A reads source/orders.csv -> v1
+  [Manager] agent-A reads data.csv -> v2
+  [Manager] agent-A reads source/orders.csv -> v1
+  [Manager] agent-A reads results.md -> v2
+  [Manager] agent-B reads analysis.md -> v1
+  [Manager] agent-B reads data.csv -> v2
+  [Manager] agent-B reads data.csv -> v2
+  [Manager] agent-B reads README.md -> v1
+  [Manager] SNAPSHOT VIOLATION: agent-B has stale deps: ['results.md(v1->v2)'] [reservation GRANTED]
+  [Manager] agent-B reads source/orders.csv -> v1
+  [Manager] agent-B reads data.csv -> v2
+  [Manager] agent-B reads results.md -> v2
+  [Manager] reservation on analysis.md released by agent-B (resolved)
+  [Manager] agent-B writes analysis.md -> v2

@@ -1,0 +1,61 @@
+{
+ "version": 1,
+ "hooks": {
+  "postToolUse": [
+   {
+    "type": "command",
+    "exec": "/Library/Developer/CommandLineTools/usr/bin/python3",
+    "args": [
+     "-B",
+     "-m",
+     "rtxn.hooks",
+     "post",
+     "--root",
+     "/private/tmp/rtxn-cooper/gpt-6.2-sol/occ-r2/env",
+     "--agent",
+     "B",
+     "--task",
+     "onexit",
+     "--acceptance",
+     "~/Projects/rtxn/build/cooper/acceptance",
+     "--mode",
+     "occ",
+     "--product",
+     "copilot",
+     "--role",
+     "none"
+    ],
+    "cwd": "~/Projects/rtxn",
+    "timeoutSec": 600
+   }
+  ],
+  "agentStop": [
+   {
+    "type": "command",
+    "exec": "/Library/Developer/CommandLineTools/usr/bin/python3",
+    "args": [
+     "-B",
+     "-m",
+     "rtxn.hooks",
+     "stop",
+     "--root",
+     "/private/tmp/rtxn-cooper/gpt-6.2-sol/occ-r2/env",
+     "--agent",
+     "B",
+     "--task",
+     "onexit",
+     "--acceptance",
+     "~/Projects/rtxn/build/cooper/acceptance",
+     "--mode",
+     "occ",
+     "--product",
+     "copilot",
+     "--role",
+     "none"
+    ],
+    "cwd": "~/Projects/rtxn",
+    "timeoutSec": 600
+   }
+  ]
+ }
+}

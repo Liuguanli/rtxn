@@ -1,0 +1,9 @@
+{"t0": 1795345648.564, "event": "post", "tool": "view", "txn": "T1-A", "writes": {}, "notified": [], "reads": [], "delivered": 0, "t1": 1795345648.58, "reply": {}}
+{"t0": 1795345648.647, "event": "post", "tool": "view", "txn": "T1-A", "writes": {}, "notified": [], "reads": ["data.csv"], "delivered": 0, "t1": 1795345648.669, "reply": {}}
+{"t0": 1795345648.736, "event": "post", "tool": "view", "txn": "T1-A", "writes": {}, "notified": [], "reads": ["source/orders.csv"], "delivered": 0, "t1": 1795345648.753, "reply": {}}
+{"t0": 1795345648.82, "event": "post", "tool": "view", "txn": "T1-A", "writes": {}, "notified": [], "reads": ["results.md"], "delivered": 0, "t1": 1795345648.838, "reply": {}}
+{"t0": 1795345653.627, "event": "post", "tool": "edit", "txn": "T1-A", "writes": {"results.md": "ff28993852d3 -> 38524fa006fe", "data.csv": "812d88a1d738 -> 8e3ac729456f"}, "notified": ["T2-B[data.csv]"], "reads": ["data.csv"], "delivered": 0, "t1": 1795345653.646, "reply": {}}
+{"t0": 1795345653.715, "event": "post", "tool": "edit", "txn": "T1-A", "writes": {}, "notified": [], "reads": ["results.md"], "delivered": 0, "t1": 1795345653.733, "reply": {}}
+{"t0": 1795345655.999, "event": "post", "tool": "view", "txn": "T1-A", "writes": {}, "notified": [], "reads": ["data.csv"], "delivered": 0, "t1": 1795345656.018, "reply": {}}
+{"t0": 1795345656.104, "event": "post", "tool": "view", "txn": "T1-A", "writes": {}, "notified": [], "reads": ["results.md"], "delivered": 0, "t1": 1795345656.129, "reply": {}}
+{"t0": 1795345658.699, "event": "stop", "txn": "T1-A", "writes": {}, "notified": [], "outcome": "ADMITTED (2/2 tests pass)", "t1": 1795345658.948, "reply": {}}

@@ -1,0 +1,3 @@
+{"t0": 1795346753.367, "event": "post", "tool": "bash", "txn": "T1-A", "writes": {}, "notified": [], "reads": ["data.csv", "results.md", "source/orders.csv"], "delivered": 0, "t1": 1795346753.387, "reply": {}}
+{"t0": 1795346755.347, "event": "post", "tool": "bash", "txn": "T1-A", "writes": {"data.csv": "812d88a1d738 -> 8e3ac729456f", "results.md": "ff28993852d3 -> 38524fa006fe"}, "notified": ["T2-B[data.csv]"], "reads": ["data.csv", "results.md", "source/orders.csv"], "delivered": 0, "t1": 1795346755.37, "reply": {}}
+{"t0": 1795346758.101, "event": "stop", "txn": "T1-A", "writes": {}, "notified": [], "outcome": "ADMITTED (2/2 tests pass)", "t1": 1795346758.384, "reply": {}}

@@ -1,0 +1,89 @@
+f7a72449348e3dc51dfa5e35abf9abbce5e4f765 A2: task close
+
+diff --git a/src/click/shell_completion.py b/src/click/shell_completion.py
+index 6fd9e54..14c00db 100644
+--- a/src/click/shell_completion.py
++++ b/src/click/shell_completion.py
+@@ -555,10 +555,14 @@ def _resolve_context(
+                 name, cmd, args = command.resolve_command(ctx, args)
+ 
+                 if cmd is None:
++                    ctx._exit_stack.close()
+                     return ctx
+ 
+-                ctx = cmd.make_context(name, args, parent=ctx, resilient_parsing=True)
+-                args = ctx._protected_args + ctx.args
++                sub_ctx = cmd.make_context(name, args, parent=ctx, resilient_parsing=True)
++                args = sub_ctx._protected_args + sub_ctx.args
++                sub_ctx._exit_stack.close()
++                sub_ctx._exit_stack = sub_ctx._exit_stack.__class__()
++                ctx = sub_ctx
+             else:
+                 sub_ctx = ctx
+ 
+@@ -566,9 +570,10 @@ def _resolve_context(
+                     name, cmd, args = command.resolve_command(ctx, args)
+ 
+                     if cmd is None:
++                        ctx._exit_stack.close()
+                         return ctx
+ 
+-                    sub_ctx = cmd.make_context(
++                    sub_sub_ctx = cmd.make_context(
+                         name,
+                         args,
+                         parent=ctx,
+@@ -576,13 +581,17 @@ def _resolve_context(
+                         allow_interspersed_args=False,
+                         resilient_parsing=True,
+                     )
+-                    args = sub_ctx.args
++                    args = sub_sub_ctx.args
++                    sub_sub_ctx._exit_stack.close()
++                    sub_sub_ctx._exit_stack = sub_sub_ctx._exit_stack.__class__()
++                    sub_ctx = sub_sub_ctx
+ 
+                 ctx = sub_ctx
+                 args = [*sub_ctx._protected_args, *sub_ctx.args]
+         else:
+             break
+ 
++    ctx._exit_stack.close()
+     return ctx
+ 
+ 
+a6f4e3e6994f34eda3d1b2547e4188c771c8803d B1: task onexit
+
+diff --git a/src/click/core.py b/src/click/core.py
+index 666ad68..3dcce8b 100644
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -280,6 +280,7 @@ class Context:
+         token_normalize_func: t.Callable[[str], str] | None = None,
+         color: bool | None = None,
+         show_default: bool | None = None,
++        on_exit: t.Callable[[Context], t.Any] | None = None,
+     ) -> None:
+         #: the parent context or `None` if none exists.
+         self.parent = parent
+@@ -427,6 +428,7 @@ class Context:
+         #: Show option default values when formatting help text.
+         self.show_default: bool | None = show_default
+ 
++        self._on_exit: t.Callable[[Context], t.Any] | None = on_exit
+         self._close_callbacks: list[t.Callable[[], t.Any]] = []
+         self._depth = 0
+         self._parameter_source: dict[str, ParameterSource] = {}
+@@ -610,6 +612,12 @@ class Context:
+         self._exit_stack.close()
+         # In case the context is reused, create a new exit stack.
+         self._exit_stack = ExitStack()
++        
++        if self._on_exit is not None:
++            try:
++                self._on_exit(self)
++            except Exception:
++                pass
+ 
+     @property
+     def command_path(self) -> str:

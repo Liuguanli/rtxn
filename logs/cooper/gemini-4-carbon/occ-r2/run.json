@@ -1,0 +1,57 @@
+{
+ "run": "occ-r2",
+ "cell": "occ",
+ "rep": 2,
+ "model": "gemini-4-carbon",
+ "cli": "GitHub Copilot CLI 1.0.107.",
+ "tools": [
+  "bash",
+  "read_bash",
+  "stop_bash",
+  "list_bash",
+  "view",
+  "create",
+  "edit",
+  "grep",
+  "glob"
+ ],
+ "context": "default",
+ "max_ai_credits": 450.0,
+ "timeout_s": 7200.0,
+ "task": "pallets_click_task/2800",
+ "base": "d8763b93021c416549b5f8b4b5497234619410db",
+ "agents": {
+  "A": {
+   "task": "close",
+   "feature": 1,
+   "cwd": "/private/tmp/rtxn-cooper/gemini-4-carbon/occ-r2/env/workspaces/A1",
+   "start": 1795315456.281,
+   "timed_out": false,
+   "end": 1795316254.434,
+   "exit": 0
+  },
+  "B": {
+   "task": "onexit",
+   "feature": 2,
+   "cwd": "/private/tmp/rtxn-cooper/gemini-4-carbon/occ-r2/env/workspaces/B1",
+   "start": 1795315456.283,
+   "timed_out": false,
+   "end": 1795317640.89,
+   "exit": 0
+  }
+ },
+ "wall_s": 2184.611,
+ "final": {
+  "oid": "d545975c57800a24ceb03995e6dfa42a5c58faca",
+  "tasks": [
+   "close",
+   "onexit"
+  ],
+  "passed": true,
+  "tests": {
+   "close": "68/68 tests pass",
+   "onexit": "76/76 tests pass"
+  },
+  "main": "S2"
+ }
+}

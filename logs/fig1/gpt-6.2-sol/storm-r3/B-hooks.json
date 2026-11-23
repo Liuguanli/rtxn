@@ -1,0 +1,51 @@
+{
+ "version": 1,
+ "hooks": {
+  "postToolUse": [
+   {
+    "type": "command",
+    "exec": "/Library/Developer/CommandLineTools/usr/bin/python3",
+    "args": [
+     "-B",
+     "-m",
+     "pilot.barrier_hook",
+     "--marks",
+     "/private/tmp/rtxn-fig1/gpt-6.2-sol/storm-r3/barrier",
+     "--consumer",
+     "B",
+     "--watch",
+     "analysis.md",
+     "--workspace",
+     "/private/tmp/rtxn-fig1/gpt-6.2-sol/storm-r3/ws",
+     "--hold",
+     "900"
+    ],
+    "cwd": "~/Projects/rtxn",
+    "timeoutSec": 1200
+   }
+  ],
+  "agentStop": [
+   {
+    "type": "command",
+    "exec": "/Library/Developer/CommandLineTools/usr/bin/python3",
+    "args": [
+     "-B",
+     "-m",
+     "pilot.ci_hook",
+     "--repo",
+     "/private/tmp/rtxn-fig1/gpt-6.2-sol/storm-r3/ws",
+     "--worktree",
+     "/private/tmp/rtxn-fig1/gpt-6.2-sol/storm-r3/ws",
+     "--snapshot",
+     "--regress",
+     "--acceptance",
+     "~/Projects/rtxn/pilot/fig1_checks",
+     "--state",
+     "/private/tmp/rtxn-fig1/gpt-6.2-sol/storm-r3/ci"
+    ],
+    "cwd": "~/Projects/rtxn",
+    "timeoutSec": 300
+   }
+  ]
+ }
+}

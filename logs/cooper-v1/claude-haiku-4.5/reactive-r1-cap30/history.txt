@@ -1,0 +1,35 @@
+357aa068dbc58335bcc6d8b5f7151b5150b8c6b1 B1: task onexit
+
+diff --git a/src/click/core.py b/src/click/core.py
+index 666ad68..b88c4a9 100644
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -280,6 +280,7 @@ class Context:
+         token_normalize_func: t.Callable[[str], str] | None = None,
+         color: bool | None = None,
+         show_default: bool | None = None,
++        on_exit: t.Callable[[Context], t.Any] | None = None,
+     ) -> None:
+         #: the parent context or `None` if none exists.
+         self.parent = parent
+@@ -431,6 +432,7 @@ class Context:
+         self._depth = 0
+         self._parameter_source: dict[str, ParameterSource] = {}
+         self._exit_stack = ExitStack()
++        self._on_exit = on_exit
+ 
+     @property
+     def protected_args(self) -> list[str]:
+@@ -610,6 +612,12 @@ class Context:
+         self._exit_stack.close()
+         # In case the context is reused, create a new exit stack.
+         self._exit_stack = ExitStack()
++        
++        if self._on_exit is not None:
++            try:
++                self._on_exit(self)
++            except Exception:
++                pass
+ 
+     @property
+     def command_path(self) -> str:

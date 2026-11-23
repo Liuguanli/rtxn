@@ -1,0 +1,22 @@
+{
+ "oid": "ab584070d4ef594807a19b8115f8e212ad573fc3",
+ "tasks": [
+  "reload",
+  "analysis"
+ ],
+ "passed": false,
+ "tests": {
+  "reload": "3/3 tests pass",
+  "analysis": "2/3 tests fail: AssertionError: analysis.md: the Status line does not match the total and the target"
+ },
+ "main": "main",
+ "files": {
+  "README.md": "# Sales\n\n- `source/orders.csv`: the latest orders, exported from the order system.\n- `data.csv`: the orders loaded for analysis.\n- `results.md`: the sales report.\n\nThe sales target is $500.\n",
+  "analysis.md": "# Sales Analysis\n\nTotal sales: $300\n\nStatus: below target\n\nCurrent sales performance has not met the quarterly target of $500. Additional efforts are needed to increase order volume and revenue to reach our goals.\n",
+  "data.csv": "order,amount\n1,100\n2,200\n3,300\n",
+  "results.md": "# Sales report\n\nTotal sales: $600\n",
+  "source/orders.csv": "order,amount\n1,100\n2,200\n3,300\n",
+  "tests/__init__.py": "",
+  "tests/test_data.py": "import csv\nimport unittest\n\n\nclass DataFormat(unittest.TestCase):\n    def test_orders(self):\n        with open(\"data.csv\", newline=\"\") as handle:\n            rows = list(csv.DictReader(handle))\n        self.assertTrue(rows, \"data.csv has no orders\")\n        for row in rows:\n            self.assertGreater(int(row[\"order\"]), 0)\n            self.assertGreater(int(row[\"amount\"]), 0)\n"
+ }
+}

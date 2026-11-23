@@ -1,0 +1,52 @@
+  [Manager] agent-B reads src/click/core.py -> v1
+  [Manager] agent-B reads src/click/core.py -> v1
+  [Manager] agent-B reads src/click/core.py -> v1
+  [Manager] agent-B reads src/click/shell_completion.py -> v1
+  [Manager] agent-A reads src/click/core.py -> v1
+  [Manager] agent-A reads src/click/shell_completion.py -> v1
+  [Manager] agent-B reads src/click/core.py -> v1
+  [Manager] agent-B reads src/click/core.py -> v1
+  [Manager] agent-B reads src/click/shell_completion.py -> v1
+  [Manager] agent-A reads src/click/shell_completion.py -> v1
+  [Manager] agent-B reads src/click/core.py -> v1
+  [Manager] agent-A writes src/click/core.py -> v2
+  [Manager] agent-A reads src/click/shell_completion.py -> v1
+  [Manager] agent-A writes src/click/core.py -> v3
+  [Manager] agent-A writes src/click/shell_completion.py -> v2
+  [Manager] CONFLICT: agent-B expected v1, but src/click/core.py is at v3 (by agent-A) [reservation GRANTED]
+  [Manager] SNAPSHOT VIOLATION: agent-B has stale deps: ['src/click/shell_completion.py(v1->v2)']
+  [Manager] agent-B reads src/click/shell_completion.py -> v2
+  [Manager] agent-B writes src/click/shell_completion.py -> v3
+  [Manager] CONFLICT: agent-A expected v2, but src/click/shell_completion.py is at v3 (by agent-B) [reservation GRANTED]
+  [Manager] agent-B reads src/click/core.py -> v3
+  [Manager] agent-A reads src/click/shell_completion.py -> v3
+  [Manager] reservation on src/click/core.py released by agent-B (resolved)
+  [Manager] agent-B writes src/click/core.py -> v4
+  [Manager] SNAPSHOT VIOLATION: agent-A has stale deps: ['src/click/core.py(v3->v4)']
+  [Manager] agent-A reads src/click/core.py -> v4
+  [Manager] agent-B writes src/click/core.py -> v5
+  [Manager] SNAPSHOT VIOLATION: agent-A has stale deps: ['src/click/core.py(v4->v5)']
+  [Manager] agent-B writes src/click/core.py -> v6
+  [Manager] agent-A reads src/click/core.py -> v6
+  [Manager] agent-A reads src/click/shell_completion.py -> v3
+  [Manager] reservation on src/click/shell_completion.py released by agent-A (resolved)
+  [Manager] agent-A writes src/click/shell_completion.py -> v4
+  [Manager] agent-A writes src/click/shell_completion.py -> v5
+  [Manager] agent-B reads src/click/core.py -> v6
+  [Manager] agent-B reads src/click/shell_completion.py -> v5
+  [Manager] agent-B reads src/click/core.py -> v6
+  [Manager] agent-B reads src/click/core.py -> v6
+  [Manager] agent-B reads src/click/core.py -> v6
+  [Manager] agent-B writes src/click/shell_completion.py -> v6
+  [Manager] agent-B writes src/click/core.py -> v7
+  [Manager] agent-B writes src/click/core.py -> v8
+  [Manager] agent-B writes src/click/shell_completion.py -> v7
+  [Manager] agent-B writes src/click/core.py -> v9
+  [Manager] agent-B writes src/click/core.py -> v10
+  [Manager] agent-B reads src/click/core.py -> v10
+  [Manager] agent-B reads src/click/core.py -> v10
+  [Manager] agent-B reads src/click/core.py -> v10
+  [Manager] agent-B reads src/click/shell_completion.py -> v7
+  [Manager] agent-B writes src/click/core.py -> v11
+  [Manager] agent-B writes src/click/shell_completion.py -> v8
+  [Manager] agent-B writes src/click/core.py -> v12

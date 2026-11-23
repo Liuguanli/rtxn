@@ -1,0 +1,64 @@
+{
+ "version": 1,
+ "hooks": {
+  "postToolUse": [
+   {
+    "type": "command",
+    "exec": "/Library/Developer/CommandLineTools/usr/bin/python3",
+    "args": [
+     "-B",
+     "-m",
+     "pilot.barrier_hook",
+     "--marks",
+     "/private/tmp/rtxn-fig1/gpt-6.2-sol/shared-r1/barrier",
+     "--consumer",
+     "B",
+     "--watch",
+     "analysis.md",
+     "--workspace",
+     "/private/tmp/rtxn-fig1/gpt-6.2-sol/shared-r1/ws",
+     "--hold",
+     "900",
+     "--",
+     "/Library/Developer/CommandLineTools/usr/bin/python3",
+     "-B",
+     "-m",
+     "rtxn.shared",
+     "post",
+     "--root",
+     "/private/tmp/rtxn-fig1/gpt-6.2-sol/shared-r1/shared",
+     "--workspace",
+     "/private/tmp/rtxn-fig1/gpt-6.2-sol/shared-r1/ws",
+     "--acceptance",
+     "~/Projects/rtxn/pilot/fig1_checks",
+     "--product",
+     "copilot"
+    ],
+    "cwd": "~/Projects/rtxn",
+    "timeoutSec": 1200
+   }
+  ],
+  "agentStop": [
+   {
+    "type": "command",
+    "exec": "/Library/Developer/CommandLineTools/usr/bin/python3",
+    "args": [
+     "-B",
+     "-m",
+     "rtxn.shared",
+     "stop",
+     "--root",
+     "/private/tmp/rtxn-fig1/gpt-6.2-sol/shared-r1/shared",
+     "--workspace",
+     "/private/tmp/rtxn-fig1/gpt-6.2-sol/shared-r1/ws",
+     "--acceptance",
+     "~/Projects/rtxn/pilot/fig1_checks",
+     "--product",
+     "copilot"
+    ],
+    "cwd": "~/Projects/rtxn",
+    "timeoutSec": 300
+   }
+  ]
+ }
+}

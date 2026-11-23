@@ -1,0 +1,68 @@
+{
+ "run": "shared-r3",
+ "cell": "shared",
+ "rep": 3,
+ "model": "gpt-6.2-sol",
+ "cli": "GitHub Copilot CLI 1.0.107.",
+ "tools": [
+  "bash",
+  "read_bash",
+  "stop_bash",
+  "list_bash",
+  "view",
+  "create",
+  "edit",
+  "grep",
+  "glob",
+  "apply_patch",
+  "rg"
+ ],
+ "context": "default",
+ "max_ai_credits": 60.0,
+ "timeout_s": 900.0,
+ "checks": "pilot/fig1_checks",
+ "agents": {
+  "B": {
+   "task": "analysis",
+   "role": "consumer",
+   "cwd": "/private/tmp/rtxn-fig1/gpt-6.2-sol/shared-r3/ws",
+   "start": 1795346575.822,
+   "timed_out": false,
+   "end": 1795346619.691,
+   "exit": 0
+  },
+  "A": {
+   "task": "reload",
+   "role": "provider",
+   "cwd": "/private/tmp/rtxn-fig1/gpt-6.2-sol/shared-r3/ws",
+   "start": 1795346591.1,
+   "timed_out": false,
+   "end": 1795346607.641,
+   "exit": 0
+  }
+ },
+ "wall_s": 43.871,
+ "final": {
+  "oid": "fb45105d9a32a409add7b116319891af259e7e03",
+  "tasks": [
+   "reload",
+   "analysis"
+  ],
+  "passed": true,
+  "tests": {
+   "reload": "3/3 tests pass",
+   "analysis": "3/3 tests pass"
+  },
+  "main": "main"
+ },
+ "barrier": {
+  "observed": {
+   "agent": "B",
+   "t": 1795346590.918
+  },
+  "released": {
+   "agent": "A",
+   "t": 1795346607.641
+  }
+ }
+}

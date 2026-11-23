@@ -1,0 +1,141 @@
+{
+  "totalPremiumRequestCost": 5,
+  "totalUserRequests": 5,
+  "totalNanoAiu": 218889150000,
+  "aiCreditsStatus": "complete",
+  "tokenDetails": {
+    "input": {
+      "tokenCount": 264245
+    },
+    "cache_read": {
+      "tokenCount": 3032715
+    },
+    "cache_write": {
+      "tokenCount": 0
+    },
+    "output": {
+      "tokenCount": 135713
+    }
+  },
+  "totalApiDurationMs": 2155449,
+  "sessionStartTime": "2026-11-22T02:44:17.192Z",
+  "codeChanges": {
+    "linesAdded": 211,
+    "linesRemoved": 117,
+    "filesModifiedCount": 2,
+    "filesModified": [
+      "/private/tmp/rtxn-cooper/gemini-4-carbon/occ-r2/env/workspaces/B1/src/click/core.py",
+      "/private/tmp/rtxn-cooper/gemini-4-carbon/occ-r2/env/workspaces/B1/src/click/shell_completion.py"
+    ]
+  },
+  "modelMetrics": {
+    "gemini-4-carbon": {
+      "requests": {
+        "count": 39,
+        "cost": 5
+      },
+      "usage": {
+        "inputTokens": 3129629,
+        "outputTokens": 130131,
+        "cacheReadTokens": 2868583,
+        "cacheWriteTokens": 0,
+        "reasoningTokens": 115038
+      },
+      "totalNanoAiu": 218889150000,
+      "aiCreditsStatus": "complete",
+      "tokenDetails": {
+        "input": {
+          "tokenCount": 264245
+        },
+        "cache_read": {
+          "tokenCount": 3032715
+        },
+        "cache_write": {
+          "tokenCount": 0
+        },
+        "output": {
+          "tokenCount": 135713
+        }
+      }
+    }
+  },
+  "agentMetrics": {
+    "main": {
+      "totalApiDurationMs": 2155449,
+      "totalNanoAiu": 218889150000,
+      "modelMetrics": {
+        "gemini-4-carbon": {
+          "requests": {
+            "count": 39,
+            "cost": 5
+          },
+          "usage": {
+            "inputTokens": 3129629,
+            "outputTokens": 130131,
+            "cacheReadTokens": 2868583,
+            "cacheWriteTokens": 0,
+            "reasoningTokens": 115038
+          },
+          "totalNanoAiu": 218889150000,
+          "tokenDetails": {
+            "input": {
+              "tokenCount": 264245
+            },
+            "cache_read": {
+              "tokenCount": 3032715
+            },
+            "cache_write": {
+              "tokenCount": 0
+            },
+            "output": {
+              "tokenCount": 135713
+            }
+          }
+        }
+      }
+    }
+  },
+  "providerModelMetrics": [
+    {
+      "provider": {
+        "id": "copilot",
+        "label": "GitHub Copilot",
+        "kind": "copilot"
+      },
+      "modelId": "gemini-4-carbon",
+      "metrics": {
+        "requests": {
+          "count": 39,
+          "cost": 5
+        },
+        "usage": {
+          "inputTokens": 3129629,
+          "outputTokens": 130131,
+          "cacheReadTokens": 2868583,
+          "cacheWriteTokens": 0,
+          "reasoningTokens": 115038
+        },
+        "totalNanoAiu": 218889150000,
+        "aiCreditsStatus": "complete",
+        "tokenDetails": {
+          "input": {
+            "tokenCount": 264245
+          },
+          "cache_read": {
+            "tokenCount": 3032715
+          },
+          "cache_write": {
+            "tokenCount": 0
+          },
+          "output": {
+            "tokenCount": 135713
+          }
+        }
+      },
+      "modelDisplayName": "Gemini 4 Carbon"
+    }
+  ],
+  "currentModel": "gemini-4-carbon",
+  "lastCallInputTokens": 29457,
+  "lastCallOutputTokens": 417
+}

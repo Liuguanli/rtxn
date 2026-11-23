@@ -1,0 +1,46 @@
+{
+ "main": "main",
+ "oid": "4379a9a6c27d7c49b84bd2075c625ce2b191d75e",
+ "tasks": [
+  "reload",
+  "analysis"
+ ],
+ "passed": false,
+ "tests": "2/5 tests fail: AssertionError: analysis.md: the Status line does not match the total and the target",
+ "branches": {
+  "A": {
+   "branch": "agent-A",
+   "committed_by_runner": true,
+   "files": [
+    "data.csv",
+    "results.md"
+   ]
+  },
+  "B": {
+   "branch": "agent-B",
+   "committed_by_runner": true,
+   "files": [
+    "analysis.md"
+   ]
+  }
+ },
+ "merges": [
+  {
+   "branch": "agent-A",
+   "clean": true
+  },
+  {
+   "branch": "agent-B",
+   "clean": true
+  }
+ ],
+ "files": {
+  "README.md": "# Sales\n\n- `source/orders.csv`: the latest orders, exported from the order system.\n- `data.csv`: the orders loaded for analysis.\n- `results.md`: the sales report.\n\nThe sales target is $500.\n",
+  "analysis.md": "# Sales Analysis\n\nTotal sales: $300\n\nStatus: below target\n\nThe current sales of $300 fall short of the $500 target by $200. We need to increase order volume or value to meet our goals.\n",
+  "data.csv": "order,amount\n1,100\n2,200\n3,300\n",
+  "results.md": "# Sales report\n\nTotal sales: $600\n",
+  "source/orders.csv": "order,amount\n1,100\n2,200\n3,300\n",
+  "tests/__init__.py": "",
+  "tests/test_data.py": "import csv\nimport unittest\n\n\nclass DataFormat(unittest.TestCase):\n    def test_orders(self):\n        with open(\"data.csv\", newline=\"\") as handle:\n            rows = list(csv.DictReader(handle))\n        self.assertTrue(rows, \"data.csv has no orders\")\n        for row in rows:\n            self.assertGreater(int(row[\"order\"]), 0)\n            self.assertGreater(int(row[\"amount\"]), 0)\n"
+ }
+}

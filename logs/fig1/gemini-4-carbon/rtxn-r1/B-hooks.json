@@ -1,0 +1,72 @@
+{
+ "version": 1,
+ "hooks": {
+  "postToolUse": [
+   {
+    "type": "command",
+    "exec": "/Library/Developer/CommandLineTools/usr/bin/python3",
+    "args": [
+     "-B",
+     "-m",
+     "pilot.barrier_hook",
+     "--marks",
+     "/private/tmp/rtxn-fig1/gemini-4-carbon/rtxn-r1/barrier",
+     "--consumer",
+     "B",
+     "--watch",
+     "analysis.md",
+     "--workspace",
+     "/private/tmp/rtxn-fig1/gemini-4-carbon/rtxn-r1/env/workspaces/B1",
+     "--hold",
+     "3600",
+     "--",
+     "/Library/Developer/CommandLineTools/usr/bin/python3",
+     "-B",
+     "-m",
+     "rtxn.hooks",
+     "post",
+     "--root",
+     "/private/tmp/rtxn-fig1/gemini-4-carbon/rtxn-r1/env",
+     "--agent",
+     "B",
+     "--task",
+     "analysis",
+     "--acceptance",
+     "~/Projects/rtxn/pilot/fig1_checks",
+     "--mode",
+     "reactive",
+     "--product",
+     "copilot"
+    ],
+    "cwd": "~/Projects/rtxn",
+    "timeoutSec": 3900
+   }
+  ],
+  "agentStop": [
+   {
+    "type": "command",
+    "exec": "/Library/Developer/CommandLineTools/usr/bin/python3",
+    "args": [
+     "-B",
+     "-m",
+     "rtxn.hooks",
+     "stop",
+     "--root",
+     "/private/tmp/rtxn-fig1/gemini-4-carbon/rtxn-r1/env",
+     "--agent",
+     "B",
+     "--task",
+     "analysis",
+     "--acceptance",
+     "~/Projects/rtxn/pilot/fig1_checks",
+     "--mode",
+     "reactive",
+     "--product",
+     "copilot"
+    ],
+    "cwd": "~/Projects/rtxn",
+    "timeoutSec": 300
+   }
+  ]
+ }
+}

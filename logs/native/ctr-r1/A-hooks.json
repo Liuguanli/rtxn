@@ -1,0 +1,69 @@
+{
+ "version": 1,
+ "hooks": {
+  "postToolUse": [
+   {
+    "type": "command",
+    "exec": "/Library/Developer/CommandLineTools/usr/bin/python3",
+    "args": [
+     "-B",
+     "-m",
+     "rtxn.hooks",
+     "post",
+     "--root",
+     "/private/tmp/rtxn-native/ctr-r1/env",
+     "--agent",
+     "A",
+     "--task",
+     "reload",
+     "--acceptance",
+     "~/Projects/rtxn/pilot/native_acceptance",
+     "--mode",
+     "ctr",
+     "--product",
+     "copilot",
+     "--role",
+     "provider",
+     "--barrier",
+     "/private/tmp/rtxn-native/ctr-r1/barrier",
+     "--hold",
+     "600.0"
+    ],
+    "cwd": "~/Projects/rtxn",
+    "timeoutSec": 780
+   }
+  ],
+  "agentStop": [
+   {
+    "type": "command",
+    "exec": "/Library/Developer/CommandLineTools/usr/bin/python3",
+    "args": [
+     "-B",
+     "-m",
+     "rtxn.hooks",
+     "stop",
+     "--root",
+     "/private/tmp/rtxn-native/ctr-r1/env",
+     "--agent",
+     "A",
+     "--task",
+     "reload",
+     "--acceptance",
+     "~/Projects/rtxn/pilot/native_acceptance",
+     "--mode",
+     "ctr",
+     "--product",
+     "copilot",
+     "--role",
+     "provider",
+     "--barrier",
+     "/private/tmp/rtxn-native/ctr-r1/barrier",
+     "--hold",
+     "600.0"
+    ],
+    "cwd": "~/Projects/rtxn",
+    "timeoutSec": 780
+   }
+  ]
+ }
+}

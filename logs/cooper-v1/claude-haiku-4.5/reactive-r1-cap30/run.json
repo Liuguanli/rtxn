@@ -1,0 +1,56 @@
+{
+ "run": "reactive-r1",
+ "cell": "reactive",
+ "rep": 1,
+ "model": "claude-haiku-4.5",
+ "cli": "GitHub Copilot CLI 1.0.107.",
+ "tools": [
+  "bash",
+  "read_bash",
+  "stop_bash",
+  "list_bash",
+  "view",
+  "create",
+  "edit",
+  "grep",
+  "glob"
+ ],
+ "max_ai_credits": 30.0,
+ "timeout_s": 1800.0,
+ "task": "pallets_click_task/2800",
+ "base": "d8763b93021c416549b5f8b4b5497234619410db",
+ "agents": {
+  "A": {
+   "task": "close",
+   "feature": 1,
+   "cwd": "/private/tmp/rtxn-cooper/reactive-r1/env/workspaces/A1",
+   "start": 1795271257.884,
+   "timed_out": false,
+   "end": 1795271662.937,
+   "exit": 1
+  },
+  "B": {
+   "task": "onexit",
+   "feature": 2,
+   "cwd": "/private/tmp/rtxn-cooper/reactive-r1/env/workspaces/B1",
+   "start": 1795271257.886,
+   "timed_out": false,
+   "end": 1795271423.632,
+   "exit": 0
+  }
+ },
+ "wall_s": 405.054,
+ "final": {
+  "oid": "357aa068dbc58335bcc6d8b5f7151b5150b8c6b1",
+  "tasks": [
+   "close",
+   "onexit"
+  ],
+  "passed": false,
+  "tests": {
+   "close": "1/68 tests fail: FAILED tests/test_shell_completion.py::test_files_closed - AssertionError: There should be no warnings after either\n___ test_files_closed ___\ntests/test_shell_completion.py:442: in test_files_closed\n    assert not current_warnings, \"There should be no warnings after either\"\nE   AssertionError: There should be no warnings after either\nE   assert not [<warnings.WarningMessage object at 0x107578c90>]",
+   "onexit": "76/76 tests pass"
+  },
+  "main": "S1"
+ }
+}

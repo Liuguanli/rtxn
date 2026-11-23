@@ -1,0 +1,61 @@
+{
+ "run": "mq-r3",
+ "cell": "mq",
+ "rep": 3,
+ "model": "gemini-4-carbon",
+ "cli": "GitHub Copilot CLI 1.0.107.",
+ "tools": [
+  "bash",
+  "read_bash",
+  "stop_bash",
+  "list_bash",
+  "view",
+  "create",
+  "edit",
+  "grep",
+  "glob"
+ ],
+ "context": "default",
+ "max_ai_credits": 450.0,
+ "timeout_s": 7200.0,
+ "task": "pallets_click_task/2800",
+ "base": "d8763b93021c416549b5f8b4b5497234619410db",
+ "agents": {
+  "A": {
+   "task": "close",
+   "feature": 1,
+   "cwd": "/private/tmp/rtxn-cooper/gemini-4-carbon/mq-r3/A",
+   "start": 1795324721.241,
+   "timed_out": false,
+   "end": 1795325379.62,
+   "exit": 0
+  },
+  "B": {
+   "task": "onexit",
+   "feature": 2,
+   "cwd": "/private/tmp/rtxn-cooper/gemini-4-carbon/mq-r3/B",
+   "start": 1795324721.242,
+   "timed_out": false,
+   "end": 1795326298.639,
+   "exit": 0
+  }
+ },
+ "wall_s": 1577.4,
+ "final": {
+  "oid": "a82509f162689a25bbd7d9cdd12b3211ff6b1f38",
+  "tasks": [
+   "close",
+   "onexit"
+  ],
+  "passed": true,
+  "tests": {
+   "close": "68/68 tests pass",
+   "onexit": "76/76 tests pass"
+  },
+  "main": "main",
+  "merged": [
+   "close",
+   "onexit"
+  ]
+ }
+}

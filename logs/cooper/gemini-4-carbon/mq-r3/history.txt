@@ -1,0 +1,563 @@
+a82509f162689a25bbd7d9cdd12b3211ff6b1f38 agent B: onexit
+
+diff --git a/src/click/shell_completion.py b/src/click/shell_completion.py
+index 2a25c96..9db61b9 100644
+--- a/src/click/shell_completion.py
++++ b/src/click/shell_completion.py
+@@ -271,9 +271,9 @@ class ShellComplete:
+         :param args: List of complete args before the incomplete value.
+         :param incomplete: Value being completed. May be empty.
+         """
+-        with _resolve_context(self.cli, self.ctx_args, self.prog_name, args) as ctx:
+-            obj, incomplete = _resolve_incomplete(ctx, args, incomplete)
+-            return obj.shell_complete(ctx, incomplete)
++        ctx = _resolve_context(self.cli, self.ctx_args, self.prog_name, args)
++        obj, incomplete = _resolve_incomplete(ctx, args, incomplete)
++        return obj.shell_complete(ctx, incomplete)
+ 
+     def format_completion(self, item: CompletionItem) -> str:
+         """Format a completion item into the form recognized by the
+@@ -532,14 +532,9 @@ def _is_incomplete_option(ctx: Context, args: list[str], param: Parameter) -> bo
+ 
+ @contextmanager
+ def _resolve_context_scope(ctx: Context) -> cabc.Iterator[Context]:
+-    saved_on_exit = ctx.on_exit
+     ctx.on_exit = None
+-    try:
+-        with ctx:
+-            yield ctx
+-    finally:
+-        ctx.on_exit = saved_on_exit
+-        ctx._register_on_exit()
++    with ctx:
++        yield ctx
+ 
+ 
+ def _resolve_context(
+@@ -557,8 +552,9 @@ def _resolve_context(
+     :param args: List of complete args before the incomplete value.
+     """
+     ctx_args["resilient_parsing"] = True
++    filtered_ctx_args = {k: v for k, v in ctx_args.items() if k != "on_exit"}
+     with _resolve_context_scope(
+-        cli.make_context(prog_name, args.copy(), **ctx_args)
++        cli.make_context(prog_name, args.copy(), **filtered_ctx_args)
+     ) as ctx:
+         args = ctx._protected_args + ctx.args
+ 
+ffc85a471327aff618d7c6c976c15770df839bfe agent B: onexit
+
+diff --git a/src/click/shell_completion.py b/src/click/shell_completion.py
+index 2a41b16..2a25c96 100644
+--- a/src/click/shell_completion.py
++++ b/src/click/shell_completion.py
+@@ -557,7 +557,6 @@ def _resolve_context(
+     :param args: List of complete args before the incomplete value.
+     """
+     ctx_args["resilient_parsing"] = True
+-    on_exit = ctx_args.get("on_exit")
+     with _resolve_context_scope(
+         cli.make_context(prog_name, args.copy(), **ctx_args)
+     ) as ctx:
+@@ -574,13 +573,7 @@ def _resolve_context(
+                         return ctx
+ 
+                     with _resolve_context_scope(
+-                        cmd.make_context(
+-                            name,
+-                            args,
+-                            parent=ctx,
+-                            resilient_parsing=True,
+-                            on_exit=on_exit,
+-                        )
++                        cmd.make_context(name, args, parent=ctx, resilient_parsing=True)
+                     ) as sub_ctx:
+                         ctx = sub_ctx
+                         args = ctx._protected_args + ctx.args
+@@ -601,7 +594,6 @@ def _resolve_context(
+                                 allow_extra_args=True,
+                                 allow_interspersed_args=False,
+                                 resilient_parsing=True,
+-                                on_exit=on_exit,
+                             )
+                         ) as sub_sub_ctx:
+                             sub_ctx = sub_sub_ctx
+37920df2244600a57f1f887a2a5c2cd7d799bfc5 agent B: onexit
+
+diff --git a/src/click/shell_completion.py b/src/click/shell_completion.py
+index a0ce96f..2a41b16 100644
+--- a/src/click/shell_completion.py
++++ b/src/click/shell_completion.py
+@@ -4,6 +4,7 @@ import collections.abc as cabc
+ import os
+ import re
+ import typing as t
++from contextlib import contextmanager
+ from gettext import gettext as _
+ 
+ from .core import Argument
+@@ -529,6 +530,18 @@ def _is_incomplete_option(ctx: Context, args: list[str], param: Parameter) -> bo
+     return last_option is not None and last_option in param.opts
+ 
+ 
++@contextmanager
++def _resolve_context_scope(ctx: Context) -> cabc.Iterator[Context]:
++    saved_on_exit = ctx.on_exit
++    ctx.on_exit = None
++    try:
++        with ctx:
++            yield ctx
++    finally:
++        ctx.on_exit = saved_on_exit
++        ctx._register_on_exit()
++
++
+ def _resolve_context(
+     cli: Command,
+     ctx_args: cabc.MutableMapping[str, t.Any],
+@@ -545,51 +558,59 @@ def _resolve_context(
+     """
+     ctx_args["resilient_parsing"] = True
+     on_exit = ctx_args.get("on_exit")
+-    ctx = cli.make_context(prog_name, args.copy(), **ctx_args)
+-    args = ctx._protected_args + ctx.args
++    with _resolve_context_scope(
++        cli.make_context(prog_name, args.copy(), **ctx_args)
++    ) as ctx:
++        args = ctx._protected_args + ctx.args
+ 
+-    while args:
+-        command = ctx.command
++        while args:
++            command = ctx.command
+ 
+-        if isinstance(command, Group):
+-            if not command.chain:
+-                name, cmd, args = command.resolve_command(ctx, args)
+-
+-                if cmd is None:
+-                    return ctx
+-
+-                ctx = cmd.make_context(
+-                    name,
+-                    args,
+-                    parent=ctx,
+-                    resilient_parsing=True,
+-                    on_exit=on_exit,
+-                )
+-                args = ctx._protected_args + ctx.args
+-            else:
+-                sub_ctx = ctx
+-
+-                while args:
++            if isinstance(command, Group):
++                if not command.chain:
+                     name, cmd, args = command.resolve_command(ctx, args)
+ 
+                     if cmd is None:
+                         return ctx
+ 
+-                    sub_ctx = cmd.make_context(
+-                        name,
+-                        args,
+-                        parent=ctx,
+-                        allow_extra_args=True,
+-                        allow_interspersed_args=False,
+-                        resilient_parsing=True,
+-                        on_exit=on_exit,
+-                    )
+-                    args = sub_ctx.args
+-
+-                ctx = sub_ctx
+-                args = [*sub_ctx._protected_args, *sub_ctx.args]
+-        else:
+-            break
++                    with _resolve_context_scope(
++                        cmd.make_context(
++                            name,
++                            args,
++                            parent=ctx,
++                            resilient_parsing=True,
++                            on_exit=on_exit,
++                        )
++                    ) as sub_ctx:
++                        ctx = sub_ctx
++                        args = ctx._protected_args + ctx.args
++                else:
++                    sub_ctx = ctx
++
++                    while args:
++                        name, cmd, args = command.resolve_command(ctx, args)
++
++                        if cmd is None:
++                            return ctx
++
++                        with _resolve_context_scope(
++                            cmd.make_context(
++                                name,
++                                args,
++                                parent=ctx,
++                                allow_extra_args=True,
++                                allow_interspersed_args=False,
++                                resilient_parsing=True,
++                                on_exit=on_exit,
++                            )
++                        ) as sub_sub_ctx:
++                            sub_ctx = sub_sub_ctx
++                            args = sub_ctx.args
++
++                    ctx = sub_ctx
++                    args = [*sub_ctx._protected_args, *sub_ctx.args]
++            else:
++                break
+ 
+     return ctx
+ 
+afa169cd2c180a03f066e3afc0119065d737cde1 agent B: onexit
+
+diff --git a/src/click/shell_completion.py b/src/click/shell_completion.py
+index 29326f2..a0ce96f 100644
+--- a/src/click/shell_completion.py
++++ b/src/click/shell_completion.py
+@@ -4,7 +4,6 @@ import collections.abc as cabc
+ import os
+ import re
+ import typing as t
+-from contextlib import ExitStack
+ from gettext import gettext as _
+ 
+ from .core import Argument
+@@ -271,10 +270,7 @@ class ShellComplete:
+         :param args: List of complete args before the incomplete value.
+         :param incomplete: Value being completed. May be empty.
+         """
+-        with ExitStack() as stack:
+-            ctx = _resolve_context(
+-                self.cli, self.ctx_args, self.prog_name, args, _stack=stack
+-            )
++        with _resolve_context(self.cli, self.ctx_args, self.prog_name, args) as ctx:
+             obj, incomplete = _resolve_incomplete(ctx, args, incomplete)
+             return obj.shell_complete(ctx, incomplete)
+ 
+@@ -538,7 +534,6 @@ def _resolve_context(
+     ctx_args: cabc.MutableMapping[str, t.Any],
+     prog_name: str,
+     args: list[str],
+-    _stack: ExitStack | None = None,
+ ) -> Context:
+     """Produce the context hierarchy starting with the command and
+     traversing the complete arguments. This only follows the commands,
+@@ -549,54 +544,54 @@ def _resolve_context(
+     :param args: List of complete args before the incomplete value.
+     """
+     ctx_args["resilient_parsing"] = True
+-    with ExitStack() as local_stack:
+-        stack = local_stack if _stack is None else _stack
+-        ctx = stack.enter_context(
+-            cli.make_context(prog_name, args.copy(), **ctx_args)
+-        )
+-        args = ctx._protected_args + ctx.args
+-
+-        while args:
+-            command = ctx.command
++    on_exit = ctx_args.get("on_exit")
++    ctx = cli.make_context(prog_name, args.copy(), **ctx_args)
++    args = ctx._protected_args + ctx.args
++
++    while args:
++        command = ctx.command
++
++        if isinstance(command, Group):
++            if not command.chain:
++                name, cmd, args = command.resolve_command(ctx, args)
++
++                if cmd is None:
++                    return ctx
++
++                ctx = cmd.make_context(
++                    name,
++                    args,
++                    parent=ctx,
++                    resilient_parsing=True,
++                    on_exit=on_exit,
++                )
++                args = ctx._protected_args + ctx.args
++            else:
++                sub_ctx = ctx
+ 
+-            if isinstance(command, Group):
+-                if not command.chain:
++                while args:
+                     name, cmd, args = command.resolve_command(ctx, args)
+ 
+                     if cmd is None:
+                         return ctx
+ 
+-                    ctx = stack.enter_context(
+-                        cmd.make_context(name, args, parent=ctx, resilient_parsing=True)
++                    sub_ctx = cmd.make_context(
++                        name,
++                        args,
++                        parent=ctx,
++                        allow_extra_args=True,
++                        allow_interspersed_args=False,
++                        resilient_parsing=True,
++                        on_exit=on_exit,
+                     )
+-                    args = ctx._protected_args + ctx.args
+-                else:
+-                    sub_ctx = ctx
+-
+-                    while args:
+-                        name, cmd, args = command.resolve_command(ctx, args)
+-
+-                        if cmd is None:
+-                            return ctx
+-
+-                        sub_ctx = stack.enter_context(
+-                            cmd.make_context(
+-                                name,
+-                                args,
+-                                parent=ctx,
+-                                allow_extra_args=True,
+-                                allow_interspersed_args=False,
+-                                resilient_parsing=True,
+-                            )
+-                        )
+-                        args = sub_ctx.args
+-
+-                    ctx = sub_ctx
+-                    args = [*sub_ctx._protected_args, *sub_ctx.args]
+-            else:
+-                break
++                    args = sub_ctx.args
++
++                ctx = sub_ctx
++                args = [*sub_ctx._protected_args, *sub_ctx.args]
++        else:
++            break
+ 
+-        return ctx
++    return ctx
+ 
+ 
+ def _resolve_incomplete(
+521583caac3f52247d7cc076a9426a3098402854 agent B: onexit
+
+diff --git a/src/click/core.py b/src/click/core.py
+index 666ad68..1e5a8f8 100644
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -228,6 +228,8 @@ class Context:
+         value is not set, it defaults to the value from the parent
+         context. ``Command.show_default`` overrides this default for the
+         specific command.
++    :param on_exit: Optional callback invoked with the context when it
++        exits.
+ 
+     .. versionchanged:: 8.2
+         The ``protected_args`` attribute is deprecated and will be removed in
+@@ -280,6 +282,7 @@ class Context:
+         token_normalize_func: t.Callable[[str], str] | None = None,
+         color: bool | None = None,
+         show_default: bool | None = None,
++        on_exit: t.Callable[[Context], t.Any] | None = None,
+     ) -> None:
+         #: the parent context or `None` if none exists.
+         self.parent = parent
+@@ -427,10 +430,15 @@ class Context:
+         #: Show option default values when formatting help text.
+         self.show_default: bool | None = show_default
+ 
++        #: Optional callback invoked when the context exits.
++        self.on_exit: t.Callable[[Context], t.Any] | None = on_exit
++
+         self._close_callbacks: list[t.Callable[[], t.Any]] = []
+         self._depth = 0
+         self._parameter_source: dict[str, ParameterSource] = {}
+         self._exit_stack = ExitStack()
++        self._has_on_exit_callback = False
++        self._register_on_exit()
+ 
+     @property
+     def protected_args(self) -> list[str]:
+@@ -465,9 +473,22 @@ class Context:
+             "auto_envvar_prefix": self.auto_envvar_prefix,
+         }
+ 
++    def _register_on_exit(self) -> None:
++        if not self._has_on_exit_callback:
++            self._exit_stack.callback(self._run_on_exit)
++            self._has_on_exit_callback = True
++
++    def _run_on_exit(self) -> None:
++        if self.on_exit is not None:
++            try:
++                self.on_exit(self)
++            except Exception:
++                pass
++
+     def __enter__(self) -> Context:
+         self._depth += 1
+         push_context(self)
++        self._register_on_exit()
+         return self
+ 
+     def __exit__(
+@@ -610,6 +631,7 @@ class Context:
+         self._exit_stack.close()
+         # In case the context is reused, create a new exit stack.
+         self._exit_stack = ExitStack()
++        self._has_on_exit_callback = False
+ 
+     @property
+     def command_path(self) -> str:
+@@ -1123,6 +1145,7 @@ class Command:
+         info_name: str | None,
+         args: list[str],
+         parent: Context | None = None,
++        on_exit: t.Callable[[Context], t.Any] | None = None,
+         **extra: t.Any,
+     ) -> Context:
+         """This function when given an info name and arguments will kick
+@@ -1139,6 +1162,8 @@ class Command:
+                           the name of the command.
+         :param args: the arguments to parse as list of strings.
+         :param parent: the parent context if available.
++        :param on_exit: an optional callback invoked with the context when it
++                        exits.
+         :param extra: extra keyword arguments forwarded to the context
+                       constructor.
+ 
+@@ -1149,6 +1174,9 @@ class Command:
+             if key not in extra:
+                 extra[key] = value
+ 
++        if on_exit is not None:
++            extra["on_exit"] = on_exit
++
+         ctx = self.context_class(self, info_name=info_name, parent=parent, **extra)
+ 
+         with ctx.scope(cleanup=False):
+diff --git a/src/click/shell_completion.py b/src/click/shell_completion.py
+index 6fd9e54..29326f2 100644
+--- a/src/click/shell_completion.py
++++ b/src/click/shell_completion.py
+@@ -4,6 +4,7 @@ import collections.abc as cabc
+ import os
+ import re
+ import typing as t
++from contextlib import ExitStack
+ from gettext import gettext as _
+ 
+ from .core import Argument
+@@ -270,9 +271,12 @@ class ShellComplete:
+         :param args: List of complete args before the incomplete value.
+         :param incomplete: Value being completed. May be empty.
+         """
+-        ctx = _resolve_context(self.cli, self.ctx_args, self.prog_name, args)
+-        obj, incomplete = _resolve_incomplete(ctx, args, incomplete)
+-        return obj.shell_complete(ctx, incomplete)
++        with ExitStack() as stack:
++            ctx = _resolve_context(
++                self.cli, self.ctx_args, self.prog_name, args, _stack=stack
++            )
++            obj, incomplete = _resolve_incomplete(ctx, args, incomplete)
++            return obj.shell_complete(ctx, incomplete)
+ 
+     def format_completion(self, item: CompletionItem) -> str:
+         """Format a completion item into the form recognized by the
+@@ -534,6 +538,7 @@ def _resolve_context(
+     ctx_args: cabc.MutableMapping[str, t.Any],
+     prog_name: str,
+     args: list[str],
++    _stack: ExitStack | None = None,
+ ) -> Context:
+     """Produce the context hierarchy starting with the command and
+     traversing the complete arguments. This only follows the commands,
+@@ -544,46 +549,54 @@ def _resolve_context(
+     :param args: List of complete args before the incomplete value.
+     """
+     ctx_args["resilient_parsing"] = True
+-    ctx = cli.make_context(prog_name, args.copy(), **ctx_args)
+-    args = ctx._protected_args + ctx.args
+-
+-    while args:
+-        command = ctx.command
+-
+-        if isinstance(command, Group):
+-            if not command.chain:
+-                name, cmd, args = command.resolve_command(ctx, args)
+-
+-                if cmd is None:
+-                    return ctx
++    with ExitStack() as local_stack:
++        stack = local_stack if _stack is None else _stack
++        ctx = stack.enter_context(
++            cli.make_context(prog_name, args.copy(), **ctx_args)
++        )
++        args = ctx._protected_args + ctx.args
+ 
+-                ctx = cmd.make_context(name, args, parent=ctx, resilient_parsing=True)
+-                args = ctx._protected_args + ctx.args
+-            else:
+-                sub_ctx = ctx
++        while args:
++            command = ctx.command
+ 
+-                while args:
++            if isinstance(command, Group):
++                if not command.chain:
+                     name, cmd, args = command.resolve_command(ctx, args)
+ 
+                     if cmd is None:
+                         return ctx
+ 
+-                    sub_ctx = cmd.make_context(
+-                        name,
+-                        args,
+-                        parent=ctx,
+-                        allow_extra_args=True,
+-                        allow_interspersed_args=False,
+-                        resilient_parsing=True,
++                    ctx = stack.enter_context(
++                        cmd.make_context(name, args, parent=ctx, resilient_parsing=True)
+                     )
+-                    args = sub_ctx.args
+-
+-                ctx = sub_ctx
+-                args = [*sub_ctx._protected_args, *sub_ctx.args]
+-        else:
+-            break
++                    args = ctx._protected_args + ctx.args
++                else:
++                    sub_ctx = ctx
++
++                    while args:
++                        name, cmd, args = command.resolve_command(ctx, args)
++
++                        if cmd is None:
++                            return ctx
++
++                        sub_ctx = stack.enter_context(
++                            cmd.make_context(
++                                name,
++                                args,
++                                parent=ctx,
++                                allow_extra_args=True,
++                                allow_interspersed_args=False,
++                                resilient_parsing=True,
++                            )
++                        )
++                        args = sub_ctx.args
++
++                    ctx = sub_ctx
++                    args = [*sub_ctx._protected_args, *sub_ctx.args]
++            else:
++                break
+ 
+-    return ctx
++        return ctx
+ 
+ 
+ def _resolve_incomplete(

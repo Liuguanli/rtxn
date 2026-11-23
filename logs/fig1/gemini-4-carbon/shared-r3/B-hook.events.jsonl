@@ -1,0 +1,10 @@
+{"t0": 1795346667.594, "event": "post", "tool": "view", "txn": "T2-B", "writes": {}, "notified": [], "reads": ["data.csv"], "delivered": 0, "t1": 1795346667.612, "reply": {}}
+{"t0": 1795346667.683, "event": "post", "tool": "view", "txn": "T2-B", "writes": {}, "notified": [], "reads": ["README.md"], "delivered": 0, "t1": 1795346667.699, "reply": {}}
+{"t0": 1795346667.771, "event": "post", "tool": "glob", "txn": "T2-B", "writes": {}, "notified": [], "reads": [], "delivered": 0, "t1": 1795346667.785, "reply": {}}
+{"t0": 1795346676.718, "event": "post", "tool": "create", "txn": "T2-B", "writes": {"analysis.md": "000000000000 -> 15a0451e31de"}, "notified": [], "reads": [], "delivered": 0, "t1": 1795346676.743, "reply": {}}
+{"t0": 1795346735.146, "event": "stop", "txn": "T2-B", "writes": {}, "notified": [], "outcome": "STALE", "delivered": 1, "t1": 1795346735.184, "reply": {"decision": "block", "reason": "[rtxn] Your changes were not admitted: another agent changed files you used. Your files already show these changes. Update anything that depends on them, then finish.\n\ndata.csv changed by agent A: 1 changed line(s)\n--- a/data.csv\n+++ b/data.csv\n@@ -1,3 +1,4 @@\n order,amount\n 1,100\n 2,200\n+3,300"}}
+{"t0": 1795346740.992, "event": "post", "tool": "view", "txn": "T2-B", "writes": {}, "notified": [], "reads": ["data.csv"], "delivered": 0, "t1": 1795346741.01, "reply": {}}
+{"t0": 1795346741.081, "event": "post", "tool": "view", "txn": "T2-B", "writes": {}, "notified": [], "reads": ["README.md"], "delivered": 0, "t1": 1795346741.096, "reply": {}}
+{"t0": 1795346741.25, "event": "post", "tool": "view", "txn": "T2-B", "writes": {}, "notified": [], "reads": ["analysis.md"], "delivered": 0, "t1": 1795346741.273, "reply": {}}
+{"t0": 1795346748.926, "event": "post", "tool": "edit", "txn": "T2-B", "writes": {"analysis.md": "15a0451e31de -> f0681f51f19d"}, "notified": [], "reads": ["analysis.md"], "delivered": 0, "t1": 1795346748.947, "reply": {}}
+{"t0": 1795346752.927, "event": "stop", "txn": "T2-B", "writes": {}, "notified": [], "outcome": "ADMITTED (3/3 tests pass)", "t1": 1795346753.185, "reply": {}}

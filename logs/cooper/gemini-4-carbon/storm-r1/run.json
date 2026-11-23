@@ -1,0 +1,55 @@
+{
+ "run": "storm-r1",
+ "cell": "storm",
+ "rep": 1,
+ "model": "gemini-4-carbon",
+ "cli": "GitHub Copilot CLI 1.0.107.",
+ "tools": [
+  "bash",
+  "read_bash",
+  "stop_bash",
+  "list_bash",
+  "grep",
+  "glob",
+  "storm-file_editor"
+ ],
+ "context": "default",
+ "max_ai_credits": 450.0,
+ "timeout_s": 7200.0,
+ "task": "pallets_click_task/2800",
+ "base": "d8763b93021c416549b5f8b4b5497234619410db",
+ "agents": {
+  "A": {
+   "task": "close",
+   "feature": 1,
+   "cwd": "/private/tmp/rtxn-cooper/gemini-4-carbon/storm-r1/ws",
+   "start": 1795322920.204,
+   "timed_out": false,
+   "end": 1795323844.065,
+   "exit": 0
+  },
+  "B": {
+   "task": "onexit",
+   "feature": 2,
+   "cwd": "/private/tmp/rtxn-cooper/gemini-4-carbon/storm-r1/ws",
+   "start": 1795322920.206,
+   "timed_out": false,
+   "end": 1795324625.279,
+   "exit": 0
+  }
+ },
+ "wall_s": 1705.076,
+ "final": {
+  "oid": "e94c155669005567cd64bd634940e01447ab656f",
+  "tasks": [
+   "close",
+   "onexit"
+  ],
+  "passed": true,
+  "tests": {
+   "close": "68/68 tests pass",
+   "onexit": "76/76 tests pass"
+  },
+  "main": "main"
+ }
+}

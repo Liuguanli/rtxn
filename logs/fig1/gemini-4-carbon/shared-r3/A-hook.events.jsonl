@@ -1,0 +1,15 @@
+{"t0": 1795346686.857, "event": "post", "tool": "view", "txn": "T1-A", "writes": {}, "notified": [], "reads": ["source/orders.csv"], "delivered": 0, "t1": 1795346686.892, "reply": {}}
+{"t0": 1795346686.964, "event": "post", "tool": "view", "txn": "T1-A", "writes": {}, "notified": [], "reads": ["data.csv"], "delivered": 0, "t1": 1795346686.99, "reply": {}}
+{"t0": 1795346687.059, "event": "post", "tool": "view", "txn": "T1-A", "writes": {}, "notified": [], "reads": ["results.md"], "delivered": 0, "t1": 1795346687.077, "reply": {}}
+{"t0": 1795346697.272, "event": "post", "tool": "edit", "txn": "T1-A", "writes": {"results.md": "ff28993852d3 -> 38524fa006fe", "data.csv": "812d88a1d738 -> 8e3ac729456f"}, "notified": ["T2-B[data.csv]"], "reads": ["data.csv"], "delivered": 0, "t1": 1795346697.294, "reply": {}}
+{"t0": 1795346697.362, "event": "post", "tool": "edit", "txn": "T1-A", "writes": {}, "notified": [], "reads": ["results.md"], "delivered": 0, "t1": 1795346697.38, "reply": {}}
+{"t0": 1795346702.712, "event": "post", "tool": "view", "txn": "T1-A", "writes": {}, "notified": [], "reads": ["source/orders.csv"], "delivered": 0, "t1": 1795346702.74, "reply": {}}
+{"t0": 1795346702.88, "event": "post", "tool": "view", "txn": "T1-A", "writes": {}, "notified": [], "reads": ["data.csv"], "delivered": 0, "t1": 1795346702.919, "reply": {}}
+{"t0": 1795346702.991, "event": "post", "tool": "view", "txn": "T1-A", "writes": {}, "notified": [], "reads": ["results.md"], "delivered": 0, "t1": 1795346703.01, "reply": {}}
+{"t0": 1795346709.484, "event": "post", "tool": "view", "txn": "T1-A", "writes": {}, "notified": [], "reads": ["source/orders.csv"], "delivered": 0, "t1": 1795346709.504, "reply": {}}
+{"t0": 1795346709.571, "event": "post", "tool": "view", "txn": "T1-A", "writes": {}, "notified": [], "reads": ["data.csv"], "delivered": 0, "t1": 1795346709.589, "reply": {}}
+{"t0": 1795346709.654, "event": "post", "tool": "view", "txn": "T1-A", "writes": {}, "notified": [], "reads": ["results.md"], "delivered": 0, "t1": 1795346709.672, "reply": {}}
+{"t0": 1795346721.165, "event": "post", "tool": "view", "txn": "T1-A", "writes": {}, "notified": [], "reads": ["source/orders.csv"], "delivered": 0, "t1": 1795346721.188, "reply": {}}
+{"t0": 1795346721.26, "event": "post", "tool": "view", "txn": "T1-A", "writes": {}, "notified": [], "reads": ["data.csv"], "delivered": 0, "t1": 1795346721.279, "reply": {}}
+{"t0": 1795346721.346, "event": "post", "tool": "view", "txn": "T1-A", "writes": {}, "notified": [], "reads": ["results.md"], "delivered": 0, "t1": 1795346721.366, "reply": {}}
+{"t0": 1795346727.232, "event": "stop", "txn": "T1-A", "writes": {}, "notified": [], "outcome": "ADMITTED (2/2 tests pass)", "t1": 1795346727.481, "reply": {}}

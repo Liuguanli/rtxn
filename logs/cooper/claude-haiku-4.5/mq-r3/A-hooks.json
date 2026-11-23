@@ -1,0 +1,30 @@
+{
+ "version": 1,
+ "hooks": {
+  "agentStop": [
+   {
+    "type": "command",
+    "exec": "/Library/Developer/CommandLineTools/usr/bin/python3",
+    "args": [
+     "-B",
+     "-m",
+     "pilot.mq_hook",
+     "--repo",
+     "/private/tmp/rtxn-cooper/claude-haiku-4.5/mq-r3/repo",
+     "--worktree",
+     "/private/tmp/rtxn-cooper/claude-haiku-4.5/mq-r3/A",
+     "--agent",
+     "A",
+     "--task",
+     "close",
+     "--acceptance",
+     "~/Projects/rtxn/build/cooper/acceptance",
+     "--state",
+     "/private/tmp/rtxn-cooper/claude-haiku-4.5/mq-r3/mq"
+    ],
+    "cwd": "~/Projects/rtxn",
+    "timeoutSec": 600
+   }
+  ]
+ }
+}

@@ -1,0 +1,15 @@
+  [Manager] agent-B reads data.csv -> v1
+  [Manager] agent-B reads README.md -> v1
+  [Manager] agent-B creates analysis.md -> v1
+  [Manager] agent-A reads data.csv -> v1
+  [Manager] agent-A reads source/orders.csv -> v1
+  [Manager] agent-A reads results.md -> v1
+  [Manager] agent-A writes data.csv -> v2
+  [Manager] agent-A writes results.md -> v2
+  [Manager] agent-B reads analysis.md -> v1
+  [Manager] agent-B reads README.md -> v1
+  [Manager] agent-B reads data.csv -> v2
+  [Manager] agent-B writes analysis.md -> v2
+  [Manager] agent-B reads data.csv -> v2
+  [Manager] agent-B reads README.md -> v1
+  [Manager] agent-B reads analysis.md -> v2

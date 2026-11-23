@@ -125,13 +125,13 @@ figures: ## figures/*.png and the README results block, from results/
 check-readme: ## Fail if the README results block is stale; re-checks the synthetic-workload runs and the invariants of the replay, robustness, forgery, many-agent, and store benchmarks
 	$(PYTHON) scripts/update_readme.py --check
 
-repro: ## Re-run all but new pilot sessions and container test runs in $(REPRO); compare with results/ (needs PostgreSQL, eval/setup.sh incl. baselines)
+repro: ## Re-run all but new LLM sessions and container test runs in $(REPRO); compare with results/ (needs PostgreSQL, eval/setup.sh incl. baselines)
 	$(NEED_PG_URL)
 	$(NEED_EVAL)
 	$(NEED_BASELINES)
 	rm -rf $(REPRO) && mkdir -p $(REPRO)/results $(REPRO)/logs
 	rsync -a --exclude __pycache__ $(CODE) $(REPRO)/
-	rsync -a logs/pilot logs/cooperbench_gold logs/realbench_base $(REPRO)/logs/
+	rsync -a logs/pilot logs/native logs/cooper logs/fig1 logs/cooperbench_gold logs/realbench_base $(REPRO)/logs/
 	$(RECORD) --name repro-cooperbench-static --cwd $(REPRO) --outputs '$(REPRO)/results/cooperbench_*.csv' -- \
 		$(PYTHON) -B -m bench.cooperbench_static
 	$(RECORD) --name repro-cooperbench-gold --cwd $(REPRO) --outputs '$(REPRO)/results/cooperbench_gold_*.csv' -- \
@@ -165,6 +165,13 @@ repro: ## Re-run all but new pilot sessions and container test runs in $(REPRO);
 		$(PG_PY) -B -m bench.scale --pg '$(PG_URL)'
 	$(RECORD) --name repro-pilot-summary --cwd $(REPRO) --outputs '$(REPRO)/results/pilot*.csv' -- \
 		$(PYTHON) -B -m pilot.summarize --logs logs/pilot --out results
+	$(RECORD) --name repro-native-summary --cwd $(REPRO) --outputs '$(REPRO)/results/native*' -- \
+		$(PYTHON) -B -m pilot.native_summary --logs logs/native --out results
+	$(RECORD) --name repro-cooper-summary --cwd $(REPRO) --outputs '$(REPRO)/results/cooper.csv' \
+		--outputs '$(REPRO)/results/cooper_*' -- \
+		$(PYTHON) -B -m pilot.cooper_summary --logs logs/cooper --out results
+	$(RECORD) --name repro-fig1-summary --cwd $(REPRO) --outputs '$(REPRO)/results/fig1*' -- \
+		$(PYTHON) -B -m pilot.fig1_summary --logs logs/fig1 --out results
 	$(RECORD) --name repro-compare -- $(PYTHON) scripts/compare_results.py \
 		results $(REPRO)/results --out $(REPRO)/report.md
 

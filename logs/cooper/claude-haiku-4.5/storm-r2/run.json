@@ -1,0 +1,55 @@
+{
+ "run": "storm-r2",
+ "cell": "storm",
+ "rep": 2,
+ "model": "claude-haiku-4.5",
+ "cli": "GitHub Copilot CLI 1.0.107.",
+ "tools": [
+  "bash",
+  "read_bash",
+  "stop_bash",
+  "list_bash",
+  "grep",
+  "glob",
+  "storm-file_editor"
+ ],
+ "context": null,
+ "max_ai_credits": 120.0,
+ "timeout_s": 1800.0,
+ "task": "pallets_click_task/2800",
+ "base": "d8763b93021c416549b5f8b4b5497234619410db",
+ "agents": {
+  "A": {
+   "task": "close",
+   "feature": 1,
+   "cwd": "/private/tmp/rtxn-cooper/claude-haiku-4.5/storm-r2/ws",
+   "start": 1795325735.244,
+   "timed_out": false,
+   "end": 1795325981.306,
+   "exit": 0
+  },
+  "B": {
+   "task": "onexit",
+   "feature": 2,
+   "cwd": "/private/tmp/rtxn-cooper/claude-haiku-4.5/storm-r2/ws",
+   "start": 1795325735.246,
+   "timed_out": false,
+   "end": 1795326347.724,
+   "exit": 0
+  }
+ },
+ "wall_s": 612.482,
+ "final": {
+  "oid": "c06ea081e31f17edc8dba559a6bc6f209383604b",
+  "tasks": [
+   "close",
+   "onexit"
+  ],
+  "passed": false,
+  "tests": {
+   "close": "68/68 tests pass",
+   "onexit": "2/76 tests fail: FAILED tests/test_context.py::test_on_exit_callback_multiple_contexts - AssertionError: assert 'parent:parent' in ['child:child']; FAILED tests/test_context.py::test_on_exit_callback_with_command_chain - assert 0 == 1\n___ test_on_exit_callback_multiple_contexts ___\ntests/test_context.py:650: in test_on_exit_callback_multiple_contexts\n    assert \"parent:parent\" in results\nE   AssertionError: assert 'parent:parent' in ['child:child']\n___ test_on_exit_callback_with_command_chain ___\ntests/test_context.py:705: in test_on_exit_callback_with_command_chain\n    assert len(results) == 1\nE   assert 0 == 1\nE    +  where 0 = len([])"
+  },
+  "main": "main"
+ }
+}

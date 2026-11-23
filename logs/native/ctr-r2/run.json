@@ -1,0 +1,62 @@
+{
+ "run": "ctr-r2",
+ "cell": "ctr",
+ "rep": 2,
+ "model": "claude-haiku-4.5",
+ "cli": "GitHub Copilot CLI 1.0.107.",
+ "tools": [
+  "bash",
+  "read_bash",
+  "stop_bash",
+  "list_bash",
+  "view",
+  "create",
+  "edit",
+  "grep",
+  "glob"
+ ],
+ "max_ai_credits": 30.0,
+ "timeout_s": 900.0,
+ "hold_s": 600.0,
+ "agents": {
+  "A": {
+   "task": "reload",
+   "role": "provider",
+   "cwd": "/private/tmp/rtxn-native/ctr-r2/env/workspaces/A1",
+   "start": 1795265246.506,
+   "timed_out": false,
+   "end": 1795265260.61,
+   "exit": 0
+  },
+  "B": {
+   "task": "analysis",
+   "role": "consumer",
+   "cwd": "/private/tmp/rtxn-native/ctr-r2/env/workspaces/B1",
+   "start": 1795265246.507,
+   "timed_out": false,
+   "end": 1795265274.724,
+   "exit": 0
+  }
+ },
+ "wall_s": 28.22,
+ "final": {
+  "main": "S2",
+  "oid": "49cfc16846ed36542ff94b08cf4b73823a42e08f",
+  "tasks": [
+   "reload",
+   "analysis"
+  ],
+  "passed": true,
+  "tests": "5/5 tests pass"
+ },
+ "barrier": {
+  "observed": {
+   "agent": "B",
+   "t": 1795265255.872
+  },
+  "published": {
+   "agent": "A",
+   "t": 1795265259.841
+  }
+ }
+}

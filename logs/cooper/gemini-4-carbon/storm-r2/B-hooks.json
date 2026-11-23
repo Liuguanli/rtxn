@@ -1,0 +1,28 @@
+{
+ "version": 1,
+ "hooks": {
+  "agentStop": [
+   {
+    "type": "command",
+    "exec": "/Library/Developer/CommandLineTools/usr/bin/python3",
+    "args": [
+     "-B",
+     "-m",
+     "pilot.ci_hook",
+     "--repo",
+     "/private/tmp/rtxn-cooper/gemini-4-carbon/storm-r2/ws",
+     "--worktree",
+     "/private/tmp/rtxn-cooper/gemini-4-carbon/storm-r2/ws",
+     "--snapshot",
+     "--regress",
+     "--acceptance",
+     "~/Projects/rtxn/build/cooper/acceptance",
+     "--state",
+     "/private/tmp/rtxn-cooper/gemini-4-carbon/storm-r2/ci"
+    ],
+    "cwd": "~/Projects/rtxn",
+    "timeoutSec": 600
+   }
+  ]
+ }
+}

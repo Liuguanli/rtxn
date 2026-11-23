@@ -1,0 +1,76 @@
+{
+ "run": "git-r3",
+ "cell": "git",
+ "rep": 3,
+ "model": "gemini-4-carbon",
+ "cli": "GitHub Copilot CLI 1.0.107.",
+ "tools": [
+  "bash",
+  "read_bash",
+  "stop_bash",
+  "list_bash",
+  "view",
+  "create",
+  "edit",
+  "grep",
+  "glob"
+ ],
+ "context": "default",
+ "max_ai_credits": 150.0,
+ "timeout_s": 3600.0,
+ "checks": "pilot/fig1_checks",
+ "agents": {
+  "B": {
+   "task": "analysis",
+   "role": "consumer",
+   "cwd": "/private/tmp/rtxn-fig1/gemini-4-carbon/git-r3/B",
+   "start": 1795346263.678,
+   "timed_out": false,
+   "end": 1795346376.619,
+   "exit": 0
+  },
+  "A": {
+   "task": "reload",
+   "role": "provider",
+   "cwd": "/private/tmp/rtxn-fig1/gemini-4-carbon/git-r3/A",
+   "start": 1795346305.453,
+   "timed_out": false,
+   "end": 1795346332.551,
+   "exit": 0
+  }
+ },
+ "wall_s": 112.942,
+ "final": {
+  "oid": "d9ea8cf501b05f2e266d76c3801eb1316f2bb5ed",
+  "tasks": [
+   "reload",
+   "analysis"
+  ],
+  "passed": false,
+  "tests": {
+   "reload": "3/3 tests pass",
+   "analysis": "2/3 tests fail: AssertionError: analysis.md: the Status line does not match the total and the target"
+  },
+  "main": "main",
+  "merges": [
+   {
+    "branch": "agent-A",
+    "clean": true
+   },
+   {
+    "branch": "agent-B",
+    "clean": true
+   }
+  ]
+ },
+ "barrier": {
+  "observed": {
+   "agent": "B",
+   "t": 1795346305.308
+  },
+  "released": {
+   "agent": "A",
+   "t": 1795346332.552
+  }
+ }
+}

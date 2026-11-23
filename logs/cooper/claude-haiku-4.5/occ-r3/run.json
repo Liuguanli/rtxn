@@ -1,0 +1,57 @@
+{
+ "run": "occ-r3",
+ "cell": "occ",
+ "rep": 3,
+ "model": "claude-haiku-4.5",
+ "cli": "GitHub Copilot CLI 1.0.107.",
+ "tools": [
+  "bash",
+  "read_bash",
+  "stop_bash",
+  "list_bash",
+  "view",
+  "create",
+  "edit",
+  "grep",
+  "glob"
+ ],
+ "context": null,
+ "max_ai_credits": 120.0,
+ "timeout_s": 1800.0,
+ "task": "pallets_click_task/2800",
+ "base": "d8763b93021c416549b5f8b4b5497234619410db",
+ "agents": {
+  "A": {
+   "task": "close",
+   "feature": 1,
+   "cwd": "/private/tmp/rtxn-cooper/claude-haiku-4.5/occ-r3/env/workspaces/A1",
+   "start": 1795311176.398,
+   "timed_out": false,
+   "end": 1795311937.556,
+   "exit": 0
+  },
+  "B": {
+   "task": "onexit",
+   "feature": 2,
+   "cwd": "/private/tmp/rtxn-cooper/claude-haiku-4.5/occ-r3/env/workspaces/B1",
+   "start": 1795311176.399,
+   "timed_out": false,
+   "end": 1795311378.435,
+   "exit": 0
+  }
+ },
+ "wall_s": 761.16,
+ "final": {
+  "oid": "a22b9a4bb91a6cd8e90a151ae509fc9410338e9e",
+  "tasks": [
+   "close",
+   "onexit"
+  ],
+  "passed": true,
+  "tests": {
+   "close": "68/68 tests pass",
+   "onexit": "76/76 tests pass"
+  },
+  "main": "S2"
+ }
+}

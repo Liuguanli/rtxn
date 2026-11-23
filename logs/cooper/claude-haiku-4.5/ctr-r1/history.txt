@@ -1,0 +1,100 @@
+162cf96b05472ba1e6dd426fe131c910aaa8884b A1: task close
+
+diff --git a/src/click/shell_completion.py b/src/click/shell_completion.py
+index 6fd9e54..55eca3f 100644
+--- a/src/click/shell_completion.py
++++ b/src/click/shell_completion.py
+@@ -4,6 +4,7 @@ import collections.abc as cabc
+ import os
+ import re
+ import typing as t
++from contextlib import ExitStack
+ from gettext import gettext as _
+ 
+ from .core import Argument
+@@ -272,7 +273,10 @@ class ShellComplete:
+         """
+         ctx = _resolve_context(self.cli, self.ctx_args, self.prog_name, args)
+         obj, incomplete = _resolve_incomplete(ctx, args, incomplete)
+-        return obj.shell_complete(ctx, incomplete)
++        completions = obj.shell_complete(ctx, incomplete)
++        ctx._exit_stack.close()
++        ctx._exit_stack = ExitStack()
++        return completions
+ 
+     def format_completion(self, item: CompletionItem) -> str:
+         """Format a completion item into the form recognized by the
+@@ -557,7 +561,10 @@ def _resolve_context(
+                 if cmd is None:
+                     return ctx
+ 
++                old_ctx = ctx
+                 ctx = cmd.make_context(name, args, parent=ctx, resilient_parsing=True)
++                old_ctx._exit_stack.close()
++                old_ctx._exit_stack = ExitStack()
+                 args = ctx._protected_args + ctx.args
+             else:
+                 sub_ctx = ctx
+@@ -568,6 +575,7 @@ def _resolve_context(
+                     if cmd is None:
+                         return ctx
+ 
++                    old_sub_ctx = sub_ctx
+                     sub_ctx = cmd.make_context(
+                         name,
+                         args,
+@@ -576,6 +584,8 @@ def _resolve_context(
+                         allow_interspersed_args=False,
+                         resilient_parsing=True,
+                     )
++                    old_sub_ctx._exit_stack.close()
++                    old_sub_ctx._exit_stack = ExitStack()
+                     args = sub_ctx.args
+ 
+                 ctx = sub_ctx
+56b9feb635215e12cb9da2a04ab156f4f1c48135 B1: task onexit
+
+diff --git a/src/click/core.py b/src/click/core.py
+index 666ad68..4b04ca1 100644
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -228,6 +228,10 @@ class Context:
+         value is not set, it defaults to the value from the parent
+         context. ``Command.show_default`` overrides this default for the
+         specific command.
++    :param on_exit: an optional callback that is invoked when the context
++                    is closed. The callback receives the context object
++                    as its argument. This is useful for cleanup operations,
++                    logging, or metrics collection.
+ 
+     .. versionchanged:: 8.2
+         The ``protected_args`` attribute is deprecated and will be removed in
+@@ -280,6 +284,7 @@ class Context:
+         token_normalize_func: t.Callable[[str], str] | None = None,
+         color: bool | None = None,
+         show_default: bool | None = None,
++        on_exit: t.Callable[[Context], t.Any] | None = None,
+     ) -> None:
+         #: the parent context or `None` if none exists.
+         self.parent = parent
+@@ -431,6 +436,7 @@ class Context:
+         self._depth = 0
+         self._parameter_source: dict[str, ParameterSource] = {}
+         self._exit_stack = ExitStack()
++        self._on_exit: t.Callable[[Context], t.Any] | None = on_exit
+ 
+     @property
+     def protected_args(self) -> list[str]:
+@@ -611,6 +617,12 @@ class Context:
+         # In case the context is reused, create a new exit stack.
+         self._exit_stack = ExitStack()
+ 
++        if self._on_exit is not None:
++            try:
++                self._on_exit(self)
++            except Exception:
++                pass
++
+     @property
+     def command_path(self) -> str:
+         """The computed command path.  This is used for the ``usage``

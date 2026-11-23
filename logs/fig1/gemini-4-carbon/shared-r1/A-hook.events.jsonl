@@ -1,0 +1,7 @@
+{"t0": 1795346106.191, "event": "post", "tool": "view", "txn": "T1-A", "writes": {}, "notified": [], "reads": ["data.csv"], "delivered": 0, "t1": 1795346106.209, "reply": {}}
+{"t0": 1795346106.276, "event": "post", "tool": "view", "txn": "T1-A", "writes": {}, "notified": [], "reads": ["source/orders.csv"], "delivered": 0, "t1": 1795346106.291, "reply": {}}
+{"t0": 1795346106.356, "event": "post", "tool": "view", "txn": "T1-A", "writes": {}, "notified": [], "reads": ["results.md"], "delivered": 0, "t1": 1795346106.372, "reply": {}}
+{"t0": 1795346112.762, "event": "post", "tool": "edit", "txn": "T1-A", "writes": {"data.csv": "812d88a1d738 -> 8e3ac729456f", "results.md": "ff28993852d3 -> 38524fa006fe"}, "notified": ["T2-B[data.csv]"], "reads": ["data.csv"], "delivered": 0, "t1": 1795346112.784, "reply": {}}
+{"t0": 1795346112.853, "event": "post", "tool": "edit", "txn": "T1-A", "writes": {}, "notified": [], "reads": ["results.md"], "delivered": 0, "t1": 1795346112.869, "reply": {}}
+{"t0": 1795346118.216, "event": "post", "tool": "bash", "txn": "T1-A", "writes": {}, "notified": [], "reads": ["data.csv", "results.md", "source/orders.csv"], "delivered": 0, "t1": 1795346118.235, "reply": {}}
+{"t0": 1795346123.283, "event": "stop", "txn": "T1-A", "writes": {}, "notified": [], "outcome": "ADMITTED (2/2 tests pass)", "t1": 1795346123.531, "reply": {}}

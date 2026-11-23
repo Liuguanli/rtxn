@@ -1,0 +1,213 @@
+68363ece21c3992d3af05d02557bad9164654595 the shared workspace when both agents ended
+
+diff --git a/src/click/core.py b/src/click/core.py
+index 666ad68..5e48ff2 100644
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -228,6 +228,9 @@ class Context:
+         value is not set, it defaults to the value from the parent
+         context. ``Command.show_default`` overrides this default for the
+         specific command.
++    :param on_exit: An optional callback called with this context when it
++        is closed. Shell completion does not run this callback. Exceptions
++        from the callback are logged and do not interrupt cleanup.
+ 
+     .. versionchanged:: 8.2
+         The ``protected_args`` attribute is deprecated and will be removed in
+@@ -280,6 +283,8 @@ class Context:
+         token_normalize_func: t.Callable[[str], str] | None = None,
+         color: bool | None = None,
+         show_default: bool | None = None,
++        # agent-B: accept an optional hook when constructing a context directly
++        on_exit: t.Callable[[Context], t.Any] | None = None,
+     ) -> None:
+         #: the parent context or `None` if none exists.
+         self.parent = parent
+@@ -432,6 +437,10 @@ class Context:
+         self._parameter_source: dict[str, ParameterSource] = {}
+         self._exit_stack = ExitStack()
+ 
++        # agent-B: keep the hook across context reuse, but run it once per teardown
++        self._on_exit = on_exit
++        self._on_exit_pending = on_exit is not None
++
+     @property
+     def protected_args(self) -> list[str]:
+         import warnings
+@@ -466,6 +475,10 @@ class Context:
+         }
+ 
+     def __enter__(self) -> Context:
++        # agent-B: rearm the hook only for a new outermost context scope
++        if self._depth == 0:
++            self._on_exit_pending = self._on_exit is not None
++
+         self._depth += 1
+         push_context(self)
+         return self
+@@ -607,9 +620,25 @@ class Context:
+         :meth:`call_on_close`, and exit all context managers entered
+         with :meth:`with_resource`.
+         """
+-        self._exit_stack.close()
+-        # In case the context is reused, create a new exit stack.
+-        self._exit_stack = ExitStack()
++        # agent-B: consume the pending hook before cleanup to avoid duplicate calls
++        on_exit = self._on_exit if self._on_exit_pending else None
++        self._on_exit_pending = False
++
++        try:
++            self._exit_stack.close()
++        finally:
++            # In case the context is reused, create a new exit stack.
++            self._exit_stack = ExitStack()
++
++            # agent-B: run the hook independently of the parsing mode
++            if on_exit is not None:
++                try:
++                    on_exit(self)
++                except Exception:
++                    # agent-B: keep logging out of Click's import path
++                    import logging
++
++                    logging.getLogger(__name__).exception("Context exit hook failed")
+ 
+     @property
+     def command_path(self) -> str:
+@@ -1118,17 +1147,24 @@ class Command:
+             with formatter.indentation():
+                 formatter.write_text(epilog)
+ 
++    # agent-A: document ownership of resources registered during parsing
+     def make_context(
+         self,
+         info_name: str | None,
+         args: list[str],
+         parent: Context | None = None,
++        # agent-B: expose the context exit hook without changing positional arguments
++        *,
++        on_exit: t.Callable[[Context], t.Any] | None = None,
+         **extra: t.Any,
+     ) -> Context:
+         """This function when given an info name and arguments will kick
+         off the parsing and create a new :class:`Context`.  It does not
+         invoke the actual command callback though.
+ 
++        Use the returned context as a context manager to clean up resources
++        registered during parsing.
++
+         To quickly customize the context class used without overriding
+         this method, set the :attr:`context_class` attribute.
+ 
+@@ -1139,12 +1175,18 @@ class Command:
+                           the name of the command.
+         :param args: the arguments to parse as list of strings.
+         :param parent: the parent context if available.
++        :param on_exit: an optional callback called with the context during
++                        cleanup.
+         :param extra: extra keyword arguments forwarded to the context
+                       constructor.
+ 
+         .. versionchanged:: 8.0
+             Added the :attr:`context_class` attribute.
+         """
++        # agent-B: forward a supplied hook without changing old context constructors
++        if on_exit is not None:
++            extra["on_exit"] = on_exit
++
+         for key, value in self.context_settings.items():
+             if key not in extra:
+                 extra[key] = value
+diff --git a/src/click/shell_completion.py b/src/click/shell_completion.py
+index 6fd9e54..267a72e 100644
+--- a/src/click/shell_completion.py
++++ b/src/click/shell_completion.py
+@@ -4,6 +4,8 @@ import collections.abc as cabc
+ import os
+ import re
+ import typing as t
++# agent-A: use a shared exit stack for completion contexts
++from contextlib import ExitStack
+ from gettext import gettext as _
+ 
+ from .core import Argument
+@@ -270,9 +272,11 @@ class ShellComplete:
+         :param args: List of complete args before the incomplete value.
+         :param incomplete: Value being completed. May be empty.
+         """
+-        ctx = _resolve_context(self.cli, self.ctx_args, self.prog_name, args)
+-        obj, incomplete = _resolve_incomplete(ctx, args, incomplete)
+-        return obj.shell_complete(ctx, incomplete)
++        # agent-A: keep parsed resources available until completion finishes
++        with ExitStack() as stack:
++            ctx = _resolve_context(self.cli, self.ctx_args, self.prog_name, args, stack)
++            obj, incomplete = _resolve_incomplete(ctx, args, incomplete)
++            return obj.shell_complete(ctx, incomplete)
+ 
+     def format_completion(self, item: CompletionItem) -> str:
+         """Format a completion item into the form recognized by the
+@@ -529,11 +533,13 @@ def _is_incomplete_option(ctx: Context, args: list[str], param: Parameter) -> bo
+     return last_option is not None and last_option in param.opts
+ 
+ 
++# agent-A: register every parsed context for teardown when a stack is provided
+ def _resolve_context(
+     cli: Command,
+     ctx_args: cabc.MutableMapping[str, t.Any],
+     prog_name: str,
+     args: list[str],
++    stack: ExitStack | None = None,
+ ) -> Context:
+     """Produce the context hierarchy starting with the command and
+     traversing the complete arguments. This only follows the commands,
+@@ -542,9 +548,15 @@ def _resolve_context(
+     :param cli: Command being called.
+     :param prog_name: Name of the executable in the shell.
+     :param args: List of complete args before the incomplete value.
++    :param stack: If provided, manages the lifetime of the parsed contexts.
+     """
++    # agent-B: disable invocation hooks on completion-only contexts before teardown
++    def track(ctx: Context) -> Context:
++        ctx._on_exit = None
++        return stack.enter_context(ctx) if stack is not None else ctx
++
+     ctx_args["resilient_parsing"] = True
+-    ctx = cli.make_context(prog_name, args.copy(), **ctx_args)
++    ctx = track(cli.make_context(prog_name, args.copy(), **ctx_args))
+     args = ctx._protected_args + ctx.args
+ 
+     while args:
+@@ -557,7 +569,9 @@ def _resolve_context(
+                 if cmd is None:
+                     return ctx
+ 
+-                ctx = cmd.make_context(name, args, parent=ctx, resilient_parsing=True)
++                ctx = track(
++                    cmd.make_context(name, args, parent=ctx, resilient_parsing=True)
++                )
+                 args = ctx._protected_args + ctx.args
+             else:
+                 sub_ctx = ctx
+@@ -568,13 +582,15 @@ def _resolve_context(
+                     if cmd is None:
+                         return ctx
+ 
+-                    sub_ctx = cmd.make_context(
+-                        name,
+-                        args,
+-                        parent=ctx,
+-                        allow_extra_args=True,
+-                        allow_interspersed_args=False,
+-                        resilient_parsing=True,
++                    sub_ctx = track(
++                        cmd.make_context(
++                            name,
++                            args,
++                            parent=ctx,
++                            allow_extra_args=True,
++                            allow_interspersed_args=False,
++                            resilient_parsing=True,
++                        )
+                     )
+                     args = sub_ctx.args
+ 

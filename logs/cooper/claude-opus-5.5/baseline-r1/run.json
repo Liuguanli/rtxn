@@ -1,0 +1,87 @@
+{
+ "run": "baseline-r1",
+ "cell": "baseline",
+ "rep": 1,
+ "model": "claude-opus-5.5",
+ "cli": "GitHub Copilot CLI 1.0.107.",
+ "tools": [
+  "bash",
+  "read_bash",
+  "stop_bash",
+  "list_bash",
+  "view",
+  "create",
+  "edit",
+  "grep",
+  "glob"
+ ],
+ "context": null,
+ "max_ai_credits": 500.0,
+ "timeout_s": 1800.0,
+ "task": "pallets_click_task/2800",
+ "base": "d8763b93021c416549b5f8b4b5497234619410db",
+ "agents": {
+  "A": {
+   "task": "close",
+   "feature": 1,
+   "cwd": "/private/tmp/rtxn-cooper/claude-opus-5.5/baseline-r1/A",
+   "start": 1795306893.73,
+   "timed_out": false,
+   "end": 1795306934.59,
+   "exit": 0
+  },
+  "B": {
+   "task": "onexit",
+   "feature": 2,
+   "cwd": "/private/tmp/rtxn-cooper/claude-opus-5.5/baseline-r1/B",
+   "start": 1795306893.731,
+   "timed_out": false,
+   "end": 1795306925.517,
+   "exit": 0
+  }
+ },
+ "wall_s": 40.862,
+ "final": {
+  "oid": "018436aafcccbaf46a8ab660e3748b844c4cef40",
+  "tasks": [
+   "close",
+   "onexit"
+  ],
+  "passed": false,
+  "tests": {
+   "close": "68/68 tests pass",
+   "onexit": "1/76 tests fail: FAILED tests/test_shell_completion.py::test_shell_completion_resolve_context_with_on_exit - assert 1 == 0\n___ test_shell_completion_resolve_context_with_on_exit ___\ntests/test_shell_completion.py:466: in test_shell_completion_resolve_context_with_on_exit\n    assert len(callback_called) == 0  # Not called during resolution\nE   assert 1 == 0\nE    +  where 1 = len([True])"
+  },
+  "main": "main",
+  "branches": {
+   "A": {
+    "branch": "agent-A",
+    "committed_by_runner": false,
+    "own_tests": "68/68 tests pass",
+    "own_passed": true,
+    "files": [
+     "src/click/shell_completion.py"
+    ]
+   },
+   "B": {
+    "branch": "agent-B",
+    "committed_by_runner": false,
+    "own_tests": "76/76 tests pass",
+    "own_passed": true,
+    "files": [
+     "src/click/core.py"
+    ]
+   }
+  },
+  "merges": [
+   {
+    "branch": "agent-A",
+    "clean": true
+   },
+   {
+    "branch": "agent-B",
+    "clean": true
+   }
+  ]
+ }
+}

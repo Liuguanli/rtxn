@@ -1,0 +1,80 @@
+{
+ "run": "baseline-r2",
+ "cell": "baseline",
+ "rep": 2,
+ "model": "claude-haiku-4.5",
+ "cli": "GitHub Copilot CLI 1.0.107.",
+ "tools": [
+  "bash",
+  "read_bash",
+  "stop_bash",
+  "list_bash",
+  "view",
+  "create",
+  "edit",
+  "grep",
+  "glob"
+ ],
+ "max_ai_credits": 30.0,
+ "timeout_s": 900.0,
+ "hold_s": null,
+ "agents": {
+  "A": {
+   "task": "reload",
+   "role": "provider",
+   "cwd": "/private/tmp/rtxn-native/baseline-r2/A",
+   "start": 1795265191.39,
+   "timed_out": false,
+   "end": 1795265210.024,
+   "exit": 0
+  },
+  "B": {
+   "task": "analysis",
+   "role": "consumer",
+   "cwd": "/private/tmp/rtxn-native/baseline-r2/B",
+   "start": 1795265191.392,
+   "timed_out": false,
+   "end": 1795265204.985,
+   "exit": 0
+  }
+ },
+ "wall_s": 18.636,
+ "final": {
+  "main": "main",
+  "oid": "4379a9a6c27d7c49b84bd2075c625ce2b191d75e",
+  "tasks": [
+   "reload",
+   "analysis"
+  ],
+  "passed": false,
+  "tests": "2/5 tests fail: AssertionError: analysis.md: the Status line does not match the total and the target",
+  "branches": {
+   "A": {
+    "branch": "agent-A",
+    "committed_by_runner": true,
+    "files": [
+     "data.csv",
+     "results.md"
+    ]
+   },
+   "B": {
+    "branch": "agent-B",
+    "committed_by_runner": true,
+    "files": [
+     "analysis.md"
+    ]
+   }
+  },
+  "merges": [
+   {
+    "branch": "agent-A",
+    "clean": true
+   },
+   {
+    "branch": "agent-B",
+    "clean": true
+   }
+  ]
+ },
+ "barrier": {}
+}

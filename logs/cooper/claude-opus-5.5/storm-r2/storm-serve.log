@@ -1,0 +1,10 @@
+  [Manager] agent-B reads src/click/core.py -> v1
+  [Manager] agent-A reads src/click/shell_completion.py -> v1
+  [Manager] agent-A writes src/click/shell_completion.py -> v2
+  [Manager] agent-B writes src/click/core.py -> v2
+  [Manager] agent-B writes src/click/core.py -> v3
+  [Manager] agent-B writes src/click/core.py -> v4
+  [Manager] agent-B writes src/click/core.py -> v5
+  [Manager] agent-B writes src/click/core.py -> v6
+  [Manager] agent-B reads src/click/shell_completion.py -> v2
+  [Manager] agent-B writes src/click/shell_completion.py -> v3

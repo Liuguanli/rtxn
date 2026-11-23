@@ -1,0 +1,1 @@
+{"t0": 1795323867.329, "event": "stop", "agent": "B", "task": "onexit", "commit": "06d3cdbdd8e5f7790014497a325b484159f97a55", "outcome": "PASSED", "tests": "76/76 tests pass", "tasks": ["onexit"], "t1": 1795323867.604, "reply": {}}

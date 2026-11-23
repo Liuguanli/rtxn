@@ -1,0 +1,142 @@
+{
+  "totalPremiumRequestCost": 1,
+  "totalUserRequests": 1,
+  "totalNanoAiu": 9257460000,
+  "aiCreditsStatus": "complete",
+  "tokenDetails": {
+    "input": {
+      "tokenCount": 24924
+    },
+    "cache_read": {
+      "tokenCount": 33691
+    },
+    "cache_write": {
+      "tokenCount": 7679
+    },
+    "output": {
+      "tokenCount": 2016
+    }
+  },
+  "totalApiDurationMs": 31228,
+  "sessionStartTime": "2026-11-22T00:33:45.173Z",
+  "codeChanges": {
+    "linesAdded": 23,
+    "linesRemoved": 12,
+    "filesModifiedCount": 2,
+    "filesModified": [
+      "/private/tmp/rtxn-cooper/gpt-6.2-sol/ctr-r2/env/workspaces/A1/src/click/core.py",
+      "/private/tmp/rtxn-cooper/gpt-6.2-sol/ctr-r2/env/workspaces/A1/src/click/shell_completion.py"
+    ]
+  },
+  "modelMetrics": {
+    "gpt-6.2-sol": {
+      "requests": {
+        "count": 6,
+        "cost": 1
+      },
+      "usage": {
+        "inputTokens": 66294,
+        "outputTokens": 2016,
+        "cacheReadTokens": 33691,
+        "cacheWriteTokens": 7679,
+        "reasoningTokens": 370
+      },
+      "cacheExpiresAt": "2026-11-22T01:04:20.456Z",
+      "totalNanoAiu": 9257460000,
+      "aiCreditsStatus": "complete",
+      "tokenDetails": {
+        "input": {
+          "tokenCount": 24924
+        },
+        "cache_read": {
+          "tokenCount": 33691
+        },
+        "cache_write": {
+          "tokenCount": 7679
+        },
+        "output": {
+          "tokenCount": 2016
+        }
+      }
+    }
+  },
+  "agentMetrics": {
+    "main": {
+      "totalApiDurationMs": 31228,
+      "totalNanoAiu": 9257460000,
+      "modelMetrics": {
+        "gpt-6.2-sol": {
+          "requests": {
+            "count": 6,
+            "cost": 1
+          },
+          "usage": {
+            "inputTokens": 66294,
+            "outputTokens": 2016,
+            "cacheReadTokens": 33691,
+            "cacheWriteTokens": 7679,
+            "reasoningTokens": 370
+          },
+          "totalNanoAiu": 9257460000,
+          "tokenDetails": {
+            "input": {
+              "tokenCount": 24924
+            },
+            "cache_read": {
+              "tokenCount": 33691
+            },
+            "cache_write": {
+              "tokenCount": 7679
+            },
+            "output": {
+              "tokenCount": 2016
+            }
+          }
+        }
+      }
+    }
+  },
+  "providerModelMetrics": [
+    {
+      "provider": {
+        "id": "copilot",
+        "label": "GitHub Copilot",
+        "kind": "copilot"
+      },
+      "modelId": "gpt-6.2-sol",
+      "metrics": {
+        "requests": {
+          "count": 6,
+          "cost": 1
+        },
+        "usage": {
+          "inputTokens": 66294,
+          "outputTokens": 2016,
+          "cacheReadTokens": 33691,
+          "cacheWriteTokens": 7679,
+          "reasoningTokens": 370
+        },
+        "totalNanoAiu": 9257460000,
+        "aiCreditsStatus": "complete",
+        "tokenDetails": {
+          "input": {
+            "tokenCount": 24924
+          },
+          "cache_read": {
+            "tokenCount": 33691
+          },
+          "cache_write": {
+            "tokenCount": 7679
+          },
+          "output": {
+            "tokenCount": 2016
+          }
+        }
+      },
+      "modelDisplayName": "GPT-6.2 Sol"
+    }
+  ],
+  "currentModel": "gpt-6.2-sol",
+  "lastCallInputTokens": 13587,
+  "lastCallOutputTokens": 114
+}

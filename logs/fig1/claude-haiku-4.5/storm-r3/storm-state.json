@@ -1,0 +1,14 @@
+{
+ "analysis.md": {
+  "version": 1,
+  "last_modified_by": "agent-B"
+ },
+ "data.csv": {
+  "version": 2,
+  "last_modified_by": "agent-A"
+ },
+ "results.md": {
+  "version": 2,
+  "last_modified_by": "agent-A"
+ }
+}

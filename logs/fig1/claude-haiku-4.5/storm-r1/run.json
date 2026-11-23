@@ -1,0 +1,64 @@
+{
+ "run": "storm-r1",
+ "cell": "storm",
+ "rep": 1,
+ "model": "claude-haiku-4.5",
+ "cli": "GitHub Copilot CLI 1.0.107.",
+ "tools": [
+  "bash",
+  "read_bash",
+  "stop_bash",
+  "list_bash",
+  "grep",
+  "glob",
+  "storm-file_editor"
+ ],
+ "context": null,
+ "max_ai_credits": 30.0,
+ "timeout_s": 900.0,
+ "checks": "pilot/fig1_checks",
+ "agents": {
+  "B": {
+   "task": "analysis",
+   "role": "consumer",
+   "cwd": "/private/tmp/rtxn-fig1/claude-haiku-4.5/storm-r1/ws",
+   "start": 1795345550.706,
+   "timed_out": false,
+   "end": 1795345586.165,
+   "exit": 0
+  },
+  "A": {
+   "task": "reload",
+   "role": "provider",
+   "cwd": "/private/tmp/rtxn-fig1/claude-haiku-4.5/storm-r1/ws",
+   "start": 1795345561.895,
+   "timed_out": false,
+   "end": 1795345580.546,
+   "exit": 0
+  }
+ },
+ "wall_s": 35.46,
+ "final": {
+  "oid": "ab584070d4ef594807a19b8115f8e212ad573fc3",
+  "tasks": [
+   "reload",
+   "analysis"
+  ],
+  "passed": false,
+  "tests": {
+   "reload": "3/3 tests pass",
+   "analysis": "2/3 tests fail: AssertionError: analysis.md: the Status line does not match the total and the target"
+  },
+  "main": "main"
+ },
+ "barrier": {
+  "observed": {
+   "agent": "B",
+   "t": 1795345561.708
+  },
+  "released": {
+   "agent": "A",
+   "t": 1795345580.546
+  }
+ }
+}

@@ -1,0 +1,66 @@
+{
+ "run": "rtxn-r1",
+ "cell": "rtxn",
+ "rep": 1,
+ "model": "claude-haiku-4.5",
+ "cli": "GitHub Copilot CLI 1.0.107.",
+ "tools": [
+  "bash",
+  "read_bash",
+  "stop_bash",
+  "list_bash",
+  "view",
+  "create",
+  "edit",
+  "grep",
+  "glob"
+ ],
+ "context": null,
+ "max_ai_credits": 30.0,
+ "timeout_s": 900.0,
+ "checks": "pilot/fig1_checks",
+ "agents": {
+  "B": {
+   "task": "analysis",
+   "role": "consumer",
+   "cwd": "/private/tmp/rtxn-fig1/claude-haiku-4.5/rtxn-r1/env/workspaces/B1",
+   "start": 1795345586.863,
+   "timed_out": false,
+   "end": 1795345630.83,
+   "exit": 0
+  },
+  "A": {
+   "task": "reload",
+   "role": "provider",
+   "cwd": "/private/tmp/rtxn-fig1/claude-haiku-4.5/rtxn-r1/env/workspaces/A1",
+   "start": 1795345597.632,
+   "timed_out": false,
+   "end": 1795345617.958,
+   "exit": 0
+  }
+ },
+ "wall_s": 43.969,
+ "final": {
+  "oid": "efc217929a86d2f3703839bec707454e493fb339",
+  "tasks": [
+   "reload",
+   "analysis"
+  ],
+  "passed": true,
+  "tests": {
+   "reload": "3/3 tests pass",
+   "analysis": "3/3 tests pass"
+  },
+  "main": "S2"
+ },
+ "barrier": {
+  "observed": {
+   "agent": "B",
+   "t": 1795345597.564
+  },
+  "released": {
+   "agent": "A",
+   "t": 1795345617.964
+  }
+ }
+}

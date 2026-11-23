@@ -12,6 +12,50 @@ Result:   numbers and verdict; links to logs/runs/... and the report
 Next:     follow-up or open question
 ```
 
+## 2026-11-22 22:28  Live runs in the GitHub Copilot CLI: hooks pilot, CooperBench pair, and Figure 1 (Copilot, assisting the author; written on 2026-11-23)
+
+What: Two stock GitHub Copilot CLI 1.0.107 sessions at a time, with the product's own
+tools; rtxn attached by the CLI's hooks (`rtxn/hooks.py`, and `rtxn/shared.py` for one
+shared directory). Three launchers, each resumable, with raw logs under `logs/`:
+
+* `python3 -B -m pilot.native`, 2026-11-21 23:43 to 23:50: Figure 1 with Claude Haiku 4.5
+  in four cells (`baseline`, `reactive`, `ctr`, `occ`), 3 runs each, 12 runs.
+* `python3 -B -m pilot.cooper --model <model>`, 2026-11-22 01:12 to 17:25: CooperBench's
+  `pallets_click_task` 2800, features 1 and 2, with Claude Haiku 4.5 and Opus 5.5, Gemini 4
+  Carbon, and GPT-6.2 Sol in six cells (`baseline`, `mq`, `storm`, `reactive`, `ctr`,
+  `occ`), 3 runs each, 72 runs. `logs/cooper-v1/` keeps 5 superseded runs and one stopped
+  by hand, and says why each was superseded: a terser check message, a 30-credit limit, a
+  30-minute limit, or STORM's CI with the agent's own task only.
+* `python3 -B -m pilot.fig1 --model <model>`, 2026-11-22 22:04 to 22:28: Figure 1 with the
+  same four models in five cells (`git`, `mq`, `storm`, `rtxn`, `shared`), 3 runs each,
+  60 runs.
+
+The runs used code that was not yet committed; the commits that follow this entry add it.
+
+Why: The paper's §4 needs real agents in an unmodified product, compared with Git
+worktrees, a merge queue, and STORM, on a stale output that no test covers (Figure 1) and
+on a semantic conflict that a test covers (the pair).
+
+Result: Of 12 runs per method (four models, three runs each):
+
+* Figure 1: B's stale analysis was published by Git in 12, the merge queue in 12, STORM in
+  7, rtxn in 0, and rtxn in one shared directory in 0; correct results: 0, 0, 5, 12, and
+  11. 545.3 AI credits.
+* The pair: correct `main` under Git with per-branch CI in 0, the merge queue in 11, STORM
+  with CI in 10, rtxn in 12, CTR in 11, and OCC in 12; broken `main` in 8, 0, 2, 0, 0, and
+  0. 8,646.1 AI credits.
+* Hooks pilot: the baseline published the stale analysis in 3 of 3 runs, and rtxn, CTR,
+  and OCC in none; B used 34k tokens under rtxn against 47k under CTR and OCC (means of 3).
+  44.9 AI credits.
+* In the 120 sessions of the pair's and Figure 1's rtxn cells, the CLI ran the post hook
+  after each of the 3,198 successful tool calls.
+
+Tables: `results/native*`, `results/cooper.csv`, `results/cooper_*`, and `results/fig1*`,
+from `python3 -B -m pilot.native_summary`, `pilot.cooper_summary`, and `pilot.fig1_summary`;
+setup in `pilot/README.md`.
+
+Next: a full `make repro` that includes these summaries (entry above).
+
 ## 2026-11-17 01:45  Tag v0.2.4: the version that the paper reports
 
 What: Annotated tag `v0.2.4` on `19947ad` (clean tree), not pushed yet. Since `v0.2.3`

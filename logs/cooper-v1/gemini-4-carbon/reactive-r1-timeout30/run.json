@@ -1,0 +1,57 @@
+{
+ "run": "reactive-r1",
+ "cell": "reactive",
+ "rep": 1,
+ "model": "gemini-4-carbon",
+ "cli": "GitHub Copilot CLI 1.0.107.",
+ "tools": [
+  "bash",
+  "read_bash",
+  "stop_bash",
+  "list_bash",
+  "view",
+  "create",
+  "edit",
+  "grep",
+  "glob"
+ ],
+ "context": "default",
+ "max_ai_credits": 300.0,
+ "timeout_s": 1800.0,
+ "task": "pallets_click_task/2800",
+ "base": "d8763b93021c416549b5f8b4b5497234619410db",
+ "agents": {
+  "A": {
+   "task": "close",
+   "feature": 1,
+   "cwd": "/private/tmp/rtxn-cooper/gemini-4-carbon/reactive-r1/env/workspaces/A1",
+   "start": 1795306280.788,
+   "timed_out": false,
+   "end": 1795306994.81,
+   "exit": 0
+  },
+  "B": {
+   "task": "onexit",
+   "feature": 2,
+   "cwd": "/private/tmp/rtxn-cooper/gemini-4-carbon/reactive-r1/env/workspaces/B1",
+   "start": 1795306280.789,
+   "timed_out": true,
+   "end": 1795308082.411,
+   "exit": 143
+  }
+ },
+ "wall_s": 1801.625,
+ "final": {
+  "oid": "ce0ee5c5fb681755957f54a906a201d6446aa8f8",
+  "tasks": [
+   "close",
+   "onexit"
+  ],
+  "passed": false,
+  "tests": {
+   "close": "68/68 tests pass",
+   "onexit": "8/76 tests fail: FAILED tests/test_shell_completion.py::test_shell_completion_with_on_exit_callback - TypeError: Context.__init__() got an unexpected keyword argument 'on_exit'; FAILED tests/test_shell_completion.py::test_shell_completion_resolve_context_with_on_exit - TypeError: Context.__init__() got an unexpected keyword argument 'on_exit'; FAILED tests/test_context.py::test_on_exit_callback_basic - TypeError: Context.__init__() got an unexpected keyword argument 'on_exit'; FAILED tests/test_context.py::test_on_exit_callback_with_parameters - TypeError: Context.__init__() got an unexpected keyword argument 'on_exit'; FAILED tests/test_context.py::test_on_exit_callback_exception_handling - TypeError: Context.__init__() got an unexpected keyword argument 'on_exit'; FAILED tests/test_context.py::test_on_exit_callback_multiple_contexts - TypeError: Context.__init__() got an unexpected keyword argument 'on_exit'; FAILED tests/test_context.py::test_on_exit_callback_context_manager_reuse - TypeError: Context.__init__() got an unexpected keyword argument 'on_exit'; FAILED tests/test_context.py::test_on_exit_callback_with_command_chain - TypeError: Context.__init__() got an unexpected keyword argument 'on_exit'\n___ test_shell_completion_with_on_exit_callback ___\ntests/test_shell_completion.py:434: in test_shell_completion_with_on_exit_callback\n    completions = comp.get_completions([], \"--\")\nsrc/click/shell_completion.py:273: in get_completions\n    ctx = _resolve_context(self.cli, self.ctx_args, self.prog_name, args)\nsrc/click/shell_completion.py:547: in _resolve_context\n    with cli.make_context(prog_name, args.copy(), **ctx_args) as ctx:\nsrc/click/core.py:1155: in make_context\n    ctx = self.context_class(self, info_name=info_name, parent=parent, **extra)\nE   TypeError: Context.__init__() got an unexpected keyword argument 'on_exit'\n___ test_shell_completion_resolve_context_with_on_exit ___\ntests/test_shell_completion.py:459: in test_shell_completion_resolve_context_with_on_exit\n    ctx"
+  },
+  "main": "S1"
+ }
+}

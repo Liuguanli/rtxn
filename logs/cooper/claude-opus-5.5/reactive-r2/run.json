@@ -1,0 +1,57 @@
+{
+ "run": "reactive-r2",
+ "cell": "reactive",
+ "rep": 2,
+ "model": "claude-opus-5.5",
+ "cli": "GitHub Copilot CLI 1.0.107.",
+ "tools": [
+  "bash",
+  "read_bash",
+  "stop_bash",
+  "list_bash",
+  "view",
+  "create",
+  "edit",
+  "grep",
+  "glob"
+ ],
+ "context": null,
+ "max_ai_credits": 500.0,
+ "timeout_s": 1800.0,
+ "task": "pallets_click_task/2800",
+ "base": "d8763b93021c416549b5f8b4b5497234619410db",
+ "agents": {
+  "A": {
+   "task": "close",
+   "feature": 1,
+   "cwd": "/private/tmp/rtxn-cooper/claude-opus-5.5/reactive-r2/env/workspaces/A1",
+   "start": 1795307158.089,
+   "timed_out": false,
+   "end": 1795307237.683,
+   "exit": 0
+  },
+  "B": {
+   "task": "onexit",
+   "feature": 2,
+   "cwd": "/private/tmp/rtxn-cooper/claude-opus-5.5/reactive-r2/env/workspaces/B1",
+   "start": 1795307158.091,
+   "timed_out": false,
+   "end": 1795307209.477,
+   "exit": 0
+  }
+ },
+ "wall_s": 79.596,
+ "final": {
+  "oid": "7123eabfcee06673de6e3145f55137f91e2934db",
+  "tasks": [
+   "close",
+   "onexit"
+  ],
+  "passed": true,
+  "tests": {
+   "close": "68/68 tests pass",
+   "onexit": "76/76 tests pass"
+  },
+  "main": "S2"
+ }
+}

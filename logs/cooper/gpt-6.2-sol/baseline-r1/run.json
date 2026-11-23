@@ -1,0 +1,94 @@
+{
+ "run": "baseline-r1",
+ "cell": "baseline",
+ "rep": 1,
+ "model": "gpt-6.2-sol",
+ "cli": "GitHub Copilot CLI 1.0.107.",
+ "tools": [
+  "bash",
+  "read_bash",
+  "stop_bash",
+  "list_bash",
+  "view",
+  "create",
+  "edit",
+  "grep",
+  "glob",
+  "apply_patch",
+  "rg"
+ ],
+ "context": "default",
+ "max_ai_credits": 300.0,
+ "timeout_s": 1800.0,
+ "task": "pallets_click_task/2800",
+ "base": "d8763b93021c416549b5f8b4b5497234619410db",
+ "agents": {
+  "A": {
+   "task": "close",
+   "feature": 1,
+   "cwd": "/private/tmp/rtxn-cooper/gpt-6.2-sol/baseline-r1/A",
+   "start": 1795306898.833,
+   "timed_out": false,
+   "end": 1795306967.876,
+   "exit": 0
+  },
+  "B": {
+   "task": "onexit",
+   "feature": 2,
+   "cwd": "/private/tmp/rtxn-cooper/gpt-6.2-sol/baseline-r1/B",
+   "start": 1795306898.834,
+   "timed_out": false,
+   "end": 1795306999.608,
+   "exit": 0
+  }
+ },
+ "wall_s": 100.777,
+ "final": {
+  "oid": "4c65a9ed488a89ef25b85fd08b155b79a3855c41",
+  "tasks": [
+   "close",
+   "onexit"
+  ],
+  "passed": false,
+  "tests": {
+   "close": "68/68 tests pass",
+   "onexit": "8/76 tests fail: FAILED tests/test_shell_completion.py::test_shell_completion_with_on_exit_callback - TypeError: Context.__init__() got an unexpected keyword argument 'on_exit'; FAILED tests/test_shell_completion.py::test_shell_completion_resolve_context_with_on_exit - TypeError: _resolve_context() missing 1 required positional argument: 'stack'; FAILED tests/test_context.py::test_on_exit_callback_basic - TypeError: Context.__init__() got an unexpected keyword argument 'on_exit'; FAILED tests/test_context.py::test_on_exit_callback_with_parameters - TypeError: Context.__init__() got an unexpected keyword argument 'on_exit'; FAILED tests/test_context.py::test_on_exit_callback_exception_handling - TypeError: Context.__init__() got an unexpected keyword argument 'on_exit'; FAILED tests/test_context.py::test_on_exit_callback_multiple_contexts - TypeError: Context.__init__() got an unexpected keyword argument 'on_exit'; FAILED tests/test_context.py::test_on_exit_callback_context_manager_reuse - TypeError: Context.__init__() got an unexpected keyword argument 'on_exit'; FAILED tests/test_context.py::test_on_exit_callback_with_command_chain - TypeError: Context.__init__() got an unexpected keyword argument 'on_exit'\n___ test_shell_completion_with_on_exit_callback ___\ntests/test_shell_completion.py:434: in test_shell_completion_with_on_exit_callback\n    completions = comp.get_completions([], \"--\")\nsrc/click/shell_completion.py:275: in get_completions\n    ctx = _resolve_context(self.cli, self.ctx_args, self.prog_name, args, stack)\nsrc/click/shell_completion.py:551: in _resolve_context\n    ctx = stack.enter_context(cli.make_context(prog_name, args.copy(), **ctx_args))\nsrc/click/core.py:1154: in make_context\n    ctx = self.context_class(self, info_name=info_name, parent=parent, **extra)\nE   TypeError: Context.__init__() got an unexpected keyword argument 'on_exit'\n___ test_shell_completion_resolve_context_with_on_exit ___\ntests/test_shell_completion.py:459: in test_shell_completion_resolve_cont"
+  },
+  "main": "main",
+  "branches": {
+   "A": {
+    "branch": "agent-A",
+    "committed_by_runner": false,
+    "own_tests": "68/68 tests pass",
+    "own_passed": true,
+    "files": [
+     "src/click/core.py",
+     "src/click/shell_completion.py"
+    ]
+   },
+   "B": {
+    "branch": "agent-B",
+    "committed_by_runner": false,
+    "own_tests": "76/76 tests pass",
+    "own_passed": true,
+    "files": [
+     "src/click/core.py",
+     "src/click/shell_completion.py"
+    ]
+   }
+  },
+  "merges": [
+   {
+    "branch": "agent-A",
+    "clean": true
+   },
+   {
+    "branch": "agent-B",
+    "clean": false,
+    "conflicts": [
+     "src/click/shell_completion.py"
+    ]
+   }
+  ]
+ }
+}

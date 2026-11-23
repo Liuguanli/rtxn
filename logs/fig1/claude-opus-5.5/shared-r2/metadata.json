@@ -1,0 +1,213 @@
+{
+ "txn": [
+  {
+   "id": "T1-A",
+   "agent": "A",
+   "task": "reload",
+   "snapshot": "b7bbb9a03a8cb7e96b9f2ef9dc06b22de84b93a3",
+   "state": "COMMITTED",
+   "workspace": "/private/tmp/rtxn-fig1/claude-opus-5.5/shared-r2/ws",
+   "commit_oid": "8174edb3dc71e327adcc9e61a71544e7a19e5084"
+  },
+  {
+   "id": "T2-B",
+   "agent": "B",
+   "task": "analysis",
+   "snapshot": "b7bbb9a03a8cb7e96b9f2ef9dc06b22de84b93a3",
+   "state": "COMMITTED",
+   "workspace": "/private/tmp/rtxn-fig1/claude-opus-5.5/shared-r2/ws",
+   "commit_oid": "ebe5f53d71a28ca4d818c4c6b9b98c6885a3df17"
+  }
+ ],
+ "read_set": [
+  {
+   "txn": "T2-B",
+   "path": "README.md",
+   "blob": "d6e77c6418e883a22db295b39ef2137b8b2bb63b"
+  },
+  {
+   "txn": "T2-B",
+   "path": "data.csv",
+   "blob": "8e3ac729456f7f2d8cd8afa3f4fce663cd878021"
+  },
+  {
+   "txn": "T2-B",
+   "path": "analysis.md",
+   "blob": "fc09a93a892dba4b693717e44069d57dcc793df7"
+  },
+  {
+   "txn": "T2-B",
+   "path": "source/orders.csv",
+   "blob": "8e3ac729456f7f2d8cd8afa3f4fce663cd878021"
+  },
+  {
+   "txn": "T1-A",
+   "path": "data.csv",
+   "blob": "8e3ac729456f7f2d8cd8afa3f4fce663cd878021"
+  },
+  {
+   "txn": "T1-A",
+   "path": "results.md",
+   "blob": "38524fa006fe9fd75a5a931ba797a52f62256d10"
+  },
+  {
+   "txn": "T1-A",
+   "path": "source/orders.csv",
+   "blob": "8e3ac729456f7f2d8cd8afa3f4fce663cd878021"
+  }
+ ],
+ "predicate_read": [],
+ "write_set": [
+  {
+   "txn": "T2-B",
+   "path": "analysis.md",
+   "base_blob": "0000000000000000000000000000000000000000",
+   "new_blob": "fc09a93a892dba4b693717e44069d57dcc793df7",
+   "conflict": 0
+  },
+  {
+   "txn": "T1-A",
+   "path": "data.csv",
+   "base_blob": "812d88a1d7388735d47009dc99de1625b8491221",
+   "new_blob": "8e3ac729456f7f2d8cd8afa3f4fce663cd878021",
+   "conflict": 0
+  },
+  {
+   "txn": "T1-A",
+   "path": "results.md",
+   "base_blob": "ff28993852d33da0f00ec74da78c58af6c311b24",
+   "new_blob": "38524fa006fe9fd75a5a931ba797a52f62256d10",
+   "conflict": 0
+  }
+ ],
+ "notification": [
+  {
+   "id": 1,
+   "txn": "T2-B",
+   "cause": "T1-A",
+   "kind": "file",
+   "target": "data.csv",
+   "old_value": "812d88a1d7388735d47009dc99de1625b8491221",
+   "new_value": "8e3ac729456f7f2d8cd8afa3f4fce663cd878021",
+   "delivered": 1
+  }
+ ],
+ "publication": [
+  {
+   "id": 1,
+   "txn": "T1-A",
+   "ref": "workspace",
+   "old_oid": "b7bbb9a03a8cb7e96b9f2ef9dc06b22de84b93a3",
+   "new_oid": "8174edb3dc71e327adcc9e61a71544e7a19e5084",
+   "state": "PUBLISHED"
+  },
+  {
+   "id": 2,
+   "txn": "T2-B",
+   "ref": "workspace",
+   "old_oid": "8174edb3dc71e327adcc9e61a71544e7a19e5084",
+   "new_oid": "ebe5f53d71a28ca4d818c4c6b9b98c6885a3df17",
+   "state": "PUBLISHED"
+  }
+ ],
+ "event_log": [
+  {
+   "seq": 1,
+   "agent": "A",
+   "txn": "T1-A",
+   "kind": "begin",
+   "detail": "task reload at b7bbb9a03a8c"
+  },
+  {
+   "seq": 2,
+   "agent": "B",
+   "txn": "T2-B",
+   "kind": "begin",
+   "detail": "task analysis at b7bbb9a03a8c"
+  },
+  {
+   "seq": 3,
+   "agent": "B",
+   "txn": "T2-B",
+   "kind": "read",
+   "detail": "README.md, data.csv"
+  },
+  {
+   "seq": 4,
+   "agent": "B",
+   "txn": "T2-B",
+   "kind": "write",
+   "detail": "analysis.md 000000000000 -> 001b15779783"
+  },
+  {
+   "seq": 5,
+   "agent": "B",
+   "txn": "T2-B",
+   "kind": "read",
+   "detail": "README.md, analysis.md, data.csv, source/orders.csv"
+  },
+  {
+   "seq": 6,
+   "agent": "A",
+   "txn": "T1-A",
+   "kind": "read",
+   "detail": "data.csv, results.md, source/orders.csv"
+  },
+  {
+   "seq": 7,
+   "agent": "A",
+   "txn": "T1-A",
+   "kind": "write",
+   "detail": "data.csv 812d88a1d738 -> 8e3ac729456f"
+  },
+  {
+   "seq": 8,
+   "agent": "A",
+   "txn": "T1-A",
+   "kind": "write",
+   "detail": "results.md ff28993852d3 -> 38524fa006fe"
+  },
+  {
+   "seq": 9,
+   "agent": "A",
+   "txn": "T1-A",
+   "kind": "read",
+   "detail": "data.csv, results.md, source/orders.csv"
+  },
+  {
+   "seq": 10,
+   "agent": "A",
+   "txn": "T1-A",
+   "kind": "admitted",
+   "detail": "8174edb3dc71 (2/2 tests pass)"
+  },
+  {
+   "seq": 11,
+   "agent": "B",
+   "txn": "T2-B",
+   "kind": "notified",
+   "detail": "data.csv (by T1-A)"
+  },
+  {
+   "seq": 12,
+   "agent": "B",
+   "txn": "T2-B",
+   "kind": "write",
+   "detail": "analysis.md 001b15779783 -> fc09a93a892d"
+  },
+  {
+   "seq": 13,
+   "agent": "B",
+   "txn": "T2-B",
+   "kind": "read",
+   "detail": "README.md, analysis.md, data.csv"
+  },
+  {
+   "seq": 14,
+   "agent": "B",
+   "txn": "T2-B",
+   "kind": "admitted",
+   "detail": "ebe5f53d71a2 (3/3 tests pass)"
+  }
+ ]
+}

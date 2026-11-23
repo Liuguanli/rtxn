@@ -1,0 +1,56 @@
+{
+ "run": "storm-r3",
+ "cell": "storm",
+ "rep": 3,
+ "model": "gpt-6.2-sol",
+ "cli": "GitHub Copilot CLI 1.0.107.",
+ "tools": [
+  "bash",
+  "read_bash",
+  "stop_bash",
+  "list_bash",
+  "grep",
+  "glob",
+  "rg",
+  "storm-file_editor"
+ ],
+ "context": "default",
+ "max_ai_credits": 300.0,
+ "timeout_s": 1800.0,
+ "task": "pallets_click_task/2800",
+ "base": "d8763b93021c416549b5f8b4b5497234619410db",
+ "agents": {
+  "A": {
+   "task": "close",
+   "feature": 1,
+   "cwd": "/private/tmp/rtxn-cooper/gpt-6.2-sol/storm-r3/ws",
+   "start": 1795325616.271,
+   "timed_out": false,
+   "end": 1795325669.024,
+   "exit": 0
+  },
+  "B": {
+   "task": "onexit",
+   "feature": 2,
+   "cwd": "/private/tmp/rtxn-cooper/gpt-6.2-sol/storm-r3/ws",
+   "start": 1795325616.273,
+   "timed_out": false,
+   "end": 1795325745.621,
+   "exit": 0
+  }
+ },
+ "wall_s": 129.352,
+ "final": {
+  "oid": "5f64663893ecc2af56052ee952dce4b26b56b30a",
+  "tasks": [
+   "close",
+   "onexit"
+  ],
+  "passed": true,
+  "tests": {
+   "close": "68/68 tests pass",
+   "onexit": "76/76 tests pass"
+  },
+  "main": "main"
+ }
+}

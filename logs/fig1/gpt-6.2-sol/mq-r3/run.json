@@ -1,0 +1,72 @@
+{
+ "run": "mq-r3",
+ "cell": "mq",
+ "rep": 3,
+ "model": "gpt-6.2-sol",
+ "cli": "GitHub Copilot CLI 1.0.107.",
+ "tools": [
+  "bash",
+  "read_bash",
+  "stop_bash",
+  "list_bash",
+  "view",
+  "create",
+  "edit",
+  "grep",
+  "glob",
+  "apply_patch",
+  "rg"
+ ],
+ "context": "default",
+ "max_ai_credits": 60.0,
+ "timeout_s": 900.0,
+ "checks": "pilot/fig1_checks",
+ "agents": {
+  "B": {
+   "task": "analysis",
+   "role": "consumer",
+   "cwd": "/private/tmp/rtxn-fig1/gpt-6.2-sol/mq-r3/B",
+   "start": 1795346452.972,
+   "timed_out": false,
+   "end": 1795346495.794,
+   "exit": 0
+  },
+  "A": {
+   "task": "reload",
+   "role": "provider",
+   "cwd": "/private/tmp/rtxn-fig1/gpt-6.2-sol/mq-r3/A",
+   "start": 1795346468.493,
+   "timed_out": false,
+   "end": 1795346490.28,
+   "exit": 0
+  }
+ },
+ "wall_s": 42.824,
+ "final": {
+  "oid": "e5e1fa329792a0c9c621c787e15615a0d9ae6b3c",
+  "tasks": [
+   "reload",
+   "analysis"
+  ],
+  "passed": false,
+  "tests": {
+   "reload": "3/3 tests pass",
+   "analysis": "2/3 tests fail: AssertionError: analysis.md: the Status line does not match the total and the target"
+  },
+  "main": "main",
+  "merged": [
+   "reload",
+   "analysis"
+  ]
+ },
+ "barrier": {
+  "observed": {
+   "agent": "B",
+   "t": 1795346468.458
+  },
+  "released": {
+   "agent": "A",
+   "t": 1795346490.281
+  }
+ }
+}

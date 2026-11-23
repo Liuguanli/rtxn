@@ -1,0 +1,55 @@
+{
+ "run": "storm-r3",
+ "cell": "storm",
+ "rep": 3,
+ "model": "claude-haiku-4.5",
+ "cli": "GitHub Copilot CLI 1.0.107.",
+ "tools": [
+  "bash",
+  "read_bash",
+  "stop_bash",
+  "list_bash",
+  "grep",
+  "glob",
+  "storm-file_editor"
+ ],
+ "context": null,
+ "max_ai_credits": 120.0,
+ "timeout_s": 1800.0,
+ "task": "pallets_click_task/2800",
+ "base": "d8763b93021c416549b5f8b4b5497234619410db",
+ "agents": {
+  "A": {
+   "task": "close",
+   "feature": 1,
+   "cwd": "/private/tmp/rtxn-cooper/claude-haiku-4.5/storm-r3/ws",
+   "start": 1795326818.845,
+   "timed_out": false,
+   "end": 1795327087.689,
+   "exit": 0
+  },
+  "B": {
+   "task": "onexit",
+   "feature": 2,
+   "cwd": "/private/tmp/rtxn-cooper/claude-haiku-4.5/storm-r3/ws",
+   "start": 1795326818.847,
+   "timed_out": false,
+   "end": 1795327510.382,
+   "exit": 0
+  }
+ },
+ "wall_s": 691.539,
+ "final": {
+  "oid": "1b115571430fc7adec2ca36d5422198e411ecfec",
+  "tasks": [
+   "close",
+   "onexit"
+  ],
+  "passed": false,
+  "tests": {
+   "close": "68/68 tests pass",
+   "onexit": "1/76 tests fail: FAILED tests/test_shell_completion.py::test_shell_completion_resolve_context_with_on_exit - assert 1 == 0\n___ test_shell_completion_resolve_context_with_on_exit ___\ntests/test_shell_completion.py:466: in test_shell_completion_resolve_context_with_on_exit\n    assert len(callback_called) == 0  # Not called during resolution\nE   assert 1 == 0\nE    +  where 1 = len([True])"
+  },
+  "main": "main"
+ }
+}

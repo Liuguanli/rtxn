@@ -1,0 +1,311 @@
+eee87d6310f9615cfa87e9e48a91eaa279a953f8 the shared workspace when both agents ended
+
+diff --git a/src/click/core.py b/src/click/core.py
+index 666ad68..6c5f570 100644
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -280,6 +280,8 @@ class Context:
+         token_normalize_func: t.Callable[[str], str] | None = None,
+         color: bool | None = None,
+         show_default: bool | None = None,
++        # agent-B: accept an optional context cleanup hook
++        on_exit: t.Callable[[Context], None] | None = None,
+     ) -> None:
+         #: the parent context or `None` if none exists.
+         self.parent = parent
+@@ -432,6 +434,10 @@ class Context:
+         self._parameter_source: dict[str, ParameterSource] = {}
+         self._exit_stack = ExitStack()
+ 
++        # agent-B: retain the hook across successive uses of the context
++        self.on_exit = on_exit
++        self._on_exit_called = False
++
+     @property
+     def protected_args(self) -> list[str]:
+         import warnings
+@@ -466,6 +472,9 @@ class Context:
+         }
+ 
+     def __enter__(self) -> Context:
++        # agent-B: rearm the hook for a new outermost context entry
++        if self._depth == 0:
++            self._on_exit_called = False
+         self._depth += 1
+         push_context(self)
+         return self
+@@ -477,9 +486,12 @@ class Context:
+         tb: TracebackType | None,
+     ) -> None:
+         self._depth -= 1
+-        if self._depth == 0:
+-            self.close()
+-        pop_context()
++        # agent-A: restore the active context even when resource cleanup raises
++        try:
++            if self._depth == 0:
++                self.close()
++        finally:
++            pop_context()
+ 
+     @contextmanager
+     def scope(self, cleanup: bool = True) -> cabc.Iterator[Context]:
+@@ -604,12 +616,42 @@ class Context:
+ 
+     def close(self) -> None:
+         """Invoke all close callbacks registered with
+-        :meth:`call_on_close`, and exit all context managers entered
+-        with :meth:`with_resource`.
++        :meth:`call_on_close`, exit all context managers entered with
++        :meth:`with_resource`, and run the ``on_exit`` hook if provided.
+         """
+-        self._exit_stack.close()
+-        # In case the context is reused, create a new exit stack.
+-        self._exit_stack = ExitStack()
++        # agent-B: run the hook even if an existing cleanup callback raises
++        try:
++            self._exit_stack.close()
++        finally:
++            self._exit_stack = ExitStack()
++            self._run_on_exit()
++
++    # agent-B: finish each lifecycle once, including standalone parent-child scopes
++    def _run_on_exit(self) -> None:
++        if self._on_exit_called:
++            return
++
++        self._on_exit_called = True
++        if self.on_exit is not None:
++            try:
++                self.on_exit(self)
++            except Exception:
++                import logging
++
++                logging.getLogger(__name__).exception("Context on_exit hook failed")
++
++        parent = self.parent
++        if (
++            parent is not None
++            and parent.on_exit is not None
++            and not parent._on_exit_called
++        ):
++            if parent._depth == 0:
++                with parent.scope(cleanup=False):
++                    parent.close()
++            elif parent.invoked_subcommand is None:
++                with parent.scope(cleanup=False):
++                    parent._run_on_exit()
+ 
+     @property
+     def command_path(self) -> str:
+@@ -1123,6 +1165,8 @@ class Command:
+         info_name: str | None,
+         args: list[str],
+         parent: Context | None = None,
++        # agent-B: expose the cleanup hook on the context factory
++        on_exit: t.Callable[[Context], None] | None = None,
+         **extra: t.Any,
+     ) -> Context:
+         """This function when given an info name and arguments will kick
+@@ -1139,20 +1183,30 @@ class Command:
+                           the name of the command.
+         :param args: the arguments to parse as list of strings.
+         :param parent: the parent context if available.
++        :param on_exit: a callable that receives the context during cleanup.
+         :param extra: extra keyword arguments forwarded to the context
+                       constructor.
+ 
+         .. versionchanged:: 8.0
+             Added the :attr:`context_class` attribute.
+         """
++        # agent-B: preserve configured defaults and legacy context constructors
++        if on_exit is not None:
++            extra["on_exit"] = on_exit
++
+         for key, value in self.context_settings.items():
+             if key not in extra:
+                 extra[key] = value
+ 
+         ctx = self.context_class(self, info_name=info_name, parent=parent, **extra)
+ 
+-        with ctx.scope(cleanup=False):
+-            self.parse_args(ctx, args)
++        # agent-A: close resources if parsing fails before the caller owns the context
++        with ExitStack() as stack:
++            stack.callback(ctx.close)
++            with ctx.scope(cleanup=False):
++                self.parse_args(ctx, args)
++            stack.pop_all()
++
+         return ctx
+ 
+     def parse_args(self, ctx: Context, args: list[str]) -> list[str]:
+@@ -1800,31 +1854,44 @@ class Group(Command):
+         # know the subcommands yet, the invoked subcommand attribute is
+         # set to ``*`` to inform the command that subcommands are executed
+         # but nothing else.
+-        with ctx:
++        # agent-B: finish the chain hook even when a caller keeps the context open
++        with ExitStack() as chain_scope:
++            chain_scope.callback(ctx._run_on_exit)
++            chain_scope.enter_context(ctx)
+             ctx.invoked_subcommand = "*" if args else None
+             super().invoke(ctx)
+ 
+             # Otherwise we make every single context and invoke them in a
+             # chain.  In that case the return value to the result processor
+             # is the list of all invoked subcommand's results.
+-            contexts = []
+-            while args:
+-                cmd_name, cmd, args = self.resolve_command(ctx, args)
+-                assert cmd is not None
+-                sub_ctx = cmd.make_context(
+-                    cmd_name,
+-                    args,
+-                    parent=ctx,
+-                    allow_extra_args=True,
+-                    allow_interspersed_args=False,
+-                )
+-                contexts.append(sub_ctx)
+-                args, sub_ctx.args = sub_ctx.args, []
++            # agent-B: close prepared contexts even if the chain stops before invoking them
++            contexts: list[Context] = []
++            started = 0
++            try:
++                while args:
++                    cmd_name, cmd, args = self.resolve_command(ctx, args)
++                    assert cmd is not None
++                    sub_ctx = cmd.make_context(
++                        cmd_name,
++                        args,
++                        parent=ctx,
++                        allow_extra_args=True,
++                        allow_interspersed_args=False,
++                    )
++                    contexts.append(sub_ctx)
++                    args, sub_ctx.args = sub_ctx.args, []
++
++                rv = []
++                for sub_ctx in contexts:
++                    with sub_ctx:
++                        started += 1
++                        rv.append(sub_ctx.command.invoke(sub_ctx))
++            finally:
++                if started < len(contexts):
++                    with ExitStack() as stack:
++                        for sub_ctx in contexts[started:]:
++                            stack.callback(sub_ctx.close)
+ 
+-            rv = []
+-            for sub_ctx in contexts:
+-                with sub_ctx:
+-                    rv.append(sub_ctx.command.invoke(sub_ctx))
+             return _process_result(rv)
+ 
+     def resolve_command(
+diff --git a/src/click/shell_completion.py b/src/click/shell_completion.py
+index 6fd9e54..4707471 100644
+--- a/src/click/shell_completion.py
++++ b/src/click/shell_completion.py
+@@ -4,6 +4,8 @@ import collections.abc as cabc
+ import os
+ import re
+ import typing as t
++# agent-A: manage the lifetime of all completion contexts together
++from contextlib import ExitStack
+ from gettext import gettext as _
+ 
+ from .core import Argument
+@@ -270,9 +272,12 @@ class ShellComplete:
+         :param args: List of complete args before the incomplete value.
+         :param incomplete: Value being completed. May be empty.
+         """
+-        ctx = _resolve_context(self.cli, self.ctx_args, self.prog_name, args)
+-        obj, incomplete = _resolve_incomplete(ctx, args, incomplete)
+-        return obj.shell_complete(ctx, incomplete)
++        # agent-A: hold completion contexts open through the callback
++        with ExitStack() as stack:
++            ctx = _resolve_context(self.cli, self.ctx_args, self.prog_name, args, stack)
++            with ctx.scope(cleanup=False):
++                obj, incomplete = _resolve_incomplete(ctx, args, incomplete)
++                return obj.shell_complete(ctx, incomplete)
+ 
+     def format_completion(self, item: CompletionItem) -> str:
+         """Format a completion item into the form recognized by the
+@@ -534,6 +539,9 @@ def _resolve_context(
+     ctx_args: cabc.MutableMapping[str, t.Any],
+     prog_name: str,
+     args: list[str],
++    # agent-A: share resource ownership when the caller supplies a stack
++    # agent-B: keep the original four-argument resolver signature valid
++    stack: ExitStack | None = None,
+ ) -> Context:
+     """Produce the context hierarchy starting with the command and
+     traversing the complete arguments. This only follows the commands,
+@@ -542,9 +550,20 @@ def _resolve_context(
+     :param cli: Command being called.
+     :param prog_name: Name of the executable in the shell.
+     :param args: List of complete args before the incomplete value.
++    :param stack: If provided, manages the lifetime of the created contexts.
+     """
+-    ctx_args["resilient_parsing"] = True
+-    ctx = cli.make_context(prog_name, args.copy(), **ctx_args)
++    # agent-B: disable configured hooks only on contexts created for completion
++    def enter_context(ctx: Context) -> Context:
++        ctx.on_exit = None
++        return stack.enter_context(ctx) if stack is not None else ctx
++
++    # agent-B: keep the invocation's cleanup hook out of shell completion
++    completion_args = dict(ctx_args, resilient_parsing=True)
++    completion_args.pop("on_exit", None)
++    ctx = cli.make_context(prog_name, args.copy(), **completion_args)
++    # agent-A: track the root context when a cleanup stack is supplied
++    # agent-B: allow direct resolution without entering the returned context
++    ctx = enter_context(ctx)
+     args = ctx._protected_args + ctx.args
+ 
+     while args:
+@@ -557,24 +576,34 @@ def _resolve_context(
+                 if cmd is None:
+                     return ctx
+ 
+-                ctx = cmd.make_context(name, args, parent=ctx, resilient_parsing=True)
++                # agent-A: register each nested command context for cleanup when owned
++                # agent-B: support resolving nested commands without a stack
++                ctx = enter_context(
++                    cmd.make_context(name, args, parent=ctx, resilient_parsing=True)
++                )
+                 args = ctx._protected_args + ctx.args
+             else:
+                 sub_ctx = ctx
+ 
+                 while args:
+-                    name, cmd, args = command.resolve_command(ctx, args)
++                    # agent-A: resolve siblings with their group as the active context
++                    with ctx.scope(cleanup=False):
++                        name, cmd, args = command.resolve_command(ctx, args)
+ 
+                     if cmd is None:
+                         return ctx
+ 
+-                    sub_ctx = cmd.make_context(
+-                        name,
+-                        args,
+-                        parent=ctx,
+-                        allow_extra_args=True,
+-                        allow_interspersed_args=False,
+-                        resilient_parsing=True,
++                    # agent-A: register all chained contexts when the stack owns them
++                    # agent-B: support resolving chained commands without a stack
++                    sub_ctx = enter_context(
++                        cmd.make_context(
++                            name,
++                            args,
++                            parent=ctx,
++                            allow_extra_args=True,
++                            allow_interspersed_args=False,
++                            resilient_parsing=True,
++                        )
+                     )
+                     args = sub_ctx.args
+ 

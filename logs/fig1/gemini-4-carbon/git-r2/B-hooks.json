@@ -1,0 +1,53 @@
+{
+ "version": 1,
+ "hooks": {
+  "postToolUse": [
+   {
+    "type": "command",
+    "exec": "/Library/Developer/CommandLineTools/usr/bin/python3",
+    "args": [
+     "-B",
+     "-m",
+     "pilot.barrier_hook",
+     "--marks",
+     "/private/tmp/rtxn-fig1/gemini-4-carbon/git-r2/barrier",
+     "--consumer",
+     "B",
+     "--watch",
+     "analysis.md",
+     "--workspace",
+     "/private/tmp/rtxn-fig1/gemini-4-carbon/git-r2/B",
+     "--hold",
+     "3600"
+    ],
+    "cwd": "~/Projects/rtxn",
+    "timeoutSec": 3900
+   }
+  ],
+  "agentStop": [
+   {
+    "type": "command",
+    "exec": "/Library/Developer/CommandLineTools/usr/bin/python3",
+    "args": [
+     "-B",
+     "-m",
+     "pilot.ci_hook",
+     "--repo",
+     "/private/tmp/rtxn-fig1/gemini-4-carbon/git-r2/repo",
+     "--worktree",
+     "/private/tmp/rtxn-fig1/gemini-4-carbon/git-r2/B",
+     "--agent",
+     "B",
+     "--task",
+     "analysis",
+     "--acceptance",
+     "~/Projects/rtxn/pilot/fig1_checks",
+     "--state",
+     "/private/tmp/rtxn-fig1/gemini-4-carbon/git-r2/ci"
+    ],
+    "cwd": "~/Projects/rtxn",
+    "timeoutSec": 300
+   }
+  ]
+ }
+}

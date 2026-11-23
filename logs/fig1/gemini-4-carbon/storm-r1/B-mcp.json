@@ -1,0 +1,27 @@
+{
+ "mcpServers": {
+  "storm": {
+   "type": "local",
+   "command": "/Library/Developer/CommandLineTools/usr/bin/python3",
+   "args": [
+    "-B",
+    "-m",
+    "pilot.storm_live",
+    "mcp",
+    "--agent",
+    "agent-B",
+    "--socket",
+    "/private/tmp/rtxn-fig1/gemini-4-carbon/storm-r1/storm/s.sock",
+    "--workspace",
+    "/private/tmp/rtxn-fig1/gemini-4-carbon/storm-r1/ws"
+   ],
+   "env": {
+    "PYTHONPATH": "~/Projects/rtxn"
+   },
+   "tools": [
+    "*"
+   ],
+   "timeout": 600000
+  }
+ }
+}

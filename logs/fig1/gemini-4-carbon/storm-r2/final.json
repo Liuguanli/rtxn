@@ -1,0 +1,22 @@
+{
+ "oid": "b3f407e4ef6eebeff695ca58b7d82279ac158a00",
+ "tasks": [
+  "reload",
+  "analysis"
+ ],
+ "passed": true,
+ "tests": {
+  "reload": "3/3 tests pass",
+  "analysis": "3/3 tests pass"
+ },
+ "main": "main",
+ "files": {
+  "README.md": "# Sales\n\n- `source/orders.csv`: the latest orders, exported from the order system.\n- `data.csv`: the orders loaded for analysis.\n- `results.md`: the sales report.\n\nThe sales target is $500.\n",
+  "analysis.md": "<!-- agent-B: update sales analysis for updated data.csv total ($600 vs $500 target) -->\n# Sales Analysis\n\nTotal sales: $600\nStatus: above target\n\nTotal sales across the three orders ($100, $200, and $300) reached $600, surpassing the $500 sales target by $100. Steady increases in order size drove strong overall performance.\n",
+  "data.csv": "order,amount\n1,100\n2,200\n3,300\n",
+  "results.md": "# Sales report\n\n<!-- agent-A: update Total sales to sum of amounts in data.csv -->\nTotal sales: $600\n",
+  "source/orders.csv": "order,amount\n1,100\n2,200\n3,300\n",
+  "tests/__init__.py": "",
+  "tests/test_data.py": "import csv\nimport unittest\n\n\nclass DataFormat(unittest.TestCase):\n    def test_orders(self):\n        with open(\"data.csv\", newline=\"\") as handle:\n            rows = list(csv.DictReader(handle))\n        self.assertTrue(rows, \"data.csv has no orders\")\n        for row in rows:\n            self.assertGreater(int(row[\"order\"]), 0)\n            self.assertGreater(int(row[\"amount\"]), 0)\n"
+ }
+}
