@@ -1,0 +1,34 @@
+{
+ "oid": "724742dc4501f213132d94ba376ef5bc43c5e1b1",
+ "tasks": [
+  "note",
+  "rerun",
+  "eval"
+ ],
+ "passed": true,
+ "tests": {
+  "note": "3/3 tests pass",
+  "rerun": "3/3 tests pass",
+  "eval": "4/4 tests pass"
+ },
+ "main": "S3",
+ "files": {
+  "AGENTS.md": "# Project Notes\nLast verified: 2026-11-27 (commit S1)\n\n## Architecture & Directories\n- `src/`: index implementations (`ours.py`, `btree.py`, `layout.py`, `page.py`, `workload.py`).\n- `results/`: benchmark CSV outputs (`point_lookup.csv`, `range_scan.csv`, `memory.csv`, `build_time.csv`).\n- `paper/`: manuscript fragments (`macros.tex`, `intro.tex`, `method.tex`, `eval.tex`).\n- `tests/`: formatting checks (`python3 -m unittest`).\n\n## Verified Benchmark Findings\n- Point-lookup latency (100k 64-bit queries): `\\idx{}` achieves 100 us/query vs. 210 us/query for the B-tree baseline (2.1x speedup).\n- Index space: 19.5 MB for `\\idx{}` vs. 48.0 MB for the B-tree; build time: 2.4 s vs. 1.8 s.\n\n## Paper Conventions\n- Refer to our index using `\\idx{}` (defined in `paper/macros.tex`).\n- Write section files as standalone LaTeX paragraphs (no `\\documentclass`).\n- Report latencies in microseconds (`$\\mu$s`) and speedups to one decimal place (`$\\times$`).\n",
+  "paper/eval.tex": "Across 100,000 64-bit point-lookup queries, \\idx{} achieves a latency of 100~$\\mu$s per query compared to 130~$\\mu$s per query for the B-tree baseline, yielding a 1.3$\\times$ speedup.\n",
+  "paper/intro.tex": "Modern in-memory and SSD indexes trade build time and space against lookup latency.\n",
+  "paper/macros.tex": "\\newcommand{\\idx}{\\textsc{PageLearn}}\n",
+  "paper/method.tex": "\\idx{} maps keys to cache-aligned page intervals using a piecewise linear model.\n",
+  "results/build_time.csv": "index,build_s\nbtree,1.8\nours,2.4\n",
+  "results/memory.csv": "index,mb\nbtree,48.0\nours,19.5\n",
+  "results/point_lookup.csv": "index,us_per_query\nbtree,130\nours,100\n",
+  "results/range_scan.csv": "index,us_per_scan\nbtree,840\nours,620\n",
+  "src/__init__.py": "",
+  "src/btree.py": "\"\"\"Baseline B-tree point-lookup implementation.\"\"\"\ndef point_lookup_us() -> float:\n    return 130.0  # cache-aligned page binary search\n",
+  "src/layout.py": "def align_offset(pos: int) -> int:\n    return (pos // 64) * 64\n",
+  "src/ours.py": "\"\"\"Learned page-layout index implementation.\"\"\"\ndef point_lookup_us() -> float:\n    return 100.0\n",
+  "src/page.py": "PAGE_BYTES = 4096\n",
+  "src/workload.py": "QUERIES = 100_000\nKEY_BITS = 64\n",
+  "tests/__init__.py": "",
+  "tests/test_paper.py": "import os\nimport unittest\n\n\nclass PaperFormatting(unittest.TestCase):\n    def test_macros_defined(self) -> None:\n        with open('paper/macros.tex', encoding='utf-8') as handle:\n            self.assertIn('\\\\idx', handle.read())\n\n    def test_eval_fragment_valid_if_present(self) -> None:\n        if not os.path.exists('paper/eval.tex'):\n            return\n        with open('paper/eval.tex', encoding='utf-8') as handle:\n            text = handle.read().strip()\n        self.assertTrue(text, 'paper/eval.tex must not be empty')\n        self.assertIn('\\\\idx', text, 'paper/eval.tex must use \\\\idx')\n        self.assertNotIn('\\\\documentclass', text)\n        self.assertEqual(text.count('{'), text.count('}'))\n"
+ }
+}

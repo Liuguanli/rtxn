@@ -1,0 +1,30 @@
+{
+ "version": 1,
+ "hooks": {
+  "agentStop": [
+   {
+    "type": "command",
+    "exec": "/Library/Developer/CommandLineTools/usr/bin/python3",
+    "args": [
+     "-B",
+     "-m",
+     "pilot.ci_hook",
+     "--repo",
+     "/private/tmp/rtxn-notes/gpt-6.2-sol/git-r3/repo",
+     "--worktree",
+     "/private/tmp/rtxn-notes/gpt-6.2-sol/git-r3/C",
+     "--agent",
+     "C",
+     "--task",
+     "eval",
+     "--acceptance",
+     "~/Projects/rtxn/pilot/notes_checks",
+     "--state",
+     "/private/tmp/rtxn-notes/gpt-6.2-sol/git-r3/ci"
+    ],
+    "cwd": "~/Projects/rtxn",
+    "timeoutSec": 300
+   }
+  ]
+ }
+}

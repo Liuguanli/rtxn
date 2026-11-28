@@ -1,0 +1,10 @@
+method,runs,p_before_c_runs,inflight_stale,inflight_stale_pct,postcommit_stale,unflagged_total_stale_pct,makespan_rel,mean_calls
+serial,200,105,0,0,95,47.5,1,19.12
+git,200,103,103,100,97,100,0.5951,19.12
+mq,200,103,103,100,97,100,0.5951,19.12
+storm,200,137,5,3.65,47,26,0.6437,20.45
+occ,200,103,0,0,97,48.5,0.8922,24.05
+ctr,200,103,0,0,97,48.5,0.7771,22.04
+coagent,200,157,51,32.48,43,47,0.6988,20.95
+reactive,200,103,0,0,97,48.5,0.6961,20.73
+rtxn_view,200,103,0,0,97,0,0.6961,20.73

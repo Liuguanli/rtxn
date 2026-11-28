@@ -1,0 +1,6 @@
+method,runs,makespan_rel,broken,lost,semantic_runs,semantic_broken,dirty_read_runs,mean_idle,mean_repair_coord
+serial,1956,1,0,0,27,0,0,0,0.03
+coagent_stream,1956,0.7902,0,0,27,0,1777,0.2,5.3
+coagent_wt,1956,0.877,0,0,27,0,0,2.24,4.49
+ctr,1956,0.9288,0,0,27,0,0,0,5.28
+reactive,1956,0.8331,0,0,27,0,0,0,3.71

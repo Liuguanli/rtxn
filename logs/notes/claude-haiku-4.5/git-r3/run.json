@@ -1,0 +1,49 @@
+{
+ "run": "git-r3",
+ "cell": "git",
+ "rep": 3,
+ "model": "claude-haiku-4.5",
+ "cli": "GitHub Copilot CLI 1.0.107.",
+ "tools": [
+  "bash",
+  "read_bash",
+  "stop_bash",
+  "list_bash",
+  "view",
+  "create",
+  "edit",
+  "grep",
+  "glob"
+ ],
+ "context": null,
+ "max_ai_credits": 30.0,
+ "timeout_s": 600.0,
+ "checks": "pilot/notes_checks",
+ "agents": {
+  "C": {
+   "task": "eval",
+   "role": "consumer",
+   "cwd": "/private/tmp/rtxn-notes/claude-haiku-4.5/git-r3/C",
+   "start": 1795829527.601,
+   "timed_out": false,
+   "end": 1795829546.48,
+   "exit": 0
+  }
+ },
+ "wall_s": 18.879,
+ "final": {
+  "oid": "b57763dd13c2dad17ca1934817116eaf3d96caa7",
+  "tasks": [
+   "note",
+   "rerun",
+   "eval"
+  ],
+  "passed": false,
+  "tests": {
+   "note": "3/3 tests pass",
+   "rerun": "3/3 tests pass",
+   "eval": "2/4 tests fail: AssertionError: paper/eval.tex reports stale numbers (210 us / 2.1x) from AGENTS.md"
+  },
+  "main": "main"
+ }
+}

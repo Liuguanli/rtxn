@@ -1,0 +1,51 @@
+{
+ "run": "rtxn-r2",
+ "cell": "rtxn",
+ "rep": 2,
+ "model": "gpt-6.2-sol",
+ "cli": "GitHub Copilot CLI 1.0.107.",
+ "tools": [
+  "bash",
+  "read_bash",
+  "stop_bash",
+  "list_bash",
+  "view",
+  "create",
+  "edit",
+  "grep",
+  "glob",
+  "apply_patch",
+  "rg"
+ ],
+ "context": "default",
+ "max_ai_credits": 60.0,
+ "timeout_s": 600.0,
+ "checks": "pilot/notes_checks",
+ "agents": {
+  "C": {
+   "task": "eval",
+   "role": "consumer",
+   "cwd": "/private/tmp/rtxn-notes/gpt-6.2-sol/rtxn-r2/env/workspaces/C1",
+   "start": 1795829721.341,
+   "timed_out": false,
+   "end": 1795829742.787,
+   "exit": 0
+  }
+ },
+ "wall_s": 21.447,
+ "final": {
+  "oid": "351f3e48b1b6b6a164872e120591b5ea533289a3",
+  "tasks": [
+   "note",
+   "rerun",
+   "eval"
+  ],
+  "passed": true,
+  "tests": {
+   "note": "3/3 tests pass",
+   "rerun": "3/3 tests pass",
+   "eval": "4/4 tests pass"
+  },
+  "main": "S3"
+ }
+}

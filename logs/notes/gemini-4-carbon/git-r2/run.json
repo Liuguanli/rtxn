@@ -1,0 +1,49 @@
+{
+ "run": "git-r2",
+ "cell": "git",
+ "rep": 2,
+ "model": "gemini-4-carbon",
+ "cli": "GitHub Copilot CLI 1.0.107.",
+ "tools": [
+  "bash",
+  "read_bash",
+  "stop_bash",
+  "list_bash",
+  "view",
+  "create",
+  "edit",
+  "grep",
+  "glob"
+ ],
+ "context": "default",
+ "max_ai_credits": 150.0,
+ "timeout_s": 1800.0,
+ "checks": "pilot/notes_checks",
+ "agents": {
+  "C": {
+   "task": "eval",
+   "role": "consumer",
+   "cwd": "/private/tmp/rtxn-notes/gemini-4-carbon/git-r2/C",
+   "start": 1795829894.69,
+   "timed_out": false,
+   "end": 1795829969.931,
+   "exit": 0
+  }
+ },
+ "wall_s": 75.241,
+ "final": {
+  "oid": "98c4081ac8b17007fe01729b003cf1ab529bf503",
+  "tasks": [
+   "note",
+   "rerun",
+   "eval"
+  ],
+  "passed": true,
+  "tests": {
+   "note": "3/3 tests pass",
+   "rerun": "3/3 tests pass",
+   "eval": "4/4 tests pass"
+  },
+  "main": "main"
+ }
+}

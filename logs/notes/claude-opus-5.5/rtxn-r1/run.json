@@ -1,0 +1,49 @@
+{
+ "run": "rtxn-r1",
+ "cell": "rtxn",
+ "rep": 1,
+ "model": "claude-opus-5.5",
+ "cli": "GitHub Copilot CLI 1.0.107.",
+ "tools": [
+  "bash",
+  "read_bash",
+  "stop_bash",
+  "list_bash",
+  "view",
+  "create",
+  "edit",
+  "grep",
+  "glob"
+ ],
+ "context": null,
+ "max_ai_credits": 60.0,
+ "timeout_s": 600.0,
+ "checks": "pilot/notes_checks",
+ "agents": {
+  "C": {
+   "task": "eval",
+   "role": "consumer",
+   "cwd": "/private/tmp/rtxn-notes/claude-opus-5.5/rtxn-r1/env/workspaces/C1",
+   "start": 1795829441.474,
+   "timed_out": false,
+   "end": 1795829456.806,
+   "exit": 0
+  }
+ },
+ "wall_s": 15.332,
+ "final": {
+  "oid": "f41c54be3f5508e6d55db6eeb8ecc51770ebbfbb",
+  "tasks": [
+   "note",
+   "rerun",
+   "eval"
+  ],
+  "passed": true,
+  "tests": {
+   "note": "3/3 tests pass",
+   "rerun": "3/3 tests pass",
+   "eval": "4/4 tests pass"
+  },
+  "main": "S3"
+ }
+}

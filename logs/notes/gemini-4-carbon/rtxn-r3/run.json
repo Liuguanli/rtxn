@@ -1,0 +1,49 @@
+{
+ "run": "rtxn-r3",
+ "cell": "rtxn",
+ "rep": 3,
+ "model": "gemini-4-carbon",
+ "cli": "GitHub Copilot CLI 1.0.107.",
+ "tools": [
+  "bash",
+  "read_bash",
+  "stop_bash",
+  "list_bash",
+  "view",
+  "create",
+  "edit",
+  "grep",
+  "glob"
+ ],
+ "context": "default",
+ "max_ai_credits": 150.0,
+ "timeout_s": 1800.0,
+ "checks": "pilot/notes_checks",
+ "agents": {
+  "C": {
+   "task": "eval",
+   "role": "consumer",
+   "cwd": "/private/tmp/rtxn-notes/gemini-4-carbon/rtxn-r3/env/workspaces/C1",
+   "start": 1795830103.646,
+   "timed_out": false,
+   "end": 1795830154.814,
+   "exit": 0
+  }
+ },
+ "wall_s": 51.167,
+ "final": {
+  "oid": "724742dc4501f213132d94ba376ef5bc43c5e1b1",
+  "tasks": [
+   "note",
+   "rerun",
+   "eval"
+  ],
+  "passed": true,
+  "tests": {
+   "note": "3/3 tests pass",
+   "rerun": "3/3 tests pass",
+   "eval": "4/4 tests pass"
+  },
+  "main": "S3"
+ }
+}

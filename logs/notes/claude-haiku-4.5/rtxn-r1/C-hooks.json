@@ -1,0 +1,83 @@
+{
+ "version": 1,
+ "hooks": {
+  "sessionStart": [
+   {
+    "type": "command",
+    "exec": "/Library/Developer/CommandLineTools/usr/bin/python3",
+    "args": [
+     "-B",
+     "-m",
+     "rtxn.hooks",
+     "start",
+     "--root",
+     "/private/tmp/rtxn-notes/claude-haiku-4.5/rtxn-r1/env",
+     "--agent",
+     "C",
+     "--task",
+     "eval",
+     "--acceptance",
+     "~/Projects/rtxn/pilot/notes_checks",
+     "--mode",
+     "reactive",
+     "--product",
+     "copilot"
+    ],
+    "cwd": "~/Projects/rtxn",
+    "timeoutSec": 300
+   }
+  ],
+  "postToolUse": [
+   {
+    "type": "command",
+    "exec": "/Library/Developer/CommandLineTools/usr/bin/python3",
+    "args": [
+     "-B",
+     "-m",
+     "rtxn.hooks",
+     "post",
+     "--root",
+     "/private/tmp/rtxn-notes/claude-haiku-4.5/rtxn-r1/env",
+     "--agent",
+     "C",
+     "--task",
+     "eval",
+     "--acceptance",
+     "~/Projects/rtxn/pilot/notes_checks",
+     "--mode",
+     "reactive",
+     "--product",
+     "copilot"
+    ],
+    "cwd": "~/Projects/rtxn",
+    "timeoutSec": 300
+   }
+  ],
+  "agentStop": [
+   {
+    "type": "command",
+    "exec": "/Library/Developer/CommandLineTools/usr/bin/python3",
+    "args": [
+     "-B",
+     "-m",
+     "rtxn.hooks",
+     "stop",
+     "--root",
+     "/private/tmp/rtxn-notes/claude-haiku-4.5/rtxn-r1/env",
+     "--agent",
+     "C",
+     "--task",
+     "eval",
+     "--acceptance",
+     "~/Projects/rtxn/pilot/notes_checks",
+     "--mode",
+     "reactive",
+     "--product",
+     "copilot"
+    ],
+    "cwd": "~/Projects/rtxn",
+    "timeoutSec": 300
+   }
+  ]
+ }
+}

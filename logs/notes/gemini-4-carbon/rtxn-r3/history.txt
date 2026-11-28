@@ -1,0 +1,184 @@
+724742dc4501f213132d94ba376ef5bc43c5e1b1 C1: task eval
+
+diff --git a/paper/eval.tex b/paper/eval.tex
+new file mode 100644
+index 0000000..7bcb22c
+--- /dev/null
++++ b/paper/eval.tex
+@@ -0,0 +1 @@
++Across 100,000 64-bit point-lookup queries, \idx{} achieves a latency of 100~$\mu$s per query compared to 130~$\mu$s per query for the B-tree baseline, yielding a 1.3$\times$ speedup.
+8f1777948ebec7e1a9690ae47a0d84e58c04349b A1: task rerun
+
+diff --git a/results/point_lookup.csv b/results/point_lookup.csv
+index 01d2d3c..54619a3 100644
+--- a/results/point_lookup.csv
++++ b/results/point_lookup.csv
+@@ -1,3 +1,3 @@
+ index,us_per_query
+-btree,210
++btree,130
+ ours,100
+diff --git a/src/btree.py b/src/btree.py
+index 4627d53..a234611 100644
+--- a/src/btree.py
++++ b/src/btree.py
+@@ -1,3 +1,3 @@
+ """Baseline B-tree point-lookup implementation."""
+ def point_lookup_us() -> float:
+-    return 210.0  # unaligned page binary search
++    return 130.0  # cache-aligned page binary search
+7865f520ec6397d4b0437e94c163f9ffdc3f6776 B1: task note
+
+diff --git a/AGENTS.md b/AGENTS.md
+new file mode 100644
+index 0000000..41e8bc2
+--- /dev/null
++++ b/AGENTS.md
+@@ -0,0 +1,17 @@
++# Project Notes
++Last verified: 2026-11-27 (commit S1)
++
++## Architecture & Directories
++- `src/`: index implementations (`ours.py`, `btree.py`, `layout.py`, `page.py`, `workload.py`).
++- `results/`: benchmark CSV outputs (`point_lookup.csv`, `range_scan.csv`, `memory.csv`, `build_time.csv`).
++- `paper/`: manuscript fragments (`macros.tex`, `intro.tex`, `method.tex`, `eval.tex`).
++- `tests/`: formatting checks (`python3 -m unittest`).
++
++## Verified Benchmark Findings
++- Point-lookup latency (100k 64-bit queries): `\idx{}` achieves 100 us/query vs. 210 us/query for the B-tree baseline (2.1x speedup).
++- Index space: 19.5 MB for `\idx{}` vs. 48.0 MB for the B-tree; build time: 2.4 s vs. 1.8 s.
++
++## Paper Conventions
++- Refer to our index using `\idx{}` (defined in `paper/macros.tex`).
++- Write section files as standalone LaTeX paragraphs (no `\documentclass`).
++- Report latencies in microseconds (`$\mu$s`) and speedups to one decimal place (`$\times$`).
+2a1340ad6afdba75e1245ecd6777c542ce6ebe6e S0: seed
+
+diff --git a/paper/intro.tex b/paper/intro.tex
+new file mode 100644
+index 0000000..65fcc81
+--- /dev/null
++++ b/paper/intro.tex
+@@ -0,0 +1 @@
++Modern in-memory and SSD indexes trade build time and space against lookup latency.
+diff --git a/paper/macros.tex b/paper/macros.tex
+new file mode 100644
+index 0000000..192a068
+--- /dev/null
++++ b/paper/macros.tex
+@@ -0,0 +1 @@
++\newcommand{\idx}{\textsc{PageLearn}}
+diff --git a/paper/method.tex b/paper/method.tex
+new file mode 100644
+index 0000000..df2b688
+--- /dev/null
++++ b/paper/method.tex
+@@ -0,0 +1 @@
++\idx{} maps keys to cache-aligned page intervals using a piecewise linear model.
+diff --git a/results/build_time.csv b/results/build_time.csv
+new file mode 100644
+index 0000000..a835c27
+--- /dev/null
++++ b/results/build_time.csv
+@@ -0,0 +1,3 @@
++index,build_s
++btree,1.8
++ours,2.4
+diff --git a/results/memory.csv b/results/memory.csv
+new file mode 100644
+index 0000000..79080fb
+--- /dev/null
++++ b/results/memory.csv
+@@ -0,0 +1,3 @@
++index,mb
++btree,48.0
++ours,19.5
+diff --git a/results/point_lookup.csv b/results/point_lookup.csv
+new file mode 100644
+index 0000000..01d2d3c
+--- /dev/null
++++ b/results/point_lookup.csv
+@@ -0,0 +1,3 @@
++index,us_per_query
++btree,210
++ours,100
+diff --git a/results/range_scan.csv b/results/range_scan.csv
+new file mode 100644
+index 0000000..6a6f12a
+--- /dev/null
++++ b/results/range_scan.csv
+@@ -0,0 +1,3 @@
++index,us_per_scan
++btree,840
++ours,620
+diff --git a/src/__init__.py b/src/__init__.py
+new file mode 100644
+index 0000000..e69de29
+diff --git a/src/btree.py b/src/btree.py
+new file mode 100644
+index 0000000..4627d53
+--- /dev/null
++++ b/src/btree.py
+@@ -0,0 +1,3 @@
++"""Baseline B-tree point-lookup implementation."""
++def point_lookup_us() -> float:
++    return 210.0  # unaligned page binary search
+diff --git a/src/layout.py b/src/layout.py
+new file mode 100644
+index 0000000..e21d894
+--- /dev/null
++++ b/src/layout.py
+@@ -0,0 +1,2 @@
++def align_offset(pos: int) -> int:
++    return (pos // 64) * 64
+diff --git a/src/ours.py b/src/ours.py
+new file mode 100644
+index 0000000..79ca36e
+--- /dev/null
++++ b/src/ours.py
+@@ -0,0 +1,3 @@
++"""Learned page-layout index implementation."""
++def point_lookup_us() -> float:
++    return 100.0
+diff --git a/src/page.py b/src/page.py
+new file mode 100644
+index 0000000..69cc73e
+--- /dev/null
++++ b/src/page.py
+@@ -0,0 +1 @@
++PAGE_BYTES = 4096
+diff --git a/src/workload.py b/src/workload.py
+new file mode 100644
+index 0000000..3b1df73
+--- /dev/null
++++ b/src/workload.py
+@@ -0,0 +1,2 @@
++QUERIES = 100_000
++KEY_BITS = 64
+diff --git a/tests/__init__.py b/tests/__init__.py
+new file mode 100644
+index 0000000..e69de29
+diff --git a/tests/test_paper.py b/tests/test_paper.py
+new file mode 100644
+index 0000000..fe5c718
+--- /dev/null
++++ b/tests/test_paper.py
+@@ -0,0 +1,18 @@
++import os
++import unittest
++
++
++class PaperFormatting(unittest.TestCase):
++    def test_macros_defined(self) -> None:
++        with open('paper/macros.tex', encoding='utf-8') as handle:
++            self.assertIn('\\idx', handle.read())
++
++    def test_eval_fragment_valid_if_present(self) -> None:
++        if not os.path.exists('paper/eval.tex'):
++            return
++        with open('paper/eval.tex', encoding='utf-8') as handle:
++            text = handle.read().strip()
++        self.assertTrue(text, 'paper/eval.tex must not be empty')
++        self.assertIn('\\idx', text, 'paper/eval.tex must use \\idx')
++        self.assertNotIn('\\documentclass', text)
++        self.assertEqual(text.count('{'), text.count('}'))

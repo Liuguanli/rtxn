@@ -1,0 +1,51 @@
+{
+ "run": "git-r1",
+ "cell": "git",
+ "rep": 1,
+ "model": "gpt-6.2-sol",
+ "cli": "GitHub Copilot CLI 1.0.107.",
+ "tools": [
+  "bash",
+  "read_bash",
+  "stop_bash",
+  "list_bash",
+  "view",
+  "create",
+  "edit",
+  "grep",
+  "glob",
+  "apply_patch",
+  "rg"
+ ],
+ "context": "default",
+ "max_ai_credits": 60.0,
+ "timeout_s": 600.0,
+ "checks": "pilot/notes_checks",
+ "agents": {
+  "C": {
+   "task": "eval",
+   "role": "consumer",
+   "cwd": "/private/tmp/rtxn-notes/gpt-6.2-sol/git-r1/C",
+   "start": 1795829651.175,
+   "timed_out": false,
+   "end": 1795829673.143,
+   "exit": 0
+  }
+ },
+ "wall_s": 21.968,
+ "final": {
+  "oid": "7fbcf819e17a58c19c973db63ade4abe2ca96dae",
+  "tasks": [
+   "note",
+   "rerun",
+   "eval"
+  ],
+  "passed": true,
+  "tests": {
+   "note": "3/3 tests pass",
+   "rerun": "3/3 tests pass",
+   "eval": "4/4 tests pass"
+  },
+  "main": "main"
+ }
+}

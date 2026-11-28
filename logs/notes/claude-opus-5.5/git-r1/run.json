@@ -1,0 +1,49 @@
+{
+ "run": "git-r1",
+ "cell": "git",
+ "rep": 1,
+ "model": "claude-opus-5.5",
+ "cli": "GitHub Copilot CLI 1.0.107.",
+ "tools": [
+  "bash",
+  "read_bash",
+  "stop_bash",
+  "list_bash",
+  "view",
+  "create",
+  "edit",
+  "grep",
+  "glob"
+ ],
+ "context": null,
+ "max_ai_credits": 60.0,
+ "timeout_s": 600.0,
+ "checks": "pilot/notes_checks",
+ "agents": {
+  "C": {
+   "task": "eval",
+   "role": "consumer",
+   "cwd": "/private/tmp/rtxn-notes/claude-opus-5.5/git-r1/C",
+   "start": 1795829421.88,
+   "timed_out": false,
+   "end": 1795829439.262,
+   "exit": 0
+  }
+ },
+ "wall_s": 17.382,
+ "final": {
+  "oid": "2da3f3c86e2ad15ecabeb659e3bcfce09df51356",
+  "tasks": [
+   "note",
+   "rerun",
+   "eval"
+  ],
+  "passed": true,
+  "tests": {
+   "note": "3/3 tests pass",
+   "rerun": "3/3 tests pass",
+   "eval": "4/4 tests pass"
+  },
+  "main": "main"
+ }
+}
