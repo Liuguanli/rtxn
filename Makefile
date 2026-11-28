@@ -31,7 +31,7 @@ NEED_BASELINES = @test -d "$(EVAL_ROOT)/baselines/STORM" && test -d "$(EVAL_ROOT
 	{ echo "no STORM or Claim Plane checkout in $(EVAL_ROOT)/baselines: run bash eval/setup.sh baselines" >&2; exit 2; }
 
 .PHONY: help check test example stress smoke bench-overhead bench-workload bench-scale \
-	bench-cooperbench bench-robust bench-forge bench-agents bench-store bench figures \
+	bench-cooperbench bench-xfile bench-robust bench-forge bench-agents bench-store bench figures \
 	check-readme repro sync-paper check-paper clean pilot pilot-summary pg-start pg-stop \
 	check-pg
 
@@ -75,6 +75,12 @@ bench-cooperbench: ## CooperBench replay, 8 methods -> results/realbench_*.csv (
 		$(REPLAY_PY) -B -m bench.realbench --workers $(JOBS)
 	$(RECORD) --name bench-cooperbench-summary --outputs $(RESULTS) -- \
 		$(PYTHON) -B -m bench.realbench_summary
+
+bench-xfile: ## Unforced cross-file AsynCodeBench replay + CoAgent CooperBench comparison -> results/xfile_asyncodebench.csv, coagent_cooperbench.csv; recorded
+	$(NEED_EVAL)
+	$(NEED_BASELINES)
+	$(RECORD) --name bench-xfile --outputs $(RESULTS) -- \
+		$(REPLAY_PY) -B -m bench.xfile
 
 bench-robust: ## Replay with one change: ablation, crashes, a dead agent, order check, k = 10, 12 -> results/robust_*.csv (paper §5.3, Table 2; ~50 min with JOBS=8; after bench-cooperbench); recorded
 	$(NEED_BASELINES)
@@ -131,7 +137,7 @@ repro: ## Re-run all but new LLM sessions and container test runs in $(REPRO); c
 	$(NEED_BASELINES)
 	rm -rf $(REPRO) && mkdir -p $(REPRO)/results $(REPRO)/logs
 	rsync -a --exclude __pycache__ $(CODE) $(REPRO)/
-	rsync -a logs/pilot logs/native logs/cooper logs/fig1 logs/cooperbench_gold logs/realbench_base $(REPRO)/logs/
+	rsync -a logs/pilot logs/native logs/cooper logs/fig1 logs/notes logs/cooperbench_gold logs/realbench_base $(REPRO)/logs/
 	$(RECORD) --name repro-cooperbench-static --cwd $(REPRO) --outputs '$(REPRO)/results/cooperbench_*.csv' -- \
 		$(PYTHON) -B -m bench.cooperbench_static
 	$(RECORD) --name repro-cooperbench-gold --cwd $(REPRO) --outputs '$(REPRO)/results/cooperbench_gold_*.csv' -- \
@@ -154,6 +160,9 @@ repro: ## Re-run all but new LLM sessions and container test runs in $(REPRO); c
 		$(STORE_PY) -B -m bench.store_ablation --pg '$(PG_URL)'
 	$(RECORD) --name repro-asyncodebench-static --cwd $(REPRO) --outputs '$(REPRO)/results/asyncodebench_*.csv' -- \
 		$(PYTHON) -B -m bench.asyncodebench_static
+	$(RECORD) --name repro-xfile --cwd $(REPRO) --outputs '$(REPRO)/results/xfile_asyncodebench.csv' \
+		--outputs '$(REPRO)/results/coagent_cooperbench.csv' -- \
+		$(REPLAY_PY) -B -m bench.xfile
 	$(RECORD) --name repro-example --cwd $(REPRO) -- $(PYTHON) -B -m example all
 	$(RECORD) --name repro-stress --cwd $(REPRO) --outputs '$(REPRO)/results/*.csv' -- \
 		$(PYTHON) -B -m example.stress all --out results/stress.csv
@@ -172,6 +181,8 @@ repro: ## Re-run all but new LLM sessions and container test runs in $(REPRO); c
 		$(PYTHON) -B -m pilot.cooper_summary --logs logs/cooper --out results
 	$(RECORD) --name repro-fig1-summary --cwd $(REPRO) --outputs '$(REPRO)/results/fig1*' -- \
 		$(PYTHON) -B -m pilot.fig1_summary --logs logs/fig1 --out results
+	$(RECORD) --name repro-notes-summary --cwd $(REPRO) --outputs '$(REPRO)/results/notes*' -- \
+		$(PYTHON) -B -m pilot.notes_summary --logs logs/notes --out results
 	$(RECORD) --name repro-compare -- $(PYTHON) scripts/compare_results.py \
 		results $(REPRO)/results --out $(REPRO)/report.md
 

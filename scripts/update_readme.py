@@ -826,6 +826,10 @@ def cooperbench_section() -> Tuple[List[str], List[str]]:
                   f"in {beaten} of the {len(repos)} repositories")
     report = ("the other methods only at the end" if late else
               "see `results/realbench_cdf.csv` for the other methods")
+    r_full = [(by_k[k]["occ"]["wasted"] - by_k[k]["reactive"]["coord"])
+              / by_k[k]["reactive"]["repair"] for k in ks]
+    r_half = [(0.5 * by_k[k]["occ"]["wasted"] - by_k[k]["reactive"]["coord"])
+              / by_k[k]["reactive"]["repair"] for k in ks]
     lines += [
         "",
         f"* Textual conflicts: Git worktrees and the merge queue found {both(t, 'after')} only "
@@ -864,6 +868,11 @@ def cooperbench_section() -> Tuple[List[str], List[str]]:
         f"* Per repository (`results/realbench_repo.csv`, textual conflicts): {every_repo}, rtxn "
         f"needed fewer rounds than every concurrent method except STORM, which needed fewer in "
         f"{storm_fewer}.",
+        f"* Break-even repair cost (`results/realbench_k.csv`, solving "
+        f"`f * wasted_OCC = coord_rtxn + r * repair_rtxn` across k = {first}..{last}): in total "
+        f"calls, rtxn matches OCC when one repair call costs "
+        f"{min(r_full):.1f}\u2013{max(r_full):.1f} scripted calls (f = 1), or "
+        f"{min(r_half):.1f}\u2013{max(r_half):.1f} if a restart keeps half of its work (f = 0.5).",
         "* Scope: agents replay finished patches and repair at a fixed cost, so the replay "
         "measures when conflicts are found and how much work is redone, not how well a model "
         "explores or repairs. Claim Plane gets exact intents, its best case; the pairwise test "

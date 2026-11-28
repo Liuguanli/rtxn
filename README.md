@@ -7,9 +7,9 @@ an agent relied on is replaced, rtxn tells that agent, so it can repair its work
 restarting, and it publishes only work whose reads are current and whose checks pass. It
 attaches to unmodified agent products, such as the GitHub Copilot CLI, through their hooks.
 
-This is the artifact of the VLDB vision paper *Agent Inconsistency Is a Transaction Problem*
-(in preparation). It needs Python ≥ 3.9 and Git ≥ 2.28, uses only the standard library, and
-is MIT-licensed.
+This is the artifact of the VLDB vision paper *Databases for Agentic AI: Agent Inconsistency
+Is a Transaction Problem* (in preparation). It needs Python ≥ 3.9 and Git ≥ 2.28, uses only
+the standard library, and is MIT-licensed.
 
 **[Motivation](#motivation-a-clean-merge-a-stale-report) ·
 [Design](#design) ·
@@ -173,8 +173,9 @@ The pilots write the following file into each agent's worktree as
 ```
 
 `--mode ctr` and `--mode occ` run the same hooks as the commit-time-repair and
-abort-and-restart baselines. In the 120 live sessions attached this way, the CLI ran the
-post hook after each of the 3,198 successful tool calls. See
+abort-and-restart baselines, and adding `sessionStart` (`rtxn.hooks start`) delivers
+stale-note diffs before turn 1. In the 132 live sessions attached this way, the CLI ran the
+post hook after each of the 3,274 successful tool calls. See
 [Connecting a coding agent](rtxn/README.md#connecting-a-coding-agent-mcp--skill--settings)
 for the MCP setup and
 [`pilot/README.md`](pilot/README.md#agent-products-attached-by-hooks) for the live runs'
@@ -184,10 +185,10 @@ setup.
 
 ### 1. Real agents in the unmodified GitHub Copilot CLI
 
-Two Copilot CLI 1.0.107 sessions worked at once with the product's own tools. Their prompts
-mentioned neither rtxn nor the other agent. Four models (Claude Haiku 4.5, Claude Opus 5.5,
-Gemini 4 Carbon, and GPT-6.2 Sol) ran each method three times on two tasks. Held-out tests
-judged the results.
+Copilot CLI 1.0.107 sessions worked with the product's own tools and prompts mentioning
+neither rtxn nor other agents. Four models (Claude Haiku 4.5, Claude Opus 5.5, Gemini 4
+Carbon, and GPT-6.2 Sol) ran each method three times across three tasks, judged by held-out
+tests.
 
 * **Report (Figure 1).** B is held after its first analysis until A's session has ended, so
   the analysis is always stale while B still works. The repository's own tests, run at
@@ -224,10 +225,19 @@ Each cell counts runs out of 12 (four models × three runs):
   from Haiku's agent B giving up after six blocked stops, and after that only STORM left
   B's failing edits in place. Per-branch CI let the conflict through, and Git published the
   broken merge in 8 runs.
-* **Cost.** Per model, rtxn used 0.7 to 1.1 times the merge queue's AI credits on the pair
-  and 1.0 to 1.3 times Git's on the report.
-* **Scope.** Two tasks and three runs per model show that rtxn catches stale outputs that no
-  test covers. They do not show how often such outputs arise.
+* **Cross-session note (`AGENTS.md`).** Scripted setup transactions write `AGENTS.md` from
+  `point_lookup.csv` (210 µs, 2.1×), fix the B-tree to update `point_lookup.csv` (130 µs,
+  1.3×), and run `rtxn.gc` (which collects finished transactions while keeping
+  `note:AGENTS.md` pinned) before a live session C drafts `paper/eval.tex`. Under Git, Haiku
+  trusted the stale `AGENTS.md` in 3 of 3 runs (`3/12` stale overall), while Opus, Gemini,
+  and Sol checked the CSV (and in 7 of 9 runs inspected `git log`/`show`) to resolve the
+  contradiction. With rtxn's `sessionStart` warning, `0/12` published a stale claim and the
+  frontier models used 8 to 22% fewer AI credits.
+* **Cost.** Within each model, rtxn used 0.7 to 1.1 times the merge queue's AI credits on
+  the pair, 0.9 to 1.3 times Git's on the report (1.0 to 1.3 with worktrees), and 0.78 to
+  1.05 times Git's on the note task.
+* **Scope.** Three tasks and three runs per model show that rtxn catches stale outputs and
+  stale 1-hop notes that no test covers. They do not show how often such outputs arise.
   [Setup, per-model tables, and traces →](EXPERIMENTS.md#live-runs-in-the-github-copilot-cli)
 
 ### 2. Scripted replay of 199 real CooperBench features
@@ -253,8 +263,17 @@ rounds until every feature is published, relative to running the features one at
 * Of the methods that never published a broken feature, rtxn had the lowest makespan at
   every group size, 10 to 11% lower than CTR. It never discarded work or idled.
 * STORM had a lower makespan but published broken features. In 70% of its runs, an agent
-  built on another agent's unfinished edits, or the agents' writes interleaved. rtxn's
-  histories were conflict serializable in every run.
+  built on another agent's unfinished edits, or the agents' writes interleaved. Streaming
+  CoAgent (`0.79` on pairs) exposed uncommitted intermediate writes (`G1b`) in 91% of runs,
+  while isolating CoAgent on worktrees with a gate eliminated `G1b` at `0.88` rounds (`2.2`
+  idle turns waiting on slower launch-order predecessors vs. `0.83` and `0` idle for rtxn).
+* Across all 40 disjoint-file producer–consumer contracts of AsynCodeBench (5 seeds = 200
+  unforced runs per method, per-module checks only), the producer published while the
+  consumer was in flight in 103 runs: Git and the merge queue published stale outputs in all
+  103 (`100%`) and STORM in `3.6%`, while OCC (`0.89` rounds), CTR (`0.78`), and rtxn
+  (`0.70`) published `0`. In the 97 runs where the consumer published first, registering
+  consumer files as `NOTE` views flagged all 97 (`0%` unflagged stale vs. `48.5%` under
+  transaction-only methods).
 * The agents replay finished patches, and each repair has a fixed cost. So the replay
   shows when each method finds conflicts and how much work it redoes, not how well a model
   repairs. [Full tables →](EXPERIMENTS.md#comparison-on-cooperbench-make-bench-cooperbench-paper-52-figs-6-7)
@@ -291,6 +310,7 @@ You can rebuild the live runs' tables from the recorded sessions without calling
 ```bash
 python3 -B -m pilot.fig1_summary     # Figure 1 under five methods: results/fig1*
 python3 -B -m pilot.cooper_summary   # the CooperBench pair: results/cooper.csv, cooper_*
+python3 -B -m pilot.notes_summary    # cross-session stale note: results/notes*
 ```
 
 New sessions need the Copilot CLI and cost AI credits. The benchmarks need
@@ -302,9 +322,9 @@ the CooperBench checkouts. See
 
 | Path | What it is |
 |---|---|
-| [`rtxn/`](rtxn/) | The prototype. It has a gateway (an MCP server or the product's hooks), a metadata store on SQLite or PostgreSQL (7 tables), dependency checks, a coordinator, a validator, a Git ref guard, recovery, and GC. See [components](rtxn/README.md#components). |
-| [`pilot/`](pilot/) | LLM runs: the live runs in the Copilot CLI (`fig1.py`, `cooper.py`, `native.py`) and the MCP pilot, with their tasks, hooks, checks, and summarizers |
-| [`bench/`](bench/) | The CooperBench replay under eight methods; its ablation, crash, order, and forgery runs; many agents; overhead; concurrent processes; and the metadata store |
+| [`rtxn/`](rtxn/) | The prototype. It has a gateway (an MCP server or the product's hooks), a metadata store on SQLite or PostgreSQL (7 tables), dependency checks, persistent `NOTE` holders (`notes.py`), a coordinator, a validator, a Git ref guard, recovery, and GC. See [components](rtxn/README.md#components). |
+| [`pilot/`](pilot/) | LLM runs: the live runs in the Copilot CLI (`fig1.py`, `cooper.py`, `notes.py`, `native.py`) and the MCP pilot, with their tasks, hooks, checks, and summarizers |
+| [`bench/`](bench/) | The CooperBench replay under eight methods plus CoAgent and unforced cross-file AsynCodeBench (`xfile.py`); its ablation, crash, order, and forgery runs; many agents; overhead; concurrent processes; and the metadata store |
 | [`example/`](example/) | The code example in six modes and three stress cases, with hidden acceptance tests |
 | [`results/`](results/) | Every CSV file behind the tables and figures |
 | [`logs/`](logs/) | The raw sessions of every LLM run, and a record of every scripted run |
@@ -319,14 +339,16 @@ the CooperBench checkouts. See
 
 ## Limitations
 
-* **Agents.** The replay and the benchmarks use scripted agents. Real agents ran two tasks,
+* **Agents.** The replay and the benchmarks use scripted agents. Real agents ran three tasks,
   with four models and three runs each.
 * **Reads outside the gateway.** rtxn sees only reads that pass through its gateway. With
   hooks, it infers a shell command's reads from the tracked files the command names.
 * **Correctness.** The checks only approximate correctness. After a refresh, rtxn shows the
   agent every change, but it cannot prove the agent's repair right.
-* **Notes.** rtxn does not yet track outputs that outlive their agents, such as notes. This
-  is the paper's open problem.
+* **Notes and published outputs.** `rtxn.notes` flags direct 1-hop repository notes (such as
+  `AGENTS.md`) at `sessionStart`, keeping their `read_set` pinned across `rtxn.gc`. Keeping
+  arbitrary published files and multi-hop derivations valid after commit remains the paper's
+  open problem.
 * **Deployment.** Everything ran on one host, as the invoking user, with cooperative agents.
   rtxn is a research prototype and has not been deployed.
 

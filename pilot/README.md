@@ -112,9 +112,10 @@ queue) and `storm` (STORM's coordination).
 
 | Pilot | Task | Interleaving | Command | Outputs |
 |---|---|---|---|---|
-| `native.py`, `native_tasks.py` | Figure 1 (`data.csv`, `results.md`, `analysis.md`) | fixed: B's first write waits until A has published | `python3 -B -m pilot.native` | `logs/native/`, `results/native*.csv` (`python3 -B -m pilot.native_summary`) |
+| `native.py`, `native_tasks.py` | Figure 1 (`data.csv`, `results.md`, `analysis.md`) | fixed: B is held right after its first write of `analysis.md` until A has published | `python3 -B -m pilot.native` | `logs/native/`, `results/native*.csv` (`python3 -B -m pilot.native_summary`) |
 | `cooper.py`, `cooper_tasks.py` | CooperBench `pallets_click_task` 2800, features 1 and 2, in the Click repository | the agents' own | `python3 -B -m pilot.cooper --model <model>` | `logs/cooper/<model>/`, `results/cooper*.csv` (`python3 -B -m pilot.cooper_summary`) |
 | `fig1.py` | Figure 1, as in `native.py`, under five coordination methods and four models | fixed: B starts first and is held after its first write of `analysis.md` until A's session has ended | `python3 -B -m pilot.fig1 --model <model>` | `logs/fig1/<model>/`, `results/fig1*.csv` (`python3 -B -m pilot.fig1_summary`) |
+| `notes.py` | Cross-session stale note (`AGENTS.md` written at S1 from `results/point_lookup.csv`, which A updates at S2; C drafts `paper/eval.tex` at S2) | sequential sessions (`S0 -> S1 -> S2`, then `rtxn.gc`, then C) | `python3 -B -m pilot.notes --model <model>` | `logs/notes/<model>/`, `results/notes*.csv` (`python3 -B -m pilot.notes_summary`) |
 
 `pilot.fig1` asks whether a method notices B's stale analysis without a test that
 encodes it. Its cells are `git` (worktrees, per-branch CI, merged afterwards), `mq` (the

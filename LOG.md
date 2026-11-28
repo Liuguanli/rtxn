@@ -12,6 +12,35 @@ Result:   numbers and verdict; links to logs/runs/... and the report
 Next:     follow-up or open question
 ```
 
+## 2026-11-28 12:38  Persistent note holders and 4-model cross-session stale-note live runs (Copilot, assisting the author)
+
+What: `rtxn/notes.py`, `rtxn/store.py`, `rtxn/deps.py`, `rtxn/coordinator.py`, and
+`rtxn/hooks.py` (`start` event for `sessionStart`) add persistent `NOTE` holders
+(`state='NOTE'` in `txn`, pinned across `rtxn.gc`), flagged by the publish-time join when
+files in their `read_set` or `predicate_read` change; 6 unit tests in `tests/test_notes.py`.
+`pilot/notes.py` and `pilot/notes_summary.py` run a sequential 3-session benchmark
+(`S0 -> S1` writes `AGENTS.md` from `results/point_lookup.csv` at 210 us / 2.1x; `S2` fixes
+`src/btree.py` and updates `results/point_lookup.csv` to 130 us / 1.3x, followed by
+`rtxn.gc`; fresh session C drafts `paper/eval.tex`) across Claude Haiku 4.5, Claude Opus
+5.5, Gemini 4 Carbon, and GPT-6.2 Sol in `git` and `rtxn` cells (3 runs each, 24 runs,
+`logs/notes/`, `results/notes*`). `scripts/update_readme.py` also adds the replay's
+break-even repair-cost derivation, and `pilot/README.md` aligns `pilot.native`'s wording.
+
+Why: Tests the cross-session stale-note half of the vision paper's Figure 1, Figure 2, and
+Figure 5 on unmodified Copilot CLI 1.0.107 sessions, and completes the two artifact sync
+items noted in the vision review.
+
+Result: Under `git`, Haiku published the stale 210 us / 2.1x claim in 3 of 3 runs without
+reading `results/point_lookup.csv` (`3/12` stale across all models), while Opus, Gemini, and
+Sol checked the CSV and ran `git log` / `git show` to resolve the contradiction with
+`AGENTS.md`. Under `rtxn`, `sessionStart` delivered the diff in 49 ms median, `0/12` runs
+published a stale claim (`12/12` correct), and Opus, Sol, and Gemini used 9%, 14%, and 22%
+fewer AI credits (116.3 AI credits in all; `problems = none` in all 24 runs). `make check`
+passes.
+
+Next: include `repro-notes-summary` in the next full `make repro` and tag before making the
+repository public.
+
 ## 2026-11-23 22:59  README split: key results in README.md, every experiment in EXPERIMENTS.md (Copilot, assisting the author)
 
 What: Not committed. `README.md` (780 → 337 lines) now gives the motivation (Figure 1),

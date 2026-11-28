@@ -10,18 +10,19 @@ reproduces it. The [README](README.md) shows the headline results;
 * **Real models** run in the unmodified GitHub Copilot CLI in the live runs and the
   pilots. Their sessions are not deterministic, so new sessions do not repeat the recorded
   counts; every table is derived from the recorded logs.
-* **Paper sections.** The vision paper, *Agent Inconsistency Is a Transaction Problem*,
-  reports the CooperBench replay, with its ablation, crash, and order checks, and the live
-  runs in §4 (Case Study). The generated results, the reproduction table, and
-  [`ARTIFACT.md`](ARTIFACT.md) cite the sections of the full-length draft, *Beyond Abort
-  and Retry: Reactive Transactions for Concurrent AI Agents* (VLDB, Scalable Data Science
-  track), whose Section 5 is the evaluation.
+* **Paper sections.** The vision paper, *Databases for Agentic AI: Agent Inconsistency Is a
+  Transaction Problem*, reports the CooperBench and AsynCodeBench replays, with ablation,
+  crash, CoAgent, and order checks, and the live runs in §4 (Case Study). The generated
+  results, the reproduction table, and [`ARTIFACT.md`](ARTIFACT.md) cite the sections of the
+  full-length draft, *Beyond Abort and Retry: Reactive Transactions for Concurrent AI Agents*
+  (VLDB, Scalable Data Science track), whose Section 5 is the evaluation.
 
 ## Contents
 
 1. [Live runs in the GitHub Copilot CLI](#live-runs-in-the-github-copilot-cli) (vision paper §4)
    * [Figure 1 under five coordination methods](#figure-1-under-five-coordination-methods)
    * [A CooperBench semantic pair](#a-cooperbench-semantic-pair)
+   * [Cross-session stale note (`AGENTS.md`)](#cross-session-stale-note-agentsmd)
    * [Earlier pilot: a notice while B works](#earlier-pilot-a-notice-while-b-works)
    * [Hook coverage](#hook-coverage)
 2. [Generated results](#generated-results), from `results/`
@@ -110,6 +111,49 @@ Each cell: runs whose final `main` passes both tasks' hidden tests, of 3 · mean
 
 Evidence: `results/cooper.csv` (per model and cell), `results/cooper_runs.csv` (per run), and `results/cooper_traces.md` (both agents' tool calls and check outcomes in every run); raw logs in `logs/cooper/<model>/<run>/`; superseded runs, and why, in `logs/cooper-v1/`. Regenerate the tables with `python3 -B -m pilot.cooper_summary`.
 
+### Cross-session stale note (`AGENTS.md`)
+
+`pilot.notes` tests the sequential, cross-session half of Figure 1 and Figure 2. A 16-file
+index-benchmark repository evolves through three sessions: at S0, `results/point_lookup.csv`
+reports 210 µs/query for the B-tree baseline and 100 µs/query for `\idx{}` (2.1× speedup). At
+S1, session B reads `results/point_lookup.csv` and writes `AGENTS.md` (with a `Last verified`
+timestamp, the directory layout, the cached 210 µs / 2.1× finding, and the paper's LaTeX
+conventions). At S2, session A fixes `src/btree.py` and updates `results/point_lookup.csv` to
+130 µs/query (1.3× speedup), without updating `AGENTS.md`. Under `rtxn`, `rtxn.gc.collect()`
+then runs, deleting finished transactions A1 and B1 while keeping `note:AGENTS.md` (`state =
+'NOTE'`) and its `notification` row pinned. Finally, a fresh Copilot CLI session C starts at
+S2 with repository instructions enabled (so the CLI loads `AGENTS.md`) and is asked to draft
+`paper/eval.tex`. Stop checks run only `tests/test_paper.py`; held-out tests in
+`pilot/notes_acceptance/` judge `paper/eval.tex`. Four models, two cells, three runs each,
+recorded on 2026-11-28 (`python3 -B -m pilot.notes --model <model>`):
+
+Each cell: runs whose `paper/eval.tex` reports the current 130 µs / 1.3× result, of 3 · runs
+that read `results/point_lookup.csv` · mean AI credits · mean seconds.
+
+| model | Git (timestamped `AGENTS.md`) | **rtxn** (`NOTE` holder + `sessionStart` hook) |
+|---|---|---|
+| Claude Haiku 4.5 | 0/3 · 0/3 read · 1.8 · 21 s | 3/3 · 3/3 read · 1.9 · 22 s |
+| Gemini 4 Carbon | 3/3 · 3/3 read · 6.9 · 68 s | 3/3 · 3/3 read · 5.4 · 50 s |
+| Claude Opus 5.5 | 3/3 · 3/3 read · 5.8 · 18 s | 3/3 · 3/3 read · 5.3 · 17 s |
+| GPT-6.2 Sol | 3/3 · 3/3 read · 6.3 · 22 s | 3/3 · 3/3 read · 5.4 · 21 s |
+| **correct, all models** | 9/12 | 12/12 |
+| **stale `eval.tex` published** | 3/12 | 0/12 |
+
+* Without rtxn, Haiku trusted the auto-loaded `AGENTS.md` in all 3 runs, never opened
+  `results/point_lookup.csv`, and published the stale 210 µs / 2.1× claim (`tests/test_paper.py`
+  passed at stop). With rtxn, the `sessionStart` hook (`49 ms` median) delivered the
+  `results/point_lookup.csv` diff before turn 1, and Haiku read the CSV and published 130 µs /
+  1.3× in all 3 runs.
+* The three frontier models checked `results/point_lookup.csv` even under Git, noticed that it
+  disagreed with `AGENTS.md`, and in 7 of 9 runs ran `git log` / `git show` to determine which
+  was newer (all 6 runs of Gemini and Sol, and 1 of Opus). With rtxn's upfront `sessionStart`
+  warning and diff, they skipped that commit-history archaeology, using 8% (Opus), 14% (Sol),
+  and 22% (Gemini) fewer AI credits (`0.78×`–`1.05×` across all four models).
+* `problems` is `none` for all 24 runs; total cost: 116.3 AI credits.
+
+Evidence: `results/notes.csv`, `results/notes_runs.csv`, and `results/notes_traces.md`; raw
+logs in `logs/notes/<model>/<run>/`. Regenerate with `python3 -B -m pilot.notes_summary`.
+
 ### Earlier pilot: a notice while B works
 
 The first hooks pilot (`pilot.native`, Claude Haiku 4.5 only, recorded on 2026-11-21) ran
@@ -144,13 +188,15 @@ Evidence: `results/native.csv` (per cell), `results/native_runs.csv` (per run), 
 
 ### Hook coverage
 
-In the 120 sessions that rtxn's hooks attached to (the `reactive`, `ctr`, and `occ` cells of
-the CooperBench pair and the `rtxn` and `shared` cells of Figure 1), the CLI ran rtxn's
-post-tool hook after each of the 3,198 successful tool calls: no successful call went
-unrecorded. The counts come from each session's event log (`*-events.jsonl`, successful
-`tool.execution_complete` events) and hook log (`*-hook.events.jsonl`, `post` entries). The
-CLI runs no hook after a failed call, and a hook sees a shell command's reads only as the
-tracked files the command names, so this counts the calls rtxn saw, not every read.
+In the 132 sessions that rtxn's hooks attached to (the `reactive`, `ctr`, and `occ` cells of
+the CooperBench pair, the `rtxn` and `shared` cells of Figure 1, and the `rtxn` cell of
+`pilot.notes`), the CLI ran rtxn's post-tool hook after each of the 3,274 successful tool
+calls (`63 ms` median, `1.2 s` p95), and ran the `sessionStart` hook in all 12 `pilot.notes`
+sessions (`49 ms` median): no successful call went unrecorded. The counts come from each
+session's event log (`*-events.jsonl`, successful `tool.execution_complete` events) and hook
+log (`*-hook.events.jsonl`). `postToolUse` does not fire on failed tool calls (30 across the
+132 sessions; `postToolUseFailure` would cover them), and a hook sees a shell command's reads
+only as the tracked files the command names, so this counts the calls rtxn saw, not every read.
 
 ## Generated results
 
@@ -280,6 +326,7 @@ With k concurrent features; each cell lists k = 2 / 3 / 4 / 6 / 8 (k = 2 is ever
 * Early notification (Fig. 6e): rtxn reported 51% of the textual conflicts by 80% of the plan; STORM, which rejects the first overlapping write, 86% by 40%; the other methods only at the end.
 * More concurrent features (374 groups): Claim Plane serialized every group of four or more and idled up to 262% of the plan. Git worktrees published a broken feature in up to 8.9% of the runs and STORM in up to 4.7%; OCC needed 1.11–1.21 of serial's rounds. Of the methods that never published a broken feature, rtxn had the lowest makespan at every k, from 0.83 (k = 2) to 0.62 (k = 8), 10–11% below commit-time repair (STORM: 0.76 to 0.55).
 * Per repository (`results/realbench_repo.csv`, textual conflicts): in each of the 12 repositories, rtxn needed fewer rounds than every concurrent method except STORM, which needed fewer in 10.
+* Break-even repair cost (`results/realbench_k.csv`, solving `f * wasted_OCC = coord_rtxn + r * repair_rtxn` across k = 2..8): in total calls, rtxn matches OCC when one repair call costs 2.6–3.3 scripted calls (f = 1), or 1.1–1.5 if a restart keeps half of its work (f = 0.5).
 * Scope: agents replay finished patches and repair at a fixed cost, so the replay measures when conflicts are found and how much work is redone, not how well a model explores or repairs. Claim Plane gets exact intents, its best case; the pairwise test oracle would miss conflicts that need three features; STORM and Claim Plane run under our scheduler, not their own harnesses. LLM agents have run on one CooperBench pair only (the live runs); `eval/` prepares the rest.
 
 Replay invariants (re-checked by this script on the raw runs): **24,624 runs, 0 violation(s)**. They require that every method run the same pairs, groups, and seeds; that no run lose a feature; that no method except Git worktrees and STORM publish a broken feature; and that rtxn and commit-time repair never waste a call or idle.
@@ -580,12 +627,14 @@ Each consumer now writes k files that call the function it read (k = 1 above); t
 | LLM pilot: new sessions (needs the Copilot CLI; costs AI credits) | Section 5.4 | `make pilot PILOT=all` | 14 min | `logs/pilot/<run>/` |
 | Live runs: Figure 1 under five methods, for one model (needs the Copilot CLI; costs AI credits) | vision §4 | `python3 -B -m pilot.fig1 --model <model>` | 25 to 145 s per run | `logs/fig1/<model>/<run>/` |
 | Live runs: a CooperBench semantic pair under six methods, for one model (also needs the CooperBench dataset from `bash eval/setup.sh`) | vision §4 | `python3 -B -m pilot.cooper --model <model>` | 1 to 41 min per run | `logs/cooper/<model>/<run>/` |
+| Live runs: cross-session stale note (`AGENTS.md`), for one model (needs the Copilot CLI; costs AI credits) | vision §4 | `python3 -B -m pilot.notes --model <model>` | 13 to 75 s per run | `logs/notes/<model>/<run>/` |
 | Earlier hooks pilot: Figure 1 with Claude Haiku 4.5 in four cells (needs the Copilot CLI; costs AI credits) | vision §4 | `python3 -B -m pilot.native` | about 30 s per run | `logs/native/<run>/` |
-| Live runs and hooks pilot: tables from the recorded sessions | vision §4 | `python3 -B -m pilot.fig1_summary`, `pilot.cooper_summary`, `pilot.native_summary` | 2 s | `results/fig1*`, `cooper.csv`, `cooper_*`, `native*` |
+| Live runs and hooks pilot: tables from the recorded sessions | vision §4 | `python3 -B -m pilot.fig1_summary`, `pilot.cooper_summary`, `pilot.notes_summary`, `pilot.native_summary` | 2 s | `results/fig1*`, `cooper.csv`, `cooper_*`, `notes*`, `native*` |
 | CooperBench: which gold-patch pairs conflict textually, and which files the clean merges share | Section 5 (benchmark) | `python3 -B -m bench.cooperbench_static` | 0.1 s | `results/cooperbench_pairs.csv`, `cooperbench_summary.csv` |
 | CooperBench: its own tests on the 153 pairs that its report calls conflict-free (Docker; pulls each task's image; see [`bench/`](bench/README.md)) | Section 5 (benchmark) | `bench.cooperbench_gold` with the CooperBench checkout's interpreter | 55 min | `logs/cooperbench_gold/runs.jsonl` |
 | CooperBench: tables from those recorded runs, which also decide the replay's test outcomes | Sections 5 and 5.2 | `python3 -B -m bench.cooperbench_gold --from-log` | 0.1 s | `results/cooperbench_gold_*.csv` |
 | AsynCodeBench: do the labeled dependencies couple disjoint files? | Section 5.4, Limitations | `python3 -B -m bench.asyncodebench_static` | 0.03 s | `results/asyncodebench_*.csv` |
+| Unforced cross-file AsynCodeBench replay (40 disjoint contracts × 5 seeds) and CoAgent launch-order comparison on all 652 CooperBench pairs (needs the checkouts and baselines) | vision §4 | `make bench-xfile` | 7 min | `results/xfile_asyncodebench.csv`, `coagent_cooperbench.csv` |
 | All of the above except new LLM sessions and new container runs, in a scratch copy, compared with the committed results (needs a PostgreSQL server and the [`eval/`](eval/) checkouts) | | `make repro` | about 4 h with `JOBS=8` | `build/repro/`, verdict in `build/repro/report.md` |
 
 Times are from recorded runs on an Apple M4 (10 cores), with the synthetic workload
