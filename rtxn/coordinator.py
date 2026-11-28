@@ -9,6 +9,7 @@ from typing import Iterator, List, Optional, Tuple
 from .deps import StaleDep
 from .env import Environment, file_lock
 from .gitstore import MAIN_REF
+from .notes import is_note_id, sync_published_notes
 
 OCC = "occ"            # baseline: stale dependency => abort, agent restarts
 REACTIVE = "reactive"  # ours: stale dependency => notify, agent repairs
@@ -158,12 +159,15 @@ class Coordinator:
             c.execute("UPDATE publication SET state='PUBLISHED' WHERE id=?", (pub,))
             c.execute("UPDATE txn SET state='COMMITTED', commit_oid=? WHERE id=?",
                       (new, row["txn"]))
-            if self.mode == REACTIVE:
-                for other in env.tracker.affected(c, row["old_oid"], new):
-                    fresh = env.tracker.notify(c, other, new, env.tracker.stale(c, other, new))
-                    if fresh:
+            sync_published_notes(c, env, row["txn"], row["old_oid"], new)
+            for other in env.tracker.affected(c, row["old_oid"], new):
+                if not is_note_id(other) and self.mode != REACTIVE:
+                    continue
+                fresh = env.tracker.notify(c, other, new, env.tracker.stale(c, other, new))
+                if fresh:
+                    if not is_note_id(other):
                         c.execute("UPDATE txn SET state='REPAIR' WHERE id=?", (other,))
-                        notified.append(f"{other}[{_describe(fresh)}]")
+                    notified.append(f"{other}[{_describe(fresh)}]")
         return tuple(notified)
 
     def recover(self) -> List[str]:

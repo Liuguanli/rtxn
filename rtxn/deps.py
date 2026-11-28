@@ -24,6 +24,7 @@ from .gitstore import NULL_OID, Repo
 FULL = "full"
 DELTA = "delta"
 _ACTIVE = "('ACTIVE','REPAIR')"
+_LIVE = "('ACTIVE','REPAIR','NOTE')"
 V = TypeVar("V")
 Changed = Mapping[str, Tuple[str, str]]
 
@@ -78,7 +79,7 @@ class DependencyTracker:
     # ------------------------------------------------------------ validation
     def stale(self, conn: sqlite3.Connection, txn: str, commit: str) -> List[StaleDep]:
         """Dependencies of ``txn`` whose value in ``commit`` differs from the observed one."""
-        if self.strategy == FULL:
+        if self.strategy == FULL or txn.startswith("note:"):
             return self._stale_full(conn, txn, commit)
         snapshot = conn.execute("SELECT snapshot FROM txn WHERE id=?", (txn,)).fetchone()[0]
         return self._stale_delta(conn, txn, snapshot, commit)
@@ -91,7 +92,7 @@ class DependencyTracker:
         """
         if self.strategy == FULL:
             return [r[0] for r in conn.execute(
-                f"SELECT id FROM txn WHERE state IN {_ACTIVE} ORDER BY id")]
+                f"SELECT id FROM txn WHERE state IN {_LIVE} ORDER BY id")]
         changed = self._changed(old, new)
         if not changed:
             return []
@@ -100,12 +101,12 @@ class DependencyTracker:
         conn.executemany("INSERT INTO delta_path(path) VALUES (?)", [(p,) for p in changed])
         hits: Set[str] = {r[0] for r in conn.execute(
             f"SELECT r.txn FROM read_set r JOIN delta_path d ON d.path = r.path "
-            f"JOIN txn t ON t.id = r.txn WHERE t.state IN {_ACTIVE} UNION "
+            f"JOIN txn t ON t.id = r.txn WHERE t.state IN {_LIVE} UNION "
             f"SELECT w.txn FROM write_set w JOIN delta_path d ON d.path = w.path "
-            f"JOIN txn t ON t.id = w.txn WHERE t.state IN {_ACTIVE}")}
+            f"JOIN txn t ON t.id = w.txn WHERE t.state IN {_LIVE}")}
         patterns = [r[0] for r in conn.execute(
             f"SELECT DISTINCT p.pattern FROM predicate_read p JOIN txn t ON t.id = p.txn "
-            f"WHERE t.state IN {_ACTIVE}")]
+            f"WHERE t.state IN {_LIVE}")]
         if patterns:
             contents = self._changed_contents(old, new)
             moved = [p for p in patterns if not _incremental(p) or any(
@@ -114,7 +115,7 @@ class DependencyTracker:
             for pattern in moved:
                 hits.update(r[0] for r in conn.execute(
                     f"SELECT p.txn FROM predicate_read p JOIN txn t ON t.id = p.txn "
-                    f"WHERE p.pattern = ? AND t.state IN {_ACTIVE}", (pattern,)))
+                    f"WHERE p.pattern = ? AND t.state IN {_LIVE}", (pattern,)))
         return sorted(hits)
 
     # ---------------------------------------------------------------- caches

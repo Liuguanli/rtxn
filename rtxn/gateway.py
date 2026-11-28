@@ -20,6 +20,7 @@ from .gitstore import MAIN_REF, NULL_OID, git
 # Git metadata, and Python start-up hooks that could subvert the validator).
 PROTECTED = ("tests/*", "_acceptance/*", ".git*", "*.pth",
              "sitecustomize.py", "usercustomize.py")
+WRITABLE_EXCEPTIONS = frozenset({".github/copilot-instructions.md"})
 
 
 class ProtocolError(PermissionError):
@@ -62,7 +63,9 @@ def _path_problem(path: str, write: bool) -> Optional[str]:
     if not path or posixpath.isabs(path) or posixpath.normpath(path) != path \
             or path.split("/")[0] == "..":
         return "path must be relative and normalized"
-    if write and any(fnmatch.fnmatch(path, pattern) for pattern in PROTECTED):
+    if write and path not in WRITABLE_EXCEPTIONS and any(
+        fnmatch.fnmatch(path, pattern) for pattern in PROTECTED
+    ):
         return "protected path"
     return None
 

@@ -44,6 +44,7 @@ from .env import Environment, file_lock, open_environment
 from .gateway import ProtocolError, RefreshReport, Session, _path_problem
 from .gitstore import git
 from .mcp_server import _render_deltas, open_session
+from .notes import render_note_warnings, stale_notes
 
 OBSERVED, PUBLISHED = "observed", "published"  # the marks pilot.barrier uses
 ROLES = ("consumer", "provider", "none")
@@ -350,11 +351,21 @@ def _fresh(notes: List[str], state: Dict[str, Any]) -> List[str]:
     return new
 
 
-def _context(product: str, text: str) -> Dict[str, Any]:
+def _context(product: str, text: str, event_name: str = "PostToolUse") -> Dict[str, Any]:
     if product == "codex":
-        return {"hookSpecificOutput": {"hookEventName": "PostToolUse",
+        return {"hookSpecificOutput": {"hookEventName": event_name,
                                        "additionalContext": text}}
     return {"additionalContext": text}
+
+
+def start(opts: argparse.Namespace, env: Environment, payload: Dict[str, Any],
+          state: Dict[str, Any], entry: Dict[str, Any]) -> Dict[str, Any]:
+    flagged = stale_notes(env)
+    entry["stale_notes"] = [n.path for n in flagged]
+    if not flagged:
+        return {}
+    state["note_warned"] = [n.path for n in flagged]
+    return _context(opts.product, _clip(render_note_warnings(flagged)), "SessionStart")
 
 
 def post(opts: argparse.Namespace, env: Environment, payload: Dict[str, Any],
@@ -370,6 +381,12 @@ def post(opts: argparse.Namespace, env: Environment, payload: Dict[str, Any],
     entry["writes"] = sync_writes(session, notes)
     entry["barrier"] = _consumer_hold(opts, session, state)
     context = _fresh(notes, state)
+    if not state.get("note_warned"):
+        flagged = stale_notes(env)
+        if flagged:
+            state["note_warned"] = [n.path for n in flagged]
+            entry["stale_notes"] = state["note_warned"]
+            context.append(render_note_warnings(flagged))
     if session.pending():
         env.labels.sync(env.repo)  # name the versions published while this hook ran
         report = session.refresh()
@@ -418,7 +435,7 @@ def stop(opts: argparse.Namespace, env: Environment, payload: Dict[str, Any],
 # ----------------------------------------------------------------------- main
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("event", choices=("post", "stop"))
+    parser.add_argument("event", choices=("start", "post", "stop"))
     parser.add_argument("--root", required=True, help="environment created by bootstrap()")
     parser.add_argument("--agent", required=True)
     parser.add_argument("--task", required=True, help="task id; selects acceptance tests")
@@ -458,7 +475,8 @@ def handle(opts: argparse.Namespace, payload: Dict[str, Any],
             env.store.conn.execute(f"PRAGMA busy_timeout={_BUSY_TIMEOUT_MS}")
         state_path = os.path.join(opts.root, "hooks", f"{opts.agent}.state.json")
         state = _load(state_path)
-        reply = (post if opts.event == "post" else stop)(opts, env, payload, state, entry)
+        handler = {"start": start, "post": post, "stop": stop}[opts.event]
+        reply = handler(opts, env, payload, state, entry)
         _save(state_path, state)
         return reply
     finally:
