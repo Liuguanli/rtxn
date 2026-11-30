@@ -59,43 +59,18 @@ Parallel AI sessions and persistent repository notes (`AGENTS.md`, `CLAUDE.md`) 
 
 `rtxn` keeps project data in Git and stores **only version lineage** (`txn`, `read_set`, `predicate_read`, `write_set`, `notification`, `publication`, `event_log`) in SQLite or PostgreSQL:
 
-```mermaid
-flowchart LR
-  subgraph Agents["Unmodified Agent Harnesses"]
-    A["Copilot CLI · Claude Code<br/>(Native Tools or MCP)"]
-  end
-  subgraph Control["Bolt-On Transactional & View Control Plane"]
-    G["Gateway / Hook Adapter<br/>start · post · stop"]
-    DB[("Metadata DB<br/>SQLite or PostgreSQL")]
-    C["Coordinator<br/>FOCC Diff + BOCC Gate"]
-  end
-  subgraph Storage["External Repository & Checks"]
-    WT["Private Git Worktrees"]
-    V["Trusted Validator"]
-    R[("Protected main Ref<br/>+ Hook CAS Guard")]
-  end
-  A -- "Tool calls" --> G
-  G -. "Diffs & note warnings" .-> A
-  G -- "Reads / edits" --> WT
-  G -- "Lock-free rows" --> DB
-  G -- "Commit" --> C
-  C <--> DB
-  C --> V
-  C -- "2PC intent + CAS" --> R
-  R -. "Verify VALIDATED" .-> DB
-```
-
-| Stage | Protocol Mechanism | Guarantee |
-|---|---|---|
-| **1. Record** | Gateway or `postToolUse` hooks log read blobs, search matches, and write bases without locks. | Non-blocking (`11–14 ms`); gateway file/search reads cannot be under-reported. |
-| **2. Notify** | Publishing `S0 → S1` joins `delta(S0, S1)` against indexed `read_set` and live `txn` rows. | Pushes exact diffs to affected active sessions; flags `NOTE` holders without clearing unreread sources. |
-| **3. Admit** | Value-based backward check (`blob` match on `main`, admitting `r0 → r1 → r0` restores) + trusted checks + split-state 2PC (`VALIDATED` intent → Git ref CAS → `recover`). | Zero lost notifications across crashes; atomic single-publisher ref advancement. |
-| **4. Pin & GC** | `rtxn.gc` reclaims finished (`COMMITTED` / `ABORTED`) rows and worktrees while pinning `NOTE` lineage. | `sessionStart` hooks (`49 ms` median) deliver source diffs before Turn 1 when a note goes stale. |
+<p align="center">
+  <img src="docs/assets/rtxn-protocol-walkthrough.png" width="100%" alt="How rtxn Works: Two parallel sessions, private Git worktrees, shared SQLite/PostgreSQL metadata tables, and aligned SQL notification pipeline">
+</p>
 
 > [!IMPORTANT]
 > **C1 / C2 Consistency Contract:** Over recorded accesses, **C1 (unrefreshed first-publisher commits)** blocks every stale read, literal scan, and write base—guaranteeing fresh reads (P1) and value-equivalent commit-order serializability. **C2 (refreshed repairs)** rebases onto `main` with diffs and relies on gate checks until context prefix recertification (`RQ1`).
 
 ## How to Use
+
+<p align="center">
+  <img src="docs/assets/rtxn-copilot-integration.png" width="100%" alt="Using rtxn in GitHub Copilot & Claude Code: Drop-in lifecycle hooks, MCP gateway, SQL control plane, and verified live/replay results">
+</p>
 
 | If you want to... | Go to | Quick Command / Entrypoint |
 |---|---|---|
@@ -163,15 +138,23 @@ Per-model breakdowns, recorded SQLite row walkthrough, plots, and commands: **[`
 
 ## Outlook
 
-Beyond `C1` transaction currency and single-hop `NOTE` flags, our paper formalizes persistent agent outputs as **prose views** $V = (d, D, \Sigma, \tau)$—document $d$, fine-grained provenance $D = \{(o_i, v_i, \pi_i)\}$, consistency contract $\Sigma(d, D)$, and maintenance policy $\tau$:
+Beyond single-host Git currency and 1-hop `NOTE` flags, our paper formalizes persistent outputs as **prose views** $V = (d, D, \Sigma, \tau)$—scaling `rtxn` across **multi-human developer teams, autonomous cloud agent fleets, and branched data tables**:
 
-| Research Question | Open Data-Systems Challenge |
+<p align="center">
+  <img src="docs/assets/rtxn-distributed-outlook.png" width="100%" alt="Future Horizon: Distributed multi-human and agent teams collaborating over cloud PostgreSQL control planes, causal prefix recertification, multi-hop prose views, and parallel merge gates">
+</p>
+
+<details>
+<summary><b>Open Data-Systems Research Questions (<code>RQ1–RQ5</code>)</b></summary>
+
+| Research Question | Open Challenge |
 |---|---|
 | **RQ1 · Prefix Recertification** | Rewind context to the causal prefix $h_{t^\star - 1}$ before the first stale read $(o_i, v_i)$ and replay on $v_i'$, lifting `C2` repairs to `C1` currency without relying on unit tests. |
 | **RQ2 · Provenance Composition** | Compose lineage $D_1 \circ D_2$ across multi-hop derived notes, code, and prose with versioned invalidation. |
 | **RQ3 · Maintenance vs. GC** | Balance eager commit-time, lazy read-time, and offline background refresh against MVCC GC watermarks (`refs/rtxn/*`). |
 | **RQ4 · Update Independence** | Exploit decidable instance invariance $\pi_i(v_i) = \pi_i(v_i')$ on SQL/CSV/AST projections (`0` false negatives or alarms) vs. bounded-error entailment on free text. |
 | **RQ5 & Systems Boundary** | Express declarative cross-file invariants $\Sigma$ beyond tests, trace shell/OS file reads via syscall interposition, and parallelize high-$k$ gate checks. |
+</details>
 
 ## Documentation Hub & Repository Layout
 
@@ -191,6 +174,7 @@ rtxn/
 ├── bench/         CooperBench, AsynCodeBench (xfile), CoAgent, crash/forgery/scale, and store benchmarks
 ├── example/       Self-contained 6-mode multi-agent demo and 37-assertion stress suite
 ├── agent/         Agent MCP skill (SKILL.md) for explicit transactional tool profiles
+├── docs/assets/   Widescreen README visual banners (generated via scripts/generate_readme_visuals.py)
 ├── results/       Committed CSVs backing all paper figures and tables (synced via `make sync-paper`)
 ├── figures/       Generated benchmark plots with SHA-256 manifest verification
 ├── logs/          Recorded live Copilot CLI session logs and deterministic benchmark provenance
