@@ -10,8 +10,8 @@ reproduces it. The [README](README.md) shows the headline results;
 * **Real models** run in the unmodified GitHub Copilot CLI in the live runs and the
   pilots. Their sessions are not deterministic, so new sessions do not repeat the recorded
   counts; every table is derived from the recorded logs.
-* **Paper sections.** The vision paper, *Databases for Agentic AI: Agent Inconsistency Is a
-  Transaction Problem*, reports the CooperBench and AsynCodeBench replays, with ablation,
+* **Paper sections.** The vision paper, *Agent Inconsistency Is a Transaction Problem
+  [Vision]*, reports the CooperBench and AsynCodeBench replays, with ablation,
   crash, CoAgent, and order checks, and the live runs in §4 (Case Study). The generated
   results, the reproduction table, and [`ARTIFACT.md`](ARTIFACT.md) cite the sections of the
   full-length draft, *Beyond Abort and Retry: Reactive Transactions for Concurrent AI Agents*
@@ -81,6 +81,35 @@ Each cell: runs whose final result passes both tasks' hidden tests, of 3 · mean
 * One small task, a fixed interleaving, and 3 runs per model and cell: the runs show that rtxn's recorded reads catch a stale result that no check covers, with worktrees and in one shared directory, where per-branch CI and a merge queue cannot and STORM does only if the agent writes again. They do not show how often this interleaving occurs, nor what happens when a test does cover the analysis; then the merge queue would catch it too, as on the CooperBench pair below.
 
 Evidence: `results/fig1.csv` (per model and cell), `results/fig1_runs.csv` (per run), and `results/fig1_traces.md` (both agents' tool calls, the cells' messages, and B's hold); raw logs in `logs/fig1/<model>/<run>/`. Regenerate the tables with `python3 -B -m pilot.fig1_summary`.
+
+#### Store walkthrough from a recorded run (`logs/fig1/claude-opus-5.5/rtxn-r1/`)
+
+Two Copilot CLI sessions (Claude Opus 5.5) ran Figure 1 with rtxn attached by hooks. Both agents used shell commands, from which the hooks inferred their reads:
+
+| Step | Event | Metadata store rows |
+|---:|---|---|
+| 1 | B reads `README.md` and `data.csv` via `cat` at `S0` (two orders, $300). | `read_set`: `(B1, data.csv, 812d88a)` |
+| 2 | B writes `analysis.md` ($300, below target) and is held until A finishes. | `write_set`: `(B1, analysis.md)` |
+| 3 | A copies `source/orders.csv` to `data.csv`, updates `results.md` ($600), and stops. | `write_set`: `(A1, data.csv, 812d88a -> 8e3ac72)` |
+| 4 | A passes checks; coordinator CAS-advances `main` (`S0 -> S1`) and joins `delta` with `read_set`. | `publication`: `(A1, S0 -> S1, PUBLISHED)`<br/>`notification`: `(B1, data.csv, 812d88a -> 8e3ac72)` |
+| 5 | B stops; `812d88a != 8e3ac72` returns `STALE`, refreshes B's worktree to `S1`, and delivers the diff below. | `txn`: `B1` rebased to `S1`<br/>`notification`: `delivered = 1` |
+| 6 | B rereads `data.csv` and updates `analysis.md` ($600, above target). | `read_set`: `(B1, data.csv, 8e3ac72)` |
+| 7 | B stops; reads match `main` and checks pass, advancing `main` (`S1 -> S2`). | `publication`: `(B1, S1 -> S2, PUBLISHED)` |
+
+```text
+[rtxn] Your changes were not published: another agent published a new version (S1) of files
+you read. Your working directory now shows that version, with your own edits kept. Update
+anything that depends on these changes, then finish.
+
+data.csv changed in S1: 1 changed line(s)
+--- a/data.csv
++++ b/data.csv
+@@ -1,3 +1,4 @@
+ order,amount
+ 1,100
+ 2,200
++3,300
+```
 
 ### A CooperBench semantic pair
 

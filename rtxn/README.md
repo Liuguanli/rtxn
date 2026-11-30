@@ -64,6 +64,42 @@ does nothing while a publication intent awaits recovery, and it never prunes Git
 objects. Use `--dry-run` to count what it would delete and `--keep-log` to keep
 `event_log` (see [`gc.py`](gc.py)).
 
+## Attaching via Product Hooks (GitHub Copilot CLI)
+
+`rtxn` attaches to unmodified agent CLIs in three modes:
+
+| Mode | Observation & Gating | Workspace | Entry point |
+|---|---|---|---|
+| **Hooks + private worktrees** | `sessionStart`, `postToolUse`, `agentStop` | One Git worktree per agent; coordinator owns `main` | `python3 -m rtxn.hooks start\|post\|stop` |
+| **Hooks + shared directory** | Same hooks; directory scan attributes writes | Shared directory (no isolation, as in STORM) | `python3 -m rtxn.shared post\|stop` |
+| **MCP server + skill** | Explicit calls to 10 `rtxn` gateway tools | One Git worktree per agent | `python3 -m rtxn.agent_config` |
+
+With CLI hooks, each agent keeps native shell, file, and search tools, and its prompt mentions neither `rtxn` nor other agents. Writing `.github/hooks/rtxn.json` into an agent worktree (`ENV` from `rtxn.env.bootstrap()`, `CHECKS` directory of trusted checks; see `prepare_rtxn()` in [`../pilot/native.py`](../pilot/native.py)) enables full lifecycle tracking:
+
+```json
+{
+  "version": 1,
+  "hooks": {
+    "sessionStart": [{
+      "type": "command", "exec": "/path/to/python3", "cwd": "/path/to/rtxn",
+      "args": ["-B", "-m", "rtxn.hooks", "start", "--root", "ENV"]
+    }],
+    "postToolUse": [{
+      "type": "command", "exec": "/path/to/python3", "cwd": "/path/to/rtxn",
+      "args": ["-B", "-m", "rtxn.hooks", "post", "--root", "ENV",
+               "--agent", "B", "--task", "analysis", "--acceptance", "CHECKS"]
+    }],
+    "agentStop": [{
+      "type": "command", "exec": "/path/to/python3", "cwd": "/path/to/rtxn", "timeoutSec": 300,
+      "args": ["-B", "-m", "rtxn.hooks", "stop", "--root", "ENV",
+               "--agent", "B", "--task", "analysis", "--acceptance", "CHECKS"]
+    }]
+  }
+}
+```
+
+Passing `--mode ctr` or `--mode occ` switches the same hooks to commit-time repair or abort-and-restart baselines.
+
 ## Connecting a coding agent (MCP + skill + settings)
 
 An existing coding agent needs no code change: it reaches the gateway as an MCP
