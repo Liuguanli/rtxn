@@ -29,10 +29,24 @@ from .env import file_lock, open_environment
 from .gateway import _file_delta
 from .gc import TABLES as GC_TABLES
 from .gc import collect as collect_env
-from .gitstore import NULL_OID, GitError, Repo, git
+from .gitstore import NULL_OID, Repo, git
 from .hooks import PRODUCTS, _clip, _context, observed, parse_event
 from .notes import NOTE_PATHS, NOTE_PREFIX
+from .projections import evaluate_projection
 from .store import BaseStore, is_postgres, open_store
+from .substrate import (
+    FilesystemSubstrate,
+    GitSubstrate,
+    WorkspaceSubstrate,
+    detect_substrate,
+    ensure_private_dir,
+    git_worktree_info,
+    is_uri_workspace,
+    load_substrate_from_state_root,
+    read_substrate_text,
+    render_substrate_delta,
+    save_substrate_meta,
+)
 
 logger = logging.getLogger("rtxn.cli")
 
@@ -62,6 +76,7 @@ class TargetEnv:
     workspace: str | None
     git_dir: str | None
     is_full_env: bool
+    substrate: WorkspaceSubstrate | None = None
 
 
 def _lock_path(target: TargetEnv) -> str:
@@ -85,20 +100,7 @@ def _fmt_bytes(num_bytes: int) -> str:
 
 def _git_info(cwd: str) -> tuple[str, str] | None:
     """Return (worktree_toplevel, git_common_dir) if ``cwd`` is inside a Git worktree."""
-    try:
-        out = git(["rev-parse", "--show-toplevel", "--git-common-dir"], cwd=cwd, check=False)
-    except OSError:
-        return None
-    if out.returncode != 0:
-        return None
-    lines = [ln.strip() for ln in out.stdout.splitlines() if ln.strip()]
-    if len(lines) < 2:
-        return None
-    top = os.path.realpath(lines[0])
-    common = lines[1]
-    if not os.path.isabs(common):
-        common = os.path.join(top, common)
-    return top, os.path.realpath(common)
+    return git_worktree_info(cwd)
 
 
 def _read_store_url(root: str) -> str:
@@ -122,26 +124,38 @@ def resolve_target(
         if not create and not is_postgres(db_url) and not os.path.isfile(db_url):
             return None
         if create:
-            os.makedirs(abs_root, exist_ok=True)
-        return TargetEnv(abs_root, db_url, None, protected if is_full else None, is_full)
+            ensure_private_dir(abs_root)
+        sub_from_root = None if is_full else load_substrate_from_state_root(abs_root)
+        ws_from_root = sub_from_root.workspace if sub_from_root is not None else None
+        git_from_root = (
+            protected
+            if is_full
+            else (sub_from_root.git_dir if isinstance(sub_from_root, GitSubstrate) else None)
+        )
+        return TargetEnv(abs_root, db_url, ws_from_root, git_from_root, is_full, sub_from_root)
 
-    base_cwd = os.path.realpath(cwd or os.getcwd())
-    if os.path.isfile(os.path.join(base_cwd, "txn.db")) or os.path.isfile(
-        os.path.join(base_cwd, STORE_URL_FILE)
-    ):
-        return resolve_target(root=base_cwd, create=create)
+    raw_cwd = cwd or os.getcwd()
+    if not is_uri_workspace(raw_cwd):
+        base_cwd = os.path.realpath(raw_cwd)
+        if os.path.isfile(os.path.join(base_cwd, "txn.db")) or os.path.isfile(
+            os.path.join(base_cwd, STORE_URL_FILE)
+        ):
+            return resolve_target(root=base_cwd, create=create)
+    else:
+        base_cwd = raw_cwd
 
-    info = _git_info(base_cwd)
-    if info is None:
+    sub = detect_substrate(base_cwd)
+    if sub is None:
         return None
-    top, common_git = info
-    rtxn_root = os.path.join(common_git, "rtxn")
+    rtxn_root = sub.state_root
     db_url = _read_store_url(rtxn_root)
     if not create and not is_postgres(db_url) and not os.path.isfile(db_url):
         return None
     if create:
-        os.makedirs(rtxn_root, exist_ok=True)
-    return TargetEnv(rtxn_root, db_url, top, common_git, False)
+        ensure_private_dir(rtxn_root)
+        save_substrate_meta(sub)
+    git_dir = sub.git_dir if isinstance(sub, GitSubstrate) else None
+    return TargetEnv(rtxn_root, db_url, sub.workspace, git_dir, False, sub)
 
 
 def _load_json(path: str, default: T) -> Any:
@@ -191,31 +205,10 @@ def _save_json_atomic(path: str, data: object, public_read: bool = False) -> Non
         raise
 
 
-def _scan_workspace(ws: str) -> dict[str, str]:
-    """Hash regular tracked/untracked files inside ``ws`` (skipping symlinks and escapes)."""
-    ws_real = os.path.realpath(ws)
-    prefix = ws_real + os.sep
-    out = git(["ls-files", "-z", "--cached", "--others", "--exclude-standard"], cwd=ws).stdout
-    valid_paths: list[str] = []
-    for rel in sorted(set(out.split("\0"))):
-        if not rel or rel.startswith(".git/") or "\n" in rel or "\r" in rel:
-            continue
-        full = os.path.join(ws, *rel.split("/"))
-        if os.path.islink(full) or not os.path.isfile(full):
-            continue
-        if not os.path.realpath(full).startswith(prefix):
-            continue
-        valid_paths.append(rel)
-    if not valid_paths:
-        return {}
-    oids = git(
-        ["hash-object", "-w", "--stdin-paths"],
-        cwd=ws,
-        stdin="\n".join(valid_paths) + "\n",
-    ).stdout.split()
-    if len(oids) != len(valid_paths):
-        raise RuntimeError(f"hash-object count mismatch ({len(oids)} != {len(valid_paths)})")
-    return dict(zip(valid_paths, oids))
+def _scan_workspace(ws: str, substrate: WorkspaceSubstrate | None = None) -> dict[str, str]:
+    """Hash regular tracked/untracked files inside ``ws`` via its active substrate."""
+    active = substrate if substrate is not None else detect_substrate(ws)
+    return active.scan() if active is not None else {}
 
 
 def _saw(conn: Any, txn_id: str, path: str, blob: str) -> None:
@@ -235,7 +228,7 @@ def _sync_note_holder(
 ) -> None:
     holder = f"{NOTE_PREFIX}{note_path}"
     if new_blob == NULL_OID:
-        for tbl in ("read_set", "predicate_read", "notification"):
+        for tbl in ("read_set", "predicate_read", "projection_read", "notification"):
             conn.execute(f"DELETE FROM {_quote_table(tbl)} WHERE txn=?", (holder,))
         conn.execute("DELETE FROM txn WHERE id=? AND state='NOTE'", (holder,))
         return
@@ -259,6 +252,8 @@ def _sync_note_holder(
 
 def _queue_file_notifications(
     conn: Any,
+    substrate: WorkspaceSubstrate | None,
+    repo: Repo | None,
     actor_txn: str | None,
     cause_label: str,
     path: str,
@@ -275,8 +270,10 @@ def _queue_file_notifications(
     query += " ORDER BY r.txn"
 
     notified: list[str] = []
+    seen_holders: set[str] = set()
     for row in conn.execute(query, params).fetchall():
         other, seen, st = str(row["txn"]), str(row["blob"]), str(row["state"])
+        seen_holders.add(other)
         conn.execute(
             "DELETE FROM notification WHERE txn=? AND kind='file' AND target=? AND delivered=0",
             (other, path),
@@ -289,21 +286,60 @@ def _queue_file_notifications(
         if st == "ACTIVE":
             conn.execute("UPDATE txn SET state='REPAIR' WHERE id=?", (other,))
         notified.append(f"{other}[{path}]")
+
+    p_query = (
+        "SELECT pr.txn, pr.query, pr.blob, pr.digest, t.state "
+        "FROM projection_read pr JOIN txn t ON t.id = pr.txn "
+        "WHERE pr.path=? AND t.state IN ('ACTIVE','REPAIR','PAUSED','NOTE') AND pr.blob != ?"
+    )
+    p_params: tuple[Any, ...] = (path, new_blob)
+    if actor_txn is not None:
+        p_query += " AND pr.txn != ?"
+        p_params = (path, new_blob, actor_txn)
+    p_rows = conn.execute(p_query + " ORDER BY pr.txn, pr.query", p_params).fetchall()
+    if p_rows:
+        new_src = read_substrate_text(substrate, repo, new_blob)
+        for prow in p_rows:
+            other = str(prow["txn"])
+            if other in seen_holders:
+                continue
+            proj_res = (
+                evaluate_projection(new_src, str(prow["query"]))
+                if new_src is not None and new_blob != NULL_OID
+                else None
+            )
+            if proj_res is not None and proj_res.digest == str(prow["digest"]):
+                continue
+            seen_holders.add(other)
+            seen_blob, st = str(prow["blob"]), str(prow["state"])
+            conn.execute(
+                "DELETE FROM notification WHERE txn=? AND kind='file' AND target=? AND delivered=0",
+                (other, path),
+            )
+            conn.execute(
+                "INSERT INTO notification(txn, cause, kind, target, old_value, new_value) "
+                "VALUES (?, ?, 'file', ?, ?, ?) ON CONFLICT DO NOTHING",
+                (other, cause_label, path, seen_blob, new_blob),
+            )
+            if st == "ACTIVE":
+                conn.execute("UPDATE txn SET state='REPAIR' WHERE id=?", (other,))
+            notified.append(f"{other}[{path}]")
     return notified
 
 
-def _blob_text(repo: Repo | None, oid: str) -> str:
-    if repo is None or not oid or oid == NULL_OID:
-        return ""
-    try:
-        return repo.get_blob(oid)
-    except (GitError, OSError) as exc:
-        logger.debug("Failed to load blob %s: %s", oid, exc)
-        return ""
+def _render_blob_delta(
+    substrate: WorkspaceSubstrate | None,
+    repo: Repo | None,
+    old_oid: str,
+    new_oid: str,
+    target: str,
+) -> tuple[str, str]:
+    return render_substrate_delta(substrate, repo, old_oid, new_oid, target, _file_delta)
 
 
 def _deliver_notifications(
     store: BaseStore,
+    substrate: WorkspaceSubstrate | None,
     repo: Repo | None,
     txn_id: str,
     current_blobs: Mapping[str, str],
@@ -333,16 +369,18 @@ def _deliver_notifications(
     rendered: list[str] = []
     for row in rows:
         target = str(row["target"])
-        headline, diff = _file_delta(
-            _blob_text(repo, str(row["old_value"])),
-            _blob_text(repo, str(row["new_value"])),
-            target,
+        headline, diff = _render_blob_delta(
+            substrate, repo, str(row["old_value"]), str(row["new_value"]), target
         )
         rendered.append(f"{target} changed ({row['cause']}): {headline}\n{diff}".rstrip())
     return rendered
 
 
-def _stale_note_messages(store: BaseStore, repo: Repo | None) -> list[str]:
+def _stale_note_messages(
+    store: BaseStore,
+    substrate: WorkspaceSubstrate | None,
+    repo: Repo | None,
+) -> list[str]:
     rows = store.conn.execute(
         "SELECT n.txn, n.target, n.old_value, n.new_value "
         "FROM notification n JOIN txn t ON t.id = n.txn "
@@ -353,10 +391,8 @@ def _stale_note_messages(store: BaseStore, repo: Repo | None) -> list[str]:
         note_id = str(r["txn"])
         note_name = note_id[len(NOTE_PREFIX) :] if note_id.startswith(NOTE_PREFIX) else note_id
         target = str(r["target"])
-        headline, diff = _file_delta(
-            _blob_text(repo, str(r["old_value"])),
-            _blob_text(repo, str(r["new_value"])),
-            target,
+        headline, diff = _render_blob_delta(
+            substrate, repo, str(r["old_value"]), str(r["new_value"]), target
         )
         out.append(
             f"[rtxn] Stale note warning: {note_name} depends on {target}, which changed "
@@ -377,7 +413,9 @@ def _session_key(payload: Mapping[str, Any]) -> str:
     return clean if clean.startswith("S-") else f"S-{clean}"
 
 
-def _head_oid(ws: str) -> str:
+def _head_oid(ws: str, substrate: WorkspaceSubstrate | None = None) -> str:
+    if substrate is not None:
+        return substrate.head_id()
     try:
         cp = git(["rev-parse", "HEAD"], cwd=ws, check=False)
     except OSError:
@@ -387,6 +425,8 @@ def _head_oid(ws: str) -> str:
 
 def _sync_workspace_delta(
     store: BaseStore,
+    substrate: WorkspaceSubstrate | None,
+    repo: Repo | None,
     known_path: str,
     ws: str,
     actor_txn: str | None,
@@ -395,7 +435,7 @@ def _sync_workspace_delta(
     all_known: dict[str, dict[str, str]] = _load_json(known_path, {})
     has_prior = ws in all_known
     known = all_known.get(ws, {})
-    current = _scan_workspace(ws)
+    current = _scan_workspace(ws, substrate=substrate)
     if not has_prior:
         all_known[ws] = current
         _save_json_atomic(known_path, all_known)
@@ -408,7 +448,7 @@ def _sync_workspace_delta(
     }
     notified: list[str] = []
     if changed:
-        head = _head_oid(ws)
+        head = _head_oid(ws, substrate=substrate)
         with store.tx() as conn:
             for path, (old, new) in sorted(changed.items()):
                 if actor_txn is not None:
@@ -422,7 +462,8 @@ def _sync_workspace_delta(
                             "VALUES (?,?,?,?)",
                             (actor_txn, path, old, new),
                         )
-                    _saw(conn, actor_txn, path, new)
+                    if new != NULL_OID:
+                        _saw(conn, actor_txn, path, new)
                     if path in NOTE_SET:
                         _sync_note_holder(conn, actor_txn, path, new, head)
                 elif path in NOTE_SET and new == NULL_OID:
@@ -431,13 +472,22 @@ def _sync_workspace_delta(
                     "INSERT INTO event_log(agent, txn, kind, detail) VALUES (?,?,?,?)",
                     (cause_label, actor_txn, "write", f"{path} {old[:12]} -> {new[:12]}"),
                 )
-                notified.extend(_queue_file_notifications(conn, actor_txn, cause_label, path, new))
+                notified.extend(
+                    _queue_file_notifications(
+                        conn, substrate, repo, actor_txn, cause_label, path, new
+                    )
+                )
         all_known[ws] = current
         _save_json_atomic(known_path, all_known)
     return current, {p: f"{o[:12]}->{n[:12]}" for p, (o, n) in changed.items()}, notified
 
 
-def _ensure_session_txn(store: BaseStore, txn_id: str, ws: str) -> tuple[str, bool]:
+def _ensure_session_txn(
+    store: BaseStore,
+    substrate: WorkspaceSubstrate | None,
+    txn_id: str,
+    ws: str,
+) -> tuple[str, bool]:
     row = store.conn.execute("SELECT state FROM txn WHERE id=?", (txn_id,)).fetchone()
     if row is not None:
         prior = str(row["state"])
@@ -452,7 +502,7 @@ def _ensure_session_txn(store: BaseStore, txn_id: str, ws: str) -> tuple[str, bo
             )
         return prior, True
 
-    head = _head_oid(ws)
+    head = _head_oid(ws, substrate=substrate)
     with store.tx() as conn:
         conn.execute(
             "INSERT INTO txn(id, agent, task, snapshot, state, workspace) "
@@ -476,6 +526,7 @@ def _checkpoint_sqlite_passive(store: BaseStore) -> None:
 
 def _hook_start(
     store: BaseStore,
+    substrate: WorkspaceSubstrate | None,
     repo: Repo | None,
     known_path: str,
     ws: str,
@@ -483,8 +534,8 @@ def _hook_start(
     payload: Mapping[str, Any],
     product: str,
 ) -> dict[str, Any]:
-    current, _, _ = _sync_workspace_delta(store, known_path, ws, None, "external")
-    _, resumed = _ensure_session_txn(store, txn_id, ws)
+    current, _, _ = _sync_workspace_delta(store, substrate, repo, known_path, ws, None, "external")
+    _, resumed = _ensure_session_txn(store, substrate, txn_id, ws)
     parts: list[str] = []
     if resumed or str(payload.get("source") or "") == "resume":
         r_cnt = int(
@@ -495,7 +546,7 @@ def _hook_start(
                 0
             ]
         )
-        deltas = _deliver_notifications(store, repo, txn_id, current)
+        deltas = _deliver_notifications(store, substrate, repo, txn_id, current)
         if deltas:
             parts.append(
                 f"[rtxn] Resumed session {txn_id} ({r_cnt} tracked reads, {w_cnt} writes). "
@@ -507,35 +558,78 @@ def _hook_start(
                 f"[rtxn] Resumed session {txn_id} with {r_cnt} tracked reads and "
                 f"{w_cnt} writes (all unchanged on disk)."
             )
-    parts.extend(_stale_note_messages(store, repo))
+    parts.extend(_stale_note_messages(store, substrate, repo))
     return _context(product, _clip("\n\n".join(parts)), "SessionStart") if parts else {}
+
+
+def _extract_virtual_reads(
+    ws: str,
+    hook_cwd: str,
+    args: Mapping[str, Any],
+    candidates: set[str],
+) -> set[str]:
+    prefix = ws.rstrip("/") + "/"
+    cwd_clean = hook_cwd.rstrip("/")
+    sub_prefix = cwd_clean[len(prefix) :] + "/" if cwd_clean.startswith(prefix) else ""
+    hits: set[str] = set()
+    for key in ("path", "file_path", "filePath"):
+        val = args.get(key)
+        if not isinstance(val, str) or not val.strip():
+            continue
+        clean = val.strip()
+        if clean.startswith(prefix):
+            clean = clean[len(prefix) :]
+            if clean in candidates:
+                hits.add(clean)
+            continue
+        while clean.startswith("./"):
+            clean = clean[2:]
+        if sub_prefix and f"{sub_prefix}{clean}" in candidates:
+            hits.add(f"{sub_prefix}{clean}")
+        elif clean in candidates:
+            hits.add(clean)
+    return hits
 
 
 def _hook_post(
     store: BaseStore,
+    substrate: WorkspaceSubstrate | None,
     repo: Repo | None,
     known_path: str,
     ws: str,
+    hook_cwd: str,
     txn_id: str,
     payload: Mapping[str, Any],
     hook_state: dict[str, Any],
     state_path: str,
     product: str,
 ) -> dict[str, Any]:
-    _ensure_session_txn(store, txn_id, ws)
-    current, _, _ = _sync_workspace_delta(store, known_path, ws, txn_id, txn_id)
+    _ensure_session_txn(store, substrate, txn_id, ws)
+    current, changed_map, _ = _sync_workspace_delta(
+        store, substrate, repo, known_path, ws, txn_id, txn_id
+    )
     tool, args, result = parse_event(dict(payload))
-    paths, _ = observed(ws, tool, args, result, set(current))
+    candidates = set(current)
+    paths: set[str] = set()
+    if not is_uri_workspace(ws) and os.path.isdir(ws):
+        obs_paths, _ = observed(ws, tool, args, result, candidates, cwd=hook_cwd)
+        paths |= obs_paths
+    else:
+        paths |= _extract_virtual_reads(ws, hook_cwd, args, candidates)
     read_paths = sorted(p for p in paths if p in current)
     if read_paths:
+        head = _head_oid(ws, substrate=substrate)
+        touched_notes = [p for p in changed_map if p in NOTE_SET and p in current]
         with store.tx() as conn:
             for p in read_paths:
                 _saw(conn, txn_id, p, current[p])
+            for note_path in touched_notes:
+                _sync_note_holder(conn, txn_id, note_path, current[note_path], head)
             conn.execute(
                 "INSERT INTO event_log(agent, txn, kind, detail) VALUES (?,?,?,?)",
                 (txn_id, txn_id, "read", ", ".join(read_paths)),
             )
-    deltas = _deliver_notifications(store, repo, txn_id, current)
+    deltas = _deliver_notifications(store, substrate, repo, txn_id, current)
     hook_state["blocks"] = 0
     _save_json_atomic(state_path, hook_state)
     if not deltas:
@@ -549,6 +643,7 @@ def _hook_post(
 
 def _hook_stop(
     store: BaseStore,
+    substrate: WorkspaceSubstrate | None,
     repo: Repo | None,
     known_path: str,
     ws: str,
@@ -560,7 +655,7 @@ def _hook_stop(
     row = store.conn.execute("SELECT state FROM txn WHERE id=?", (txn_id,)).fetchone()
     if row is None or str(row["state"]) not in ("ACTIVE", "REPAIR"):
         return {}
-    current, _, _ = _sync_workspace_delta(store, known_path, ws, txn_id, txn_id)
+    current, _, _ = _sync_workspace_delta(store, substrate, repo, known_path, ws, None, "external")
     pending = int(
         store.conn.execute(
             "SELECT COUNT(*) FROM notification WHERE txn=? AND delivered=0", (txn_id,)
@@ -568,7 +663,7 @@ def _hook_stop(
     )
     if pending == 0:
         return {}
-    deltas = _deliver_notifications(store, repo, txn_id, current)
+    deltas = _deliver_notifications(store, substrate, repo, txn_id, current)
     blocks = int(hook_state.get("blocks", 0)) + 1
     hook_state["blocks"] = blocks
     _save_json_atomic(state_path, hook_state)
@@ -589,11 +684,12 @@ def handle_hook(
     max_blocks: int = 6,
 ) -> dict[str, Any]:
     hook_cwd = str(payload.get("cwd") or cwd_override or os.getcwd())
-    target = resolve_target(cwd=hook_cwd, create=True)
+    target = resolve_target(cwd=hook_cwd, create=(event != "end"))
     if target is None or target.workspace is None:
         return {}
 
     ws = target.workspace
+    sub = target.substrate
     known_path = os.path.join(target.root, KNOWN_FILE)
     hooks_dir = os.path.join(target.root, "hooks")
     os.makedirs(hooks_dir, exist_ok=True)
@@ -604,25 +700,36 @@ def handle_hook(
         repo = Repo(target.git_dir) if target.git_dir else None
         hook_state: dict[str, Any] = _load_json(state_path, {})
         if event == "start":
-            reply = _hook_start(store, repo, known_path, ws, txn_id, payload, product)
+            reply = _hook_start(store, sub, repo, known_path, ws, txn_id, payload, product)
+            hook_state["blocks"] = 0
             _save_json_atomic(state_path, hook_state)
             return reply
         if event == "pre":
-            _sync_workspace_delta(store, known_path, ws, None, "external")
-            _ensure_session_txn(store, txn_id, ws)
+            _sync_workspace_delta(store, sub, repo, known_path, ws, None, "external")
+            _ensure_session_txn(store, sub, txn_id, ws)
             return {}
         if event == "post":
             return _hook_post(
-                store, repo, known_path, ws, txn_id, payload, hook_state, state_path, product
+                store,
+                sub,
+                repo,
+                known_path,
+                ws,
+                hook_cwd,
+                txn_id,
+                payload,
+                hook_state,
+                state_path,
+                product,
             )
         if event == "stop":
             return _hook_stop(
-                store, repo, known_path, ws, txn_id, hook_state, state_path, max_blocks
+                store, sub, repo, known_path, ws, txn_id, hook_state, state_path, max_blocks
             )
         if event == "end":
             row = store.conn.execute("SELECT state FROM txn WHERE id=?", (txn_id,)).fetchone()
             if row is not None and str(row["state"]) in ("ACTIVE", "REPAIR"):
-                _sync_workspace_delta(store, known_path, ws, txn_id, txn_id)
+                _sync_workspace_delta(store, sub, repo, known_path, ws, None, "external")
                 reason_tag = str(payload.get("reason") or "session_end")
                 with store.tx() as conn:
                     conn.execute("UPDATE txn SET state='PAUSED' WHERE id=?", (txn_id,))
@@ -630,16 +737,23 @@ def handle_hook(
                         "INSERT INTO event_log(agent, txn, kind, detail) VALUES (?,?,?,?)",
                         (txn_id, txn_id, "pause", f"paused ({reason_tag})"),
                     )
+                hook_state["blocks"] = 0
+                _save_json_atomic(state_path, hook_state)
             _checkpoint_sqlite_passive(store)
             return {}
         return {}
 
 
 # ------------------------------------------------------------------ Status & GC
-def _sqlite_disk_stats(db_path: str, root: str) -> dict[str, int]:
+def _sqlite_disk_stats(
+    db_path: str,
+    root: str,
+    substrate: WorkspaceSubstrate | None = None,
+) -> dict[str, int]:
     main_b = os.path.getsize(db_path) if os.path.isfile(db_path) else 0
     wal_b = os.path.getsize(db_path + "-wal") if os.path.isfile(db_path + "-wal") else 0
     shm_b = os.path.getsize(db_path + "-shm") if os.path.isfile(db_path + "-shm") else 0
+    blobs_b = substrate.blobs_disk_bytes() if isinstance(substrate, FilesystemSubstrate) else 0
     archive_b = sum(
         os.path.getsize(p)
         for p in glob.glob(os.path.join(root, "gc", "event_log-*.jsonl"))
@@ -649,7 +763,8 @@ def _sqlite_disk_stats(db_path: str, root: str) -> dict[str, int]:
         "db_bytes": main_b,
         "wal_bytes": wal_b,
         "shm_bytes": shm_b,
-        "total_bytes": main_b + wal_b + shm_b,
+        "blobs_bytes": blobs_b,
+        "total_bytes": main_b + wal_b + shm_b + blobs_b,
         "archive_bytes": archive_b,
     }
 
@@ -711,6 +826,12 @@ def inspect_status(target: TargetEnv) -> dict[str, Any]:
             for r in conn.execute("SELECT state, COUNT(*) AS n FROM txn GROUP BY state").fetchall()
         }
         reads_map = _grouped_paths(conn, "read_set")
+        proj_map = _grouped_paths(conn, "projection_read")
+        for tid_k, ppaths in proj_map.items():
+            existing = reads_map.setdefault(tid_k, [])
+            for pp in ppaths:
+                if pp not in existing:
+                    existing.append(pp)
         writes_map = _grouped_paths(conn, "write_set")
         undeliv_map = _undelivered_by_txn(conn)
 
@@ -757,15 +878,36 @@ def inspect_status(target: TargetEnv) -> dict[str, Any]:
             if active_cnt > 0
             else (f"PAUSED ({paused_cnt} resumable)" if paused_cnt > 0 else "IDLE")
         )
-        disk = (
-            {"backend": "postgresql", "total_bytes": 0}
-            if is_postgres(target.db_url)
-            else {"backend": "sqlite", **_sqlite_disk_stats(target.db_url, target.root)}
+        blobs_b = (
+            target.substrate.blobs_disk_bytes()
+            if isinstance(target.substrate, FilesystemSubstrate)
+            else 0
         )
+        disk = (
+            {"backend": "postgresql", "blobs_bytes": blobs_b, "total_bytes": blobs_b}
+            if is_postgres(target.db_url)
+            else {
+                "backend": "sqlite",
+                **_sqlite_disk_stats(target.db_url, target.root, target.substrate),
+            }
+        )
+        substrate_kind = (
+            target.substrate.kind
+            if target.substrate is not None
+            else ("git" if target.git_dir else "unknown")
+        )
+        reclaimable_rows = _reclaimable_count(conn, FINISHED_STATES)
+        reclaimable_blobs = 0
+        if target.substrate is not None and target.substrate.kind != "git":
+            live_oids = _collect_live_oids(
+                conn, target.root, ("ACTIVE", "REPAIR", "PAUSED", "NOTE")
+            )
+            reclaimable_blobs = target.substrate.gc_blobs(live_oids, dry_run=True).deleted_blobs
         return {
             "root": target.root,
             "db_url": target.db_url,
             "workspace": target.workspace,
+            "substrate": substrate_kind,
             "engine_status": engine_mode,
             "disk": disk,
             "tables": table_counts,
@@ -773,7 +915,8 @@ def inspect_status(target: TargetEnv) -> dict[str, Any]:
             "pending_notifications": sum(undeliv_map.values()),
             "sessions": sessions,
             "notes": notes,
-            "reclaimable_rows": _reclaimable_count(conn, FINISHED_STATES),
+            "reclaimable_rows": reclaimable_rows,
+            "reclaimable_blobs": reclaimable_blobs,
         }
 
 
@@ -782,17 +925,25 @@ def render_status(info: Mapping[str, Any]) -> str:
     lines = [f"rtxn status: {info['engine_status']}", f"  Store:     {info['db_url']}"]
     if info.get("workspace"):
         lines.append(f"  Workspace: {info['workspace']}")
+    if info.get("substrate"):
+        lines.append(f"  Substrate: {info['substrate']}")
     if disk["backend"] == "sqlite":
+        blobs_note = (
+            f", blobs {_fmt_bytes(disk.get('blobs_bytes', 0))}"
+            if disk.get("blobs_bytes", 0) > 0
+            else ""
+        )
         lines.append(
             f"  Disk size: {_fmt_bytes(disk['total_bytes'])} "
-            f"(db {_fmt_bytes(disk['db_bytes'])}, wal {_fmt_bytes(disk['wal_bytes'])}, "
-            f"archived logs {_fmt_bytes(disk['archive_bytes'])})"
+            f"(db {_fmt_bytes(disk['db_bytes'])}, wal {_fmt_bytes(disk['wal_bytes'])}"
+            f"{blobs_note}, archived logs {_fmt_bytes(disk['archive_bytes'])})"
         )
     st_parts = ", ".join(f"{k}={v}" for k, v in sorted(info["txn_states"].items())) or "empty"
     lines.append(f"  Txns:      {info['tables']['txn']} total ({st_parts})")
     row_cols = (
         "read_set",
         "predicate_read",
+        "projection_read",
         "write_set",
         "notification",
         "publication",
@@ -819,11 +970,12 @@ def render_status(info: Mapping[str, Any]) -> str:
                 f"{n['deps']} source file(s) pinned"
             )
     rec = int(info["reclaimable_rows"])
-    lines.append(
-        f"  GC ready:  {rec} dead row(s) reclaimable -> run `rtxn gc`"
-        if rec > 0
-        else "  GC ready:  0 dead rows (clean)"
-    )
+    rec_blobs = int(info.get("reclaimable_blobs", 0))
+    if rec > 0 or rec_blobs > 0:
+        blob_tail = f", {rec_blobs} blob(s)" if rec_blobs > 0 else ""
+        lines.append(f"  GC ready:  {rec} dead row(s){blob_tail} reclaimable -> run `rtxn gc`")
+    else:
+        lines.append("  GC ready:  0 dead rows (clean)")
     return "\n".join(lines)
 
 
@@ -862,6 +1014,46 @@ def _archive_dead_logs(conn: Any, root: str, states: Sequence[str]) -> tuple[str
         raise
 
 
+def _collect_live_oids(conn: Any, root: str, surviving_states: Sequence[str]) -> set[str]:
+    live: set[str] = set()
+    all_known = _load_json(os.path.join(root, KNOWN_FILE), {})
+    if isinstance(all_known, dict):
+        for mapping in all_known.values():
+            if isinstance(mapping, dict):
+                live.update(str(v) for v in mapping.values() if v and v != NULL_OID)
+    shared_known = _load_json(os.path.join(root, "workspace.json"), {})
+    if isinstance(shared_known, dict):
+        live.update(str(v) for v in shared_known.values() if isinstance(v, str) and v != NULL_OID)
+    for row in conn.execute(
+        "SELECT old_oid, new_oid FROM publication WHERE state='VALIDATED'"
+    ).fetchall():
+        for val in (str(row[0]), str(row[1])):
+            if val and val != NULL_OID:
+                live.add(val)
+    if not surviving_states:
+        return live
+    marks = ",".join("?" * len(surviving_states))
+    sub = f"SELECT id FROM txn WHERE state IN ({marks})"
+    params = tuple(surviving_states)
+    for sql in (
+        f"SELECT snapshot FROM txn WHERE state IN ({marks})",
+        f"SELECT commit_oid FROM txn WHERE commit_oid IS NOT NULL AND state IN ({marks})",
+        f"SELECT blob FROM read_set WHERE txn IN ({sub})",
+        f"SELECT blob FROM projection_read WHERE txn IN ({sub})",
+        f"SELECT base_blob FROM write_set WHERE txn IN ({sub})",
+        f"SELECT new_blob FROM write_set WHERE txn IN ({sub})",
+        f"SELECT old_value FROM notification WHERE kind='file' AND txn IN ({sub})",
+        f"SELECT new_value FROM notification WHERE kind='file' AND txn IN ({sub})",
+        f"SELECT old_oid FROM publication WHERE txn IN ({sub})",
+        f"SELECT new_oid FROM publication WHERE txn IN ({sub})",
+    ):
+        for row in conn.execute(sql, params).fetchall():
+            val = str(row[0])
+            if val and val != NULL_OID:
+                live.add(val)
+    return live
+
+
 def _gc_hook_store(
     target: TargetEnv,
     dry_run: bool,
@@ -870,6 +1062,9 @@ def _gc_hook_store(
     vacuum: bool,
     before_b: int,
 ) -> str:
+    surviving_states: tuple[str, ...] = ("ACTIVE", "REPAIR", "NOTE") + (
+        () if include_paused else ("PAUSED",)
+    )
     with file_lock(_lock_path(target)), open_store(target.db_url) as store:
         conn = store.conn
         if conn.execute("SELECT COUNT(*) FROM publication WHERE state='VALIDATED'").fetchone()[0]:
@@ -904,6 +1099,9 @@ def _gc_hook_store(
                     ).fetchone()[0]
                 )
             )
+            if target.substrate is not None and target.substrate.kind != "git":
+                live_oids = _collect_live_oids(conn, target.root, surviving_states)
+                counts["blobs"] = target.substrate.gc_blobs(live_oids, dry_run=True).deleted_blobs
             parts = ", ".join(f"{k} {v}" for k, v in counts.items())
             return f"dry run: reclaimable rows: {parts} (current size {_fmt_bytes(before_b)})"
 
@@ -932,6 +1130,12 @@ def _gc_hook_store(
                 deleted["event_log"] += c.execute(
                     f"DELETE FROM event_log WHERE seq IN ({','.join('?' * len(chunk))})", chunk
                 ).rowcount
+        reclaimed_blob_b = 0
+        if target.substrate is not None and target.substrate.kind != "git":
+            live_oids = _collect_live_oids(conn, target.root, surviving_states)
+            bstats = target.substrate.gc_blobs(live_oids, dry_run=False)
+            deleted["blobs"] = bstats.deleted_blobs
+            reclaimed_blob_b = bstats.reclaimed_bytes
         if vacuum and not is_postgres(target.db_url):
             conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
             conn.execute("VACUUM")
@@ -941,8 +1145,10 @@ def _gc_hook_store(
         f"; archived log -> {archive_path}" if archive_path else ""
     )
     if vacuum and not is_postgres(target.db_url):
-        after_b = _sqlite_disk_stats(target.db_url, target.root)["total_bytes"]
+        after_b = _sqlite_disk_stats(target.db_url, target.root, target.substrate)["total_bytes"]
         summary += f"; disk {_fmt_bytes(before_b)} -> {_fmt_bytes(after_b)}"
+    elif reclaimed_blob_b > 0:
+        summary += f"; reclaimed blobs {_fmt_bytes(reclaimed_blob_b)}"
     return summary
 
 
@@ -956,7 +1162,7 @@ def run_gc_target(
     before_b = (
         0
         if is_postgres(target.db_url)
-        else _sqlite_disk_stats(target.db_url, target.root)["total_bytes"]
+        else _sqlite_disk_stats(target.db_url, target.root, target.substrate)["total_bytes"]
     )
     if not target.is_full_env:
         return _gc_hook_store(target, dry_run, include_paused, keep_log, vacuum, before_b)
@@ -1023,8 +1229,13 @@ def install_hooks(repo_dir: str | None, user_scope: bool, force: bool = False) -
         dest = os.path.join(copilot_home, "hooks", "rtxn.json")
     else:
         base = os.path.realpath(repo_dir or os.getcwd())
-        info = _git_info(base)
-        dest = os.path.join(info[0] if info else base, ".github", "hooks", "rtxn.json")
+        sub = detect_substrate(base)
+        ws_root = (
+            sub.workspace
+            if sub is not None and not is_uri_workspace(sub.workspace)
+            else base
+        )
+        dest = os.path.join(ws_root, ".github", "hooks", "rtxn.json")
 
     if os.path.exists(dest) and not force:
         raise FileExistsError(f"{dest} already exists (pass --force to overwrite)")
@@ -1087,12 +1298,12 @@ def _build_parser() -> argparse.ArgumentParser:
 
     p_status = sub.add_parser("status", help="Show database size, table counts, and sessions")
     p_status.add_argument("--root", default=None, help="Explicit rtxn environment directory")
-    p_status.add_argument("--cwd", default=None, help="Git repository directory")
+    p_status.add_argument("--cwd", default=None, help="Workspace directory or URI")
     p_status.add_argument("--json", action="store_true", help="Output machine-readable JSON")
 
     p_gc = sub.add_parser("gc", help="Garbage-collect finished txns and compact SQLite DB")
     p_gc.add_argument("--root", default=None, help="Explicit rtxn environment directory")
-    p_gc.add_argument("--cwd", default=None, help="Git repository directory")
+    p_gc.add_argument("--cwd", default=None, help="Workspace directory or URI")
     p_gc.add_argument("--dry-run", action="store_true", help="Report reclaimable rows only")
     p_gc.add_argument("--include-paused", action="store_true", help="Also retire PAUSED sessions")
     p_gc.add_argument("--keep-log", action="store_true", help="Keep event_log rows in the DB")
@@ -1126,15 +1337,15 @@ def _build_parser() -> argparse.ArgumentParser:
 
 def _log_hook_error(cwd_hint: str | None, tb: str) -> None:
     logger.debug("rtxn hook error: %s", tb)
-    target = resolve_target(cwd=cwd_hint, create=False)
-    if target is None:
-        return
     try:
+        target = resolve_target(cwd=cwd_hint, create=False)
+        if target is None:
+            return
         err_dir = os.path.join(target.root, "hooks")
         os.makedirs(err_dir, exist_ok=True)
         with open(os.path.join(err_dir, "errors.log"), "a", encoding="utf-8") as handle:
             handle.write(tb + "\n")
-    except OSError:
+    except Exception:
         pass
 
 
@@ -1149,6 +1360,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     if args.cmd == "hook":
         reply: dict[str, Any] = {}
+        payload: dict[str, Any] = {}
         try:
             raw = sys.stdin.read() if not sys.stdin.isatty() else ""
             parsed = json.loads(raw) if raw.strip() else {}
@@ -1161,7 +1373,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                 max_blocks=args.max_blocks,
             )
         except Exception:
-            _log_hook_error(args.cwd, traceback.format_exc())
+            cwd_hint = str(payload.get("cwd") or "") if payload else ""
+            _log_hook_error(cwd_hint or args.cwd, traceback.format_exc())
             reply = {}
         if reply:
             sys.stdout.write(json.dumps(reply, ensure_ascii=False))

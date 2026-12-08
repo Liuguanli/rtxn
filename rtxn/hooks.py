@@ -140,8 +140,37 @@ def relative(ws: str, value: Any) -> Optional[str]:
     return os.path.relpath(path, root).replace(os.sep, "/")
 
 
-def _strip_roots(ws: str, text: str) -> str:
-    for root in sorted({os.path.realpath(ws), os.path.abspath(ws)}, key=len, reverse=True):
+def _resolve_in_ws(
+    ws: str,
+    base_dir: str,
+    value: Any,
+    candidates: Set[str],
+) -> Optional[str]:
+    """Resolve ``value`` relative to ``base_dir`` first, falling back to ``ws`` root."""
+    if not isinstance(value, str) or not value.strip():
+        return None
+    ws_real = os.path.realpath(ws)
+    base_real = os.path.realpath(base_dir)
+    raw = value if os.path.isabs(value) else os.path.join(base_real, value)
+    rel = relative(ws_real, raw)
+    if rel is not None and (
+        rel in candidates or os.path.exists(os.path.join(ws_real, *rel.split("/")))
+    ):
+        return rel
+    if base_real != ws_real and not os.path.isabs(value):
+        fallback = relative(ws_real, value)
+        if fallback is not None and (
+            fallback in candidates or os.path.exists(os.path.join(ws_real, *fallback.split("/")))
+        ):
+            return fallback
+    return rel
+
+
+def _strip_roots(ws: str, text: str, cwd: Optional[str] = None) -> str:
+    roots = {os.path.realpath(ws), os.path.abspath(ws)}
+    if cwd:
+        roots.update({os.path.realpath(cwd), os.path.abspath(cwd)})
+    for root in sorted(roots, key=len, reverse=True):
         text = text.replace(root + "/", "")
     return text.replace("${PWD}/", "").replace("$PWD/", "")
 
@@ -150,15 +179,31 @@ def _word(name: str) -> "re.Pattern[str]":
     return re.compile(r"(?<![\w.\-/])(?:\./)?" + re.escape(name) + r"(?![\w\-/]|\.\w)")
 
 
-def mentioned(ws: str, text: str, candidates: Set[str]) -> Set[str]:
+def mentioned(
+    ws: str,
+    text: str,
+    candidates: Set[str],
+    cwd: Optional[str] = None,
+) -> Set[str]:
     """Candidate paths that ``text`` names, by path or by a unique base name."""
-    text = _strip_roots(ws, text)
+    base_dir = os.path.realpath(cwd) if cwd and os.path.isdir(cwd) else os.path.realpath(ws)
+    ws_real = os.path.realpath(ws)
+    found: Set[str] = set()
+    if base_dir != ws_real:
+        for tok in re.findall(r"[\w.\-/]+", text):
+            rel = _resolve_in_ws(ws_real, base_dir, tok, candidates)
+            if rel in candidates:
+                found.add(rel)
+    stripped = _strip_roots(ws, text, cwd=cwd)
     bases = Counter(posixpath.basename(p) for p in candidates)
-    found = set()
     for path in candidates:
         base = posixpath.basename(path)
         names = (path, base) if base != path and bases[base] == 1 else (path,)
-        if any(_word(name).search(text) for name in names):
+        if any(_word(name).search(stripped) for name in names):
+            if base_dir != ws_real and "/" not in path:
+                sub_rel = relative(ws_real, base_dir)
+                if sub_rel and f"{sub_rel}/{path}" in found:
+                    continue
             found.add(path)
     return found
 
@@ -178,10 +223,16 @@ def _script_reads(ws: str, command: str, named: Set[str], candidates: Set[str]) 
     return found
 
 
-def _paths_in_output(ws: str, text: str, candidates: Set[str]) -> Set[str]:
+def _paths_in_output(
+    ws: str,
+    text: str,
+    candidates: Set[str],
+    cwd: Optional[str] = None,
+) -> Set[str]:
+    base_dir = os.path.realpath(cwd) if cwd and os.path.isdir(cwd) else os.path.realpath(ws)
     found = set()
     for line in text.splitlines()[:2000]:
-        rel = relative(ws, line.split(":", 1)[0].strip())
+        rel = _resolve_in_ws(ws, base_dir, line.split(":", 1)[0].strip(), candidates)
         if rel in candidates:
             found.add(rel)
     return found
@@ -191,29 +242,42 @@ def _literal(pattern: Any) -> bool:
     return isinstance(pattern, str) and bool(pattern) and not _REGEX_META & set(pattern)
 
 
-def observed(ws: str, tool: str, args: Dict[str, Any], result: str,
-             candidates: Set[str]) -> Tuple[Set[str], List[str]]:
+def observed(
+    ws: str,
+    tool: str,
+    args: Dict[str, Any],
+    result: str,
+    candidates: Set[str],
+    cwd: Optional[str] = None,
+) -> Tuple[Set[str], List[str]]:
     """Paths a tool call read and literal patterns it searched for."""
+    base_dir = os.path.realpath(cwd) if cwd and os.path.isdir(cwd) else os.path.realpath(ws)
     paths: Set[str] = set()
     patterns: List[str] = []
     if tool in _FILE_TOOLS:
         for key in ("path", "file_path", "filePath"):
-            rel = relative(ws, args.get(key))
+            rel = _resolve_in_ws(ws, base_dir, args.get(key), candidates)
             if rel and not os.path.isdir(os.path.join(ws, rel)):
                 paths.add(rel)
     elif tool in _GREP_TOOLS:
         if _literal(args.get("pattern")) and not args.get("-i"):
             patterns.append(args["pattern"])
-        paths |= _paths_in_output(ws, result, candidates)
+        paths |= _paths_in_output(ws, result, candidates, cwd=base_dir)
     elif tool in _SHELL_TOOLS:
         command = _command(args)
-        named = mentioned(ws, command, candidates)
+        named = mentioned(ws, command, candidates, cwd=base_dir)
         paths |= named | _script_reads(ws, command, named, candidates)
         if _SEARCH_COMMAND.search(command):
-            paths |= _paths_in_output(ws, result, candidates)
+            paths |= _paths_in_output(ws, result, candidates, cwd=base_dir)
     for text in _strings(args):  # apply_patch and similar patch tools
-        paths |= {rel for rel in (relative(ws, m.strip()) for m in _PATCH_UPDATE.findall(text))
-                  if rel}
+        paths |= {
+            rel
+            for rel in (
+                _resolve_in_ws(ws, base_dir, m.strip(), candidates)
+                for m in _PATCH_UPDATE.findall(text)
+            )
+            if rel
+        }
     return paths, patterns
 
 

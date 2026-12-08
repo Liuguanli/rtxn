@@ -6,6 +6,9 @@ the PostgreSQL store also needs psycopg 3.
 
 ## Components
 
+* `cli.py` – unified `rtxn` command-line entrypoint (`status`, `gc`, `pause`, `resume`, `finish`, `install`, and passive Copilot/Codex lifecycle `hook` events), including `PAUSED` session preservation across `sessionEnd` / `sessionStart(source='resume')`.
+* `substrate.py` – pluggable `WorkspaceSubstrate` data-plane abstraction (`scan()`, `get_text()`, `gc_blobs()`): auto-selects `GitSubstrate` inside Git repositories/worktrees, falls back zero-pollution to `FilesystemSubstrate` (`~/.rtxn/workspaces/` with compressed content-addressed text snapshots and stat caching) on plain non-Git folders, and supports custom backends via `register_substrate_driver()`.
+* `projections.py` – deterministic sub-file projections (`py:<symbol>` AST slices and `csv:<key>` row slices) evaluating $\pi_i(v_i) = \pi_i(v_i')$ with conservative fallback to whole-file comparison.
 * `gateway.py` – the trusted tool gateway (begin/read/search/write/edit/notifications/refresh/commit/abort/status); records read, predicate and write sets; agents write only to private worktrees.
 * `mcp_server.py` – the MCP (stdio) front end of the gateway, one server process per agent; it answers both the legacy `initialize` handshake and 2026-07-28 requests with per-request `_meta`.
 * `hooks.py` – attaches an unmodified agent product (GitHub Copilot CLI or Codex) through its hooks instead of MCP: `start` (`sessionStart`) warns if a tracked repository note relies on files changed since the note was written; `post` (`postToolUse`) records the files each call read and the worktree's edits and delivers notifications; `stop` (`agentStop`) commits and blocks the stop unless the commit is published.

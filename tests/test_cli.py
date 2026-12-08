@@ -257,14 +257,22 @@ class RtxnCliLifecycleTests(unittest.TestCase):
                 self.assertEqual(rc2, 0)
 
         # Subprocess `python3 -m rtxn` entrypoint + malformed stdin hook fail-open
-        cp = subprocess.run(
-            [sys.executable, "-B", "-m", "rtxn", "hook", "start"],
-            input="null",
-            capture_output=True,
-            text=True,
-            timeout=15,
-        )
-        self.assertEqual(cp.returncode, 0)
+        repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        with tempfile.TemporaryDirectory() as rtxn_home:
+            sub_env = {
+                **os.environ,
+                "RTXN_HOME": rtxn_home,
+                "PYTHONPATH": repo_root,
+            }
+            cp = subprocess.run(
+                [sys.executable, "-B", "-m", "rtxn", "hook", "start"],
+                input="null",
+                capture_output=True,
+                text=True,
+                env=sub_env,
+                timeout=15,
+            )
+            self.assertEqual(cp.returncode, 0)
 
 
 if __name__ == "__main__":
