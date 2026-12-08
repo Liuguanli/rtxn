@@ -8,13 +8,16 @@ deleted. When a later publication replaces one of those versions, ``DependencyTr
 publish-time join inserts a ``notification`` row for the note, and the ``sessionStart``
 hook warns the next session with the diff.
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Iterable, List, Optional, Sequence, Tuple
 
+from .deps import decode_blob_bytes
 from .env import Environment
 from .gitstore import MAIN_REF, NULL_OID
+from .projections import evaluate_projection
 
 if TYPE_CHECKING:
     from .gateway import Delta
@@ -57,13 +60,43 @@ def is_note_id(holder: str) -> bool:
 
 
 def _delete_holder(conn: Any, holder: str) -> None:
-    for table in ("read_set", "predicate_read", "write_set", "notification"):
+    for table in ("read_set", "predicate_read", "projection_read", "write_set", "notification"):
         conn.execute(f"DELETE FROM {table} WHERE txn=?", (holder,))
     conn.execute("DELETE FROM txn WHERE id=?", (holder,))
 
 
-def _upsert_holder(conn: Any, env: Environment, path: str, snapshot: str, agent: str,
-                   reads: Iterable[str], predicates: Iterable[str] = ()) -> str:
+def _record_note_projection(
+    conn: Any, env: Environment, holder: str, snapshot: str, p_path: str, p_query: str
+) -> None:
+    blob = env.repo.blob_at(snapshot, p_path)
+    src = None if blob == NULL_OID else decode_blob_bytes(env.repo.cat_blobs([blob])[blob])
+    res = evaluate_projection(src, p_query) if src is not None else None
+    if res is None:
+        conn.execute("DELETE FROM projection_read WHERE txn=? AND path=?", (holder, p_path))
+        conn.execute(
+            "INSERT INTO read_set(txn, path, blob) VALUES (?, ?, ?) "
+            "ON CONFLICT(txn, path) DO UPDATE SET blob=excluded.blob",
+            (holder, p_path, blob),
+        )
+    else:
+        conn.execute(
+            "INSERT INTO projection_read(txn, path, query, blob, digest) "
+            "VALUES (?, ?, ?, ?, ?) ON CONFLICT(txn, path, query) "
+            "DO UPDATE SET blob=excluded.blob, digest=excluded.digest",
+            (holder, p_path, res.query, blob, res.digest),
+        )
+
+
+def _upsert_holder(
+    conn: Any,
+    env: Environment,
+    path: str,
+    snapshot: str,
+    agent: str,
+    reads: Iterable[str],
+    predicates: Iterable[str] = (),
+    projections: Iterable[Tuple[str, str]] = (),
+) -> str:
     holder = note_id(path)
     _delete_holder(conn, holder)
     conn.execute(
@@ -71,7 +104,8 @@ def _upsert_holder(conn: Any, env: Environment, path: str, snapshot: str, agent:
         "VALUES (?, ?, 'note', ?, 'NOTE', '', ?)",
         (holder, agent, snapshot, snapshot),
     )
-    for rel in sorted({p for p in reads if p and p != path}):
+    whole_set = {p for p in reads if p and p != path}
+    for rel in sorted(whole_set):
         conn.execute(
             "INSERT INTO read_set(txn, path, blob) VALUES (?, ?, ?)",
             (holder, rel, env.repo.blob_at(snapshot, rel)),
@@ -82,19 +116,32 @@ def _upsert_holder(conn: Any, env: Environment, path: str, snapshot: str, agent:
             "INSERT INTO predicate_read(txn, pattern, result) VALUES (?, ?, ?)",
             (holder, pattern, result),
         )
+    for p_path, p_query in sorted({(p, q) for p, q in projections if p and p != path}):
+        if p_path not in whole_set:
+            _record_note_projection(conn, env, holder, snapshot, p_path, p_query)
     return holder
 
 
-def _merge_holder(conn: Any, env: Environment, path: str, snapshot: str, agent: str,
-                  reads: Iterable[str], predicates: Iterable[str] = ()) -> str:
+def _merge_holder(
+    conn: Any,
+    env: Environment,
+    path: str,
+    snapshot: str,
+    agent: str,
+    reads: Iterable[str],
+    predicates: Iterable[str] = (),
+    projections: Iterable[Tuple[str, str]] = (),
+) -> str:
     """Merge newly observed reads into an existing note holder without clearing
     unresolved stale notifications on sources the editor did not reread."""
     holder = note_id(path)
     exists = conn.execute("SELECT 1 FROM txn WHERE id=?", (holder,)).fetchone() is not None
     if not exists:
-        return _upsert_holder(conn, env, path, snapshot, agent, reads, predicates)
-    for rel in sorted({p for p in reads if p and p != path}):
+        return _upsert_holder(conn, env, path, snapshot, agent, reads, predicates, projections)
+    whole_set = {p for p in reads if p and p != path}
+    for rel in sorted(whole_set):
         conn.execute("DELETE FROM read_set WHERE txn=? AND path=?", (holder, rel))
+        conn.execute("DELETE FROM projection_read WHERE txn=? AND path=?", (holder, rel))
         conn.execute(
             "INSERT INTO read_set(txn, path, blob) VALUES (?, ?, ?)",
             (holder, rel, env.repo.blob_at(snapshot, rel)),
@@ -114,6 +161,13 @@ def _merge_holder(conn: Any, env: Environment, path: str, snapshot: str, agent: 
             "DELETE FROM notification WHERE txn=? AND kind='search' AND target=?",
             (holder, pattern),
         )
+    for p_path, p_query in sorted({(p, q) for p, q in projections if p and p != path}):
+        if p_path not in whole_set:
+            _record_note_projection(conn, env, holder, snapshot, p_path, p_query)
+            conn.execute(
+                "DELETE FROM notification WHERE txn=? AND kind='file' AND target=?",
+                (holder, p_path),
+            )
     if not env.tracker.stale(conn, holder, snapshot):
         conn.execute(
             "UPDATE txn SET snapshot=?, commit_oid=? WHERE id=?",
@@ -127,9 +181,14 @@ def _merge_holder(conn: Any, env: Environment, path: str, snapshot: str, agent: 
     return holder
 
 
-def record_note(env: Environment, path: str, reads: Iterable[str],
-                predicates: Iterable[str] = (), snapshot: Optional[str] = None,
-                agent: str = "note") -> str:
+def record_note(
+    env: Environment,
+    path: str,
+    reads: Iterable[str],
+    predicates: Iterable[str] = (),
+    snapshot: Optional[str] = None,
+    agent: str = "note",
+) -> str:
     """Register or refresh ``path`` as a persistent note holder at ``snapshot``."""
     snap = snapshot or env.repo.resolve(MAIN_REF)
     env.labels.sync(env.repo)
@@ -143,22 +202,31 @@ def remove_note(env: Environment, path: str) -> None:
         _delete_holder(conn, note_id(path))
 
 
-def sync_published_notes(conn: Any, env: Environment, pub_txn: str,
-                         old_oid: str, new_oid: str) -> List[str]:
+def sync_published_notes(
+    conn: Any, env: Environment, pub_txn: str, old_oid: str, new_oid: str
+) -> List[str]:
     """Update or remove note holders touched by a newly published commit."""
     changed = env.repo.changed(old_oid, new_oid)
     if not changed:
         return []
     read_paths = [
-        r[0] for r in conn.execute(
-            "SELECT path FROM read_set WHERE txn=? UNION "
-            "SELECT path FROM write_set WHERE txn=?",
+        r[0]
+        for r in conn.execute(
+            "SELECT path FROM read_set WHERE txn=? UNION SELECT path FROM write_set WHERE txn=?",
             (pub_txn, pub_txn),
         ).fetchall()
     ]
     predicates = [
-        r[0] for r in conn.execute(
+        r[0]
+        for r in conn.execute(
             "SELECT pattern FROM predicate_read WHERE txn=?", (pub_txn,)
+        ).fetchall()
+    ]
+    projections = [
+        (r[0], r[1])
+        for r in conn.execute(
+            "SELECT path, query FROM projection_read WHERE txn=?",
+            (pub_txn,),
         ).fetchall()
     ]
     touched: List[str] = []
@@ -172,7 +240,7 @@ def sync_published_notes(conn: Any, env: Environment, pub_txn: str,
         if new_blob == NULL_OID:
             _delete_holder(conn, holder)
         else:
-            _merge_holder(conn, env, path, new_oid, "note", read_paths, predicates)
+            _merge_holder(conn, env, path, new_oid, "note", read_paths, predicates, projections)
         touched.append(path)
     return touched
 
@@ -184,9 +252,7 @@ def stale_notes(env: Environment) -> List[StaleNote]:
     env.labels.sync(env.repo)
     main = env.repo.resolve(MAIN_REF)
     conn = env.store.conn
-    holders = conn.execute(
-        "SELECT id, snapshot FROM txn WHERE state='NOTE' ORDER BY id"
-    ).fetchall()
+    holders = conn.execute("SELECT id, snapshot FROM txn WHERE state='NOTE' ORDER BY id").fetchall()
     out: List[StaleNote] = []
     for row in holders:
         holder, snap = row["id"], row["snapshot"]
@@ -210,7 +276,7 @@ def stale_notes(env: Environment) -> List[StaleNote]:
             else:
                 headline, diff = _search_delta(dep.old_value, dep.new_value)
             deltas.append(Delta(nid, dep.kind, dep.target, cause, headline, diff))
-        path = holder[len(NOTE_PREFIX):]
+        path = holder[len(NOTE_PREFIX) :]
         out.append(StaleNote(path, env.labels.name(snap), tuple(deltas)))
     return out
 

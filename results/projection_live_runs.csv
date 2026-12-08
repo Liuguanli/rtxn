@@ -1,0 +1,7 @@
+run,pair,mode,rep,correct,b_notified,b_calls,b_tokens,b_credits,a_credits,b_active_s,wall_s
+dep-proj-r1,dep,projection,1,1,1,15,58369,3.104,1.928,36.86,57.36
+dep-proj-r2,dep,projection,2,1,1,9,44007,2.063,2.018,22.55,45.64
+dep-proj-r3,dep,projection,3,1,1,8,37065,1.8,1.922,17.47,36.38
+unrelated-proj-r1,unrelated,projection,1,1,0,5,20246,1.252,1.073,11.74,25.47
+unrelated-proj-r2,unrelated,projection,2,1,0,5,20417,1.334,1.112,11.82,25.49
+unrelated-proj-r3,unrelated,projection,3,1,0,5,20280,1.285,1.164,11.26,25.06

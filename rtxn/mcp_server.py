@@ -7,6 +7,7 @@ handshake and modern requests that carry per-request ``_meta`` (2026-07-28).
 
     python3 -m rtxn.mcp_server --root ENV --agent B --task b [--mode reactive]
 """
+
 from __future__ import annotations
 
 import argparse
@@ -30,15 +31,17 @@ LEGACY_VERSIONS = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")
 _VERSION = "io.modelcontextprotocol/protocolVersion"
 _CLIENT_CAPS = "io.modelcontextprotocol/clientCapabilities"
 _SERVER_INFO = "io.modelcontextprotocol/serverInfo"
-_ACCEPTANCE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-                           "example", "acceptance")
+_ACCEPTANCE = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "example", "acceptance"
+)
 
 INSTRUCTIONS = (
     "Shared-repository transactions. Call begin once per task, then use read/search to "
     "inspect and write/edit to change files; changes stay tentative until commit, the only "
     "way to publish. If a result reports pending notifications or commit returns STALE, "
     "call notifications, then refresh, repair only the affected parts, and commit again. "
-    "Tests are protected: fix the code, not the tests.")
+    "Tests are protected: fix the code, not the tests."
+)
 
 _HINTS = {
     "STALE": "call notifications, then refresh, repair the affected parts, and commit again",
@@ -47,7 +50,7 @@ _HINTS = {
     "CONFLICT": "resolve the conflict markers with edit, then commit again",
     "RETRY_LATER": "main kept moving; commit again",
     "PAUSED": "publication is paused until the operator recovers the coordinator; keep "
-              "your work and commit again later",
+    "your work and commit again later",
 }
 
 
@@ -66,36 +69,76 @@ class Tool:
     name: str
     description: str
     params: Tuple[Tuple[str, str], ...] = ()
+    optional: Tuple[Tuple[str, str], ...] = ()
 
     def spec(self) -> Dict[str, Any]:
-        return {"name": self.name, "description": self.description, "inputSchema": {
-            "type": "object", "additionalProperties": False,
-            "properties": {p: {"type": "string", "description": d} for p, d in self.params},
-            "required": [p for p, _ in self.params]}}
+        all_params = self.params + self.optional
+        return {
+            "name": self.name,
+            "description": self.description,
+            "inputSchema": {
+                "type": "object",
+                "additionalProperties": False,
+                "properties": {p: {"type": "string", "description": d} for p, d in all_params},
+                "required": [p for p, _ in self.params],
+            },
+        }
 
 
 TOOLS = (
-    Tool("begin", "Start a transaction on the latest published snapshot of the shared "
-                  "repository. Call once per task, before any other tool."),
-    Tool("read", "Read a file at your snapshot (or your own tentative version). The "
-                 "gateway records which version you observed.",
-         (("path", "repository-relative path, e.g. src/users.py"),)),
-    Tool("search", "List the files that contain a literal string at your snapshot. The "
-                   "result set is recorded as a dependency.",
-         (("needle", "literal text to search for"),)),
-    Tool("write", "Create or replace a file in your private tentative workspace.",
-         (("path", "repository-relative path"), ("content", "complete new file content"))),
-    Tool("edit", "Replace the unique occurrence of `old` with `new` in a file.",
-         (("path", "repository-relative path"), ("old", "exact text to replace"),
-          ("new", "replacement text"))),
-    Tool("notifications", "Show what changed, with diffs, in dependencies you observed "
-                          "since your snapshot (published by other agents)."),
-    Tool("refresh", "Move your transaction to the latest snapshot: deliver pending changes "
-                    "and rebase your tentative writes."),
-    Tool("commit", "Ask the coordinator to validate and publish your transaction. This is "
-                   "the only way to change the shared branch."),
-    Tool("abort", "Abandon your transaction: tentative writes are discarded and nothing is "
-                  "published. Call begin to start over."),
+    Tool(
+        "begin",
+        "Start a transaction on the latest published snapshot of the shared "
+        "repository. Call once per task, before any other tool.",
+    ),
+    Tool(
+        "read",
+        "Read a file at your snapshot (or your own tentative version). Pass "
+        "optional `projection` (`py:<symbol>` or `csv:<key>`) when you only "
+        "depend on a specific Python definition/class or CSV key row.",
+        (("path", "repository-relative path, e.g. src/users.py"),),
+        (("projection", "optional sub-file projection: py:<symbol> or csv:<key>"),),
+    ),
+    Tool(
+        "search",
+        "List the files that contain a literal string at your snapshot. The "
+        "result set is recorded as a dependency.",
+        (("needle", "literal text to search for"),),
+    ),
+    Tool(
+        "write",
+        "Create or replace a file in your private tentative workspace.",
+        (("path", "repository-relative path"), ("content", "complete new file content")),
+    ),
+    Tool(
+        "edit",
+        "Replace the unique occurrence of `old` with `new` in a file.",
+        (
+            ("path", "repository-relative path"),
+            ("old", "exact text to replace"),
+            ("new", "replacement text"),
+        ),
+    ),
+    Tool(
+        "notifications",
+        "Show what changed, with diffs, in dependencies you observed "
+        "since your snapshot (published by other agents).",
+    ),
+    Tool(
+        "refresh",
+        "Move your transaction to the latest snapshot: deliver pending changes "
+        "and rebase your tentative writes.",
+    ),
+    Tool(
+        "commit",
+        "Ask the coordinator to validate and publish your transaction. This is "
+        "the only way to change the shared branch.",
+    ),
+    Tool(
+        "abort",
+        "Abandon your transaction: tentative writes are discarded and nothing is "
+        "published. Call begin to start over.",
+    ),
     Tool("status", "Show your transaction, its snapshot, and your tentative writes."),
 )
 
@@ -112,11 +155,14 @@ class Server:
         self.session = session
         self.task = task
         self._tools: Dict[str, Tuple[Tool, Callable[..., Tuple[str, bool]]]] = {
-            t.name: (t, getattr(self, f"_tool_{t.name}")) for t in TOOLS}
+            t.name: (t, getattr(self, f"_tool_{t.name}")) for t in TOOLS
+        }
         self._methods: Dict[str, Callable[[Dict[str, Any]], Dict[str, Any]]] = {
-            "server/discover": self._discover, "ping": lambda _: {},
+            "server/discover": self._discover,
+            "ping": lambda _: {},
             "tools/list": lambda _: {"tools": [t.spec() for t in TOOLS]},
-            "tools/call": self._call}
+            "tools/call": self._call,
+        }
 
     # ----------------------------------------------------------- JSON-RPC
     def handle(self, line: str) -> Optional[Dict[str, Any]]:
@@ -143,16 +189,23 @@ class Server:
     def _dispatch(self, method: str, params: Dict[str, Any]) -> Dict[str, Any]:
         if method == "initialize":  # legacy era: a handshake scoped to this process
             requested = params.get("protocolVersion")
-            return {"protocolVersion": requested if requested in LEGACY_VERSIONS
-                    else LEGACY_VERSIONS[0], "capabilities": {"tools": {}},
-                    "serverInfo": SERVER_INFO, "instructions": INSTRUCTIONS}
+            return {
+                "protocolVersion": requested
+                if requested in LEGACY_VERSIONS
+                else LEGACY_VERSIONS[0],
+                "capabilities": {"tools": {}},
+                "serverInfo": SERVER_INFO,
+                "instructions": INSTRUCTIONS,
+            }
         meta = params.get("_meta") or {}
         modern = isinstance(meta, dict) and _VERSION in meta
         if modern and meta[_VERSION] not in MODERN_VERSIONS:
-            raise RpcError(-32022, "Unsupported protocol version",
-                           {"supported": list(MODERN_VERSIONS), "requested": meta[_VERSION]})
-        if (modern and _CLIENT_CAPS not in meta) or (method == "server/discover"
-                                                     and not modern):
+            raise RpcError(
+                -32022,
+                "Unsupported protocol version",
+                {"supported": list(MODERN_VERSIONS), "requested": meta[_VERSION]},
+            )
+        if (modern and _CLIENT_CAPS not in meta) or (method == "server/discover" and not modern):
             raise RpcError(-32602, "missing required _meta protocol fields")
         handler = self._methods.get(method)
         if handler is None:
@@ -164,26 +217,38 @@ class Server:
         return result
 
     def _discover(self, _: Dict[str, Any]) -> Dict[str, Any]:
-        return {"supportedVersions": list(MODERN_VERSIONS), "capabilities": {"tools": {}},
-                "instructions": INSTRUCTIONS}
+        return {
+            "supportedVersions": list(MODERN_VERSIONS),
+            "capabilities": {"tools": {}},
+            "instructions": INSTRUCTIONS,
+        }
 
     def _call(self, params: Dict[str, Any]) -> Dict[str, Any]:
         name, args = params.get("name"), params.get("arguments") or {}
         if not isinstance(name, str) or name not in self._tools:
             raise RpcError(-32602, f"Unknown tool: {name}")
         tool, run = self._tools[name]
-        expected = {p for p, _ in tool.params}
-        if not isinstance(args, dict) or set(args) != expected \
-                or not all(isinstance(v, str) for v in args.values()):
-            text, failed = f"{name} expects string arguments {sorted(expected)}", True
+        required = {p for p, _ in tool.params}
+        allowed = required | {p for p, _ in tool.optional}
+        if (
+            not isinstance(args, dict)
+            or not (required <= set(args) <= allowed)
+            or not all(isinstance(v, str) for v in args.values())
+        ):
+            text, failed = f"{name} expects string arguments {sorted(required)}", True
         else:
             self.env.labels.sync(self.env.repo)
             text, failed = self._run(run, args)
         content = [{"type": "text", "text": text}]
         pending = self.session.pending()
         if pending:
-            content.append({"type": "text", "text": f"[rtxn] {pending} pending "
-                            "notification(s): call notifications, then refresh"})
+            content.append(
+                {
+                    "type": "text",
+                    "text": f"[rtxn] {pending} pending "
+                    "notification(s): call notifications, then refresh",
+                }
+            )
         return {"content": content, "isError": failed}
 
     @staticmethod
@@ -193,19 +258,23 @@ class Server:
         except ProtocolError as exc:
             return f"DENIED: {exc}", True
         except FileNotFoundError as exc:
-            return (f"{exc.args[0]} is absent at your snapshot "
-                    "(the absence is recorded as a dependency)"), True
+            return (
+                f"{exc.args[0]} is absent at your snapshot "
+                "(the absence is recorded as a dependency)"
+            ), True
         except ValueError as exc:
             return str(exc), True
 
     # -------------------------------------------------------------- tools
     def _tool_begin(self) -> Tuple[str, bool]:
         txn = self.session.begin(self.task)
-        return (f"{txn} started; private workspace {self.session.workspace} "
-                "(a view for running code; only write/edit + commit publish)"), False
+        return (
+            f"{txn} started; private workspace {self.session.workspace} "
+            "(a view for running code; only write/edit + commit publish)"
+        ), False
 
-    def _tool_read(self, path: str) -> Tuple[str, bool]:
-        return self.session.read(path), False
+    def _tool_read(self, path: str, projection: Optional[str] = None) -> Tuple[str, bool]:
+        return self.session.read(path, projection=projection or None), False
 
     def _tool_search(self, needle: str) -> Tuple[str, bool]:
         return "\n".join(self.session.search(needle)) or "no matches", False
@@ -228,8 +297,7 @@ class Server:
     def _tool_commit(self) -> Tuple[str, bool]:
         outcome = self.session.commit()
         hint = _HINTS.get(outcome.status)
-        return outcome.render() + (f"\nnext: {hint}" if hint else ""), \
-            outcome.status != "PUBLISHED"
+        return outcome.render() + (f"\nnext: {hint}" if hint else ""), outcome.status != "PUBLISHED"
 
     def _tool_abort(self) -> Tuple[str, bool]:
         return f"{self.session.abort()} aborted; call begin to start over", False
@@ -249,7 +317,9 @@ def open_session(env: Environment, mode: str, agent: str) -> Session:
     """Attach to the agent's open transaction, if any (e.g. after a client restart)."""
     row = env.store.conn.execute(
         "SELECT id FROM txn WHERE agent=? AND state IN ('ACTIVE','REPAIR') "
-        "ORDER BY LENGTH(id) DESC, id DESC LIMIT 1", (agent,)).fetchone()
+        "ORDER BY LENGTH(id) DESC, id DESC LIMIT 1",
+        (agent,),
+    ).fetchone()
     return Session(env, Coordinator(env, mode), agent, row["id"] if row else None)
 
 

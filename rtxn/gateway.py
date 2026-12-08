@@ -3,6 +3,7 @@
 Each public method is one agent-facing tool (it could be exposed unchanged as an
 MCP tool). The gateway, not the agent, records reads, predicate reads and writes.
 """
+
 from __future__ import annotations
 
 import difflib
@@ -10,16 +11,17 @@ import fnmatch
 import os
 import posixpath
 from dataclasses import dataclass
-from typing import List, Optional, Tuple
+from typing import Any, List, Optional, Tuple
 
 from .coordinator import CommitOutcome, Coordinator
+from .deps import decode_blob_bytes
 from .env import Environment
 from .gitstore import MAIN_REF, NULL_OID, git
+from .projections import evaluate_projection
 
 # Paths that agents may read but never write (visible tests, validator inputs,
 # Git metadata, and Python start-up hooks that could subvert the validator).
-PROTECTED = ("tests/*", "_acceptance/*", ".git*", "*.pth",
-             "sitecustomize.py", "usercustomize.py")
+PROTECTED = ("tests/*", "_acceptance/*", ".git*", "*.pth", "sitecustomize.py", "usercustomize.py")
 WRITABLE_EXCEPTIONS = frozenset({".github/copilot-instructions.md"})
 
 
@@ -32,9 +34,9 @@ class Delta:
     """What changed in one observed dependency (delivered to the agent)."""
 
     notification_id: int
-    kind: str       # 'file' or 'search'
+    kind: str  # 'file' or 'search'
     target: str
-    cause: str      # snapshot label that changed the dependency
+    cause: str  # snapshot label that changed the dependency
     headline: str
     diff: str
 
@@ -60,11 +62,20 @@ def _lines(text: str) -> int:
 
 
 def _path_problem(path: str, write: bool) -> Optional[str]:
-    if not path or posixpath.isabs(path) or posixpath.normpath(path) != path \
-            or path.split("/")[0] == "..":
+    if (
+        not path
+        or path == "."
+        or "\x00" in path
+        or "\\" in path
+        or posixpath.isabs(path)
+        or posixpath.normpath(path) != path
+        or path.split("/")[0] == ".."
+    ):
         return "path must be relative and normalized"
-    if write and path not in WRITABLE_EXCEPTIONS and any(
-        fnmatch.fnmatch(path, pattern) for pattern in PROTECTED
+    if (
+        write
+        and path not in WRITABLE_EXCEPTIONS
+        and any(fnmatch.fnmatch(path, pattern) for pattern in PROTECTED)
     ):
         return "protected path"
     return None
@@ -72,8 +83,11 @@ def _path_problem(path: str, write: bool) -> Optional[str]:
 
 def _file_delta(old: str, new: str, target: str) -> Tuple[str, str]:
     """Unified diff plus a one-line headline naming changed function signatures."""
-    diff = "".join(difflib.unified_diff(old.splitlines(True), new.splitlines(True),
-                                        f"a/{target}", f"b/{target}"))
+    diff = "".join(
+        difflib.unified_diff(
+            old.splitlines(True), new.splitlines(True), f"a/{target}", f"b/{target}"
+        )
+    )
     body = [ln for ln in diff.splitlines()[2:] if ln[:1] in "+-"]
     removed = [ln[5:].rstrip(":") for ln in body if ln.startswith("-def ")]
     added = [ln[5:].rstrip(":") for ln in body if ln.startswith("+def ")]
@@ -98,8 +112,9 @@ def _search_delta(old: str, new: str) -> Tuple[str, str]:
 class Session:
     """One agent's connection to the gateway."""
 
-    def __init__(self, env: Environment, coordinator: Coordinator, agent: str,
-                 txn: Optional[str] = None) -> None:
+    def __init__(
+        self, env: Environment, coordinator: Coordinator, agent: str, txn: Optional[str] = None
+    ) -> None:
         self.env = env
         self.coordinator = coordinator
         self.agent = agent
@@ -137,15 +152,17 @@ class Session:
             # Snapshot and registration are atomic with respect to publications: a commit
             # published after this point sees the transaction when it notifies dependents.
             main = env.repo.resolve(MAIN_REF)
-            n = c.execute("SELECT COUNT(*) FROM txn WHERE agent=?",
-                          (self.agent,)).fetchone()[0] + 1
+            n = c.execute("SELECT COUNT(*) FROM txn WHERE agent=?", (self.agent,)).fetchone()[0] + 1
             # <agent><n> can repeat across agents whose names end in digits (a1+11, a11+1)
             while c.execute("SELECT 1 FROM txn WHERE id=?", (f"{self.agent}{n}",)).fetchone():
                 n += 1
             txn = f"{self.agent}{n}"
             workspace = workspace or os.path.join(env.ws_root, txn)
-            c.execute("INSERT INTO txn(id, agent, task, snapshot, state, workspace) "
-                      "VALUES (?,?,?,?, 'ACTIVE', ?)", (txn, self.agent, task, main, workspace))
+            c.execute(
+                "INSERT INTO txn(id, agent, task, snapshot, state, workspace) "
+                "VALUES (?,?,?,?, 'ACTIVE', ?)",
+                (txn, self.agent, task, main, workspace),
+            )
         if reuse:
             git(["checkout", "-q", "--detach", "--force", main], cwd=workspace)
             git(["clean", "-q", "-fd"], cwd=workspace)  # ignored files are kept
@@ -155,20 +172,42 @@ class Session:
         self._record(f"begin(task={task})", f"{txn} @ {env.labels.name(main)}")
         return txn
 
-    def read(self, path: str) -> str:
-        self._admit(f"read({path})", path, write=False)
+    def read(self, path: str, projection: Optional[str] = None) -> str:
+        call = f"read({path})" if not projection else f"read({path}, {projection})"
+        self._admit(call, path, write=False)
         own = self._own_blob(path)
         if own is not None:
-            content = self.env.repo.get_blob(own)
-            self._record(f"read({path})", f"own tentative version, {_lines(content)} lines")
-            return content
-        content = self._snapshot_read(path)
+            own_text = self.env.repo.get_blob(own)
+            if projection:
+                try:
+                    proj = evaluate_projection(own_text, projection)
+                except ValueError as exc:
+                    self._record(call, f"FAILED ({exc})")
+                    raise
+                if proj is not None:
+                    self._record(call, f"own tentative slice, {_lines(proj.slice_text)} lines")
+                    return proj.slice_text
+            self._record(call, f"own tentative version, {_lines(own_text)} lines")
+            return own_text
+        if projection:
+            try:
+                sliced = self._snapshot_projection_read(path, projection)
+            except ValueError as exc:
+                self._record(call, f"FAILED ({exc})")
+                raise
+            label = self.env.labels.name(self._row()["snapshot"])
+            if sliced is None:
+                self._record(call, f"absent @ {label} (absence recorded)")
+                raise FileNotFoundError(path)
+            self._record(call, f"{path}[{projection}]@{label}, {_lines(sliced)} lines")
+            return sliced
+        snap_text = self._snapshot_read(path)
         label = self.env.labels.name(self._row()["snapshot"])
-        if content is None:
-            self._record(f"read({path})", f"absent @ {label} (absence recorded)")
+        if snap_text is None:
+            self._record(call, f"absent @ {label} (absence recorded)")
             raise FileNotFoundError(path)
-        self._record(f"read({path})", f"{path}@{label}, {_lines(content)} lines")
-        return content
+        self._record(call, f"{path}@{label}, {_lines(snap_text)} lines")
+        return snap_text
 
     def search(self, needle: str) -> List[str]:
         call = f'search("{needle}")'
@@ -176,9 +215,11 @@ class Session:
         txn, repo = self.txn, self.env.repo
         found = repo.grep(self._row()["snapshot"], needle)
         with self.env.store.tx() as c:
-            c.execute("INSERT INTO predicate_read(txn, pattern, result) VALUES (?,?,?) "
-                      "ON CONFLICT(txn, pattern) DO UPDATE SET result=excluded.result",
-                      (txn, needle, "\n".join(found)))
+            c.execute(
+                "INSERT INTO predicate_read(txn, pattern, result) VALUES (?,?,?) "
+                "ON CONFLICT(txn, pattern) DO UPDATE SET result=excluded.result",
+                (txn, needle, "\n".join(found)),
+            )
         result = set(found)
         for path, blob in self._writes():  # overlay the agent's own tentative writes
             if needle in repo.get_blob(blob):
@@ -225,10 +266,12 @@ class Session:
             if blob == base:
                 c.execute("DELETE FROM write_set WHERE txn=? AND path=?", (self.txn, path))
             else:
-                c.execute("INSERT INTO write_set(txn, path, base_blob, new_blob, conflict) "
-                          "VALUES (?,?,?,?,0) ON CONFLICT(txn, path) DO UPDATE SET "
-                          "new_blob=excluded.new_blob, conflict=0",
-                          (self.txn, path, base, blob))
+                c.execute(
+                    "INSERT INTO write_set(txn, path, base_blob, new_blob, conflict) "
+                    "VALUES (?,?,?,?,0) ON CONFLICT(txn, path) DO UPDATE SET "
+                    "new_blob=excluded.new_blob, conflict=0",
+                    (self.txn, path, base, blob),
+                )
         if blob == base:
             self._record(call, "back to the snapshot version (no tentative write)")
             return False
@@ -252,28 +295,67 @@ class Session:
 
     def refresh(self) -> RefreshReport:
         """Move the transaction to the current snapshot after delivering all deltas."""
-        self._admit("refresh()", None, write=False)
-        env, txn = self.env, self.txn
+        txn = self._admit("refresh()", None, write=False)
+        env = self.env
         main, row = env.repo.resolve(MAIN_REF), self._row()
         stale = env.tracker.stale(env.store.conn, txn, main) if main != row["snapshot"] else []
         with env.store.tx() as c:
             env.tracker.notify(c, txn, main, stale)
         deltas = tuple(self._deliver())
         updates, rebased, conflicts = self._rebase_writes(main)
-        reads = [(env.repo.blob_at(main, p), p) for (p,) in env.store.conn.execute(
-            "SELECT path FROM read_set WHERE txn=?", (txn,))]
-        preds = [("\n".join(env.repo.grep(main, p)), p) for (p,) in env.store.conn.execute(
-            "SELECT pattern FROM predicate_read WHERE txn=?", (txn,))]
+        reads = [
+            (env.repo.blob_at(main, p), p)
+            for (p,) in env.store.conn.execute("SELECT path FROM read_set WHERE txn=?", (txn,))
+        ]
+        preds = [
+            ("\n".join(env.repo.grep(main, p)), p)
+            for (p,) in env.store.conn.execute(
+                "SELECT pattern FROM predicate_read WHERE txn=?", (txn,)
+            )
+        ]
+        projs: List[Tuple[str, str, str, str, str]] = []
+        fallback_reads: List[Tuple[str, str, str]] = []
+        for p, q in env.store.conn.execute(
+            "SELECT path, query FROM projection_read WHERE txn=?", (txn,)
+        ).fetchall():
+            b = env.repo.blob_at(main, p)
+            if b == NULL_OID:
+                fallback_reads.append((txn, p, b))
+            else:
+                src = decode_blob_bytes(env.repo.cat_blobs([b])[b])
+                res = evaluate_projection(src, q) if src is not None else None
+                if res is None:
+                    fallback_reads.append((txn, p, b))
+                else:
+                    projs.append((b, res.digest, txn, p, q))
         with env.store.tx() as c:
-            c.executemany("UPDATE write_set SET base_blob=?, new_blob=?, conflict=? "
-                          "WHERE txn=? AND path=?",
-                          [(base, blob, bad, txn, p) for p, base, blob, bad in updates])
-            c.executemany("UPDATE read_set SET blob=? WHERE txn=? AND path=?",
-                          [(b, txn, p) for b, p in reads])
-            c.executemany("UPDATE predicate_read SET result=? WHERE txn=? AND pattern=?",
-                          [(r, txn, p) for r, p in preds])
-            c.execute("UPDATE txn SET snapshot=?, state='ACTIVE' WHERE id=? "
-                      "AND state IN ('ACTIVE','REPAIR')", (main, txn))
+            c.executemany(
+                "UPDATE write_set SET base_blob=?, new_blob=?, conflict=? WHERE txn=? AND path=?",
+                [(base, blob, bad, txn, p) for p, base, blob, bad in updates],
+            )
+            c.executemany(
+                "UPDATE read_set SET blob=? WHERE txn=? AND path=?", [(b, txn, p) for b, p in reads]
+            )
+            c.executemany(
+                "UPDATE predicate_read SET result=? WHERE txn=? AND pattern=?",
+                [(r, txn, p) for r, p in preds],
+            )
+            c.executemany(
+                "UPDATE projection_read SET blob=?, digest=? WHERE txn=? AND path=? AND query=?",
+                projs,
+            )
+            for fb_txn, fb_path, fb_blob in fallback_reads:
+                c.execute("DELETE FROM projection_read WHERE txn=? AND path=?", (fb_txn, fb_path))
+                c.execute(
+                    "INSERT INTO read_set(txn, path, blob) VALUES (?,?,?) "
+                    "ON CONFLICT(txn, path) DO UPDATE SET blob=excluded.blob",
+                    (fb_txn, fb_path, fb_blob),
+                )
+            c.execute(
+                "UPDATE txn SET snapshot=?, state='ACTIVE' WHERE id=? "
+                "AND state IN ('ACTIVE','REPAIR')",
+                (main, txn),
+            )
         git(["checkout", "-q", "--detach", "--force", main], cwd=row["workspace"])
         for path, blob in self._writes():
             self._materialize(path, env.repo.get_blob(blob))
@@ -282,8 +364,7 @@ class Session:
         return report
 
     def commit(self) -> CommitOutcome:
-        self._admit("commit()", None, write=False)
-        txn = self.txn
+        txn = self._admit("commit()", None, write=False)
         outcome = self.coordinator.commit(txn)
         if outcome.status == "ABORTED":
             self.aborts += 1
@@ -294,13 +375,12 @@ class Session:
 
     def abort(self) -> str:
         """Abandon the open transaction; its tentative writes are never published."""
-        self._admit("abort()", None, write=False)
-        txn = self.txn
+        txn = self._admit("abort()", None, write=False)
         with self.env.store.tx() as c:
-            c.execute("UPDATE txn SET state='ABORTED' WHERE id=? AND state IN "
-                      "('ACTIVE','REPAIR')", (txn,))
-            c.execute("UPDATE notification SET delivered=1 WHERE txn=? AND delivered=0",
-                      (txn,))
+            c.execute(
+                "UPDATE txn SET state='ABORTED' WHERE id=? AND state IN ('ACTIVE','REPAIR')", (txn,)
+            )
+            c.execute("UPDATE notification SET delivered=1 WHERE txn=? AND delivered=0", (txn,))
         self.aborts += 1
         self._record("abort()", f"{txn} aborted; tentative writes discarded")
         self.txn = None
@@ -316,8 +396,10 @@ class Session:
         else:
             row = self._row()
             writes = ", ".join(path for path, _ in self._writes()) or "none"
-            text = (f"{self.txn} {row['state']} @ {env.labels.name(row['snapshot'])}; "
-                    f"main @ {main}; tentative writes: {writes}")
+            text = (
+                f"{self.txn} {row['state']} @ {env.labels.name(row['snapshot'])}; "
+                f"main @ {main}; tentative writes: {writes}"
+            )
         self._record("status()", text)
         return text
 
@@ -326,7 +408,7 @@ class Session:
         return self._pending()
 
     # --------------------------------------------------------------- helpers
-    def _admit(self, call: str, path: Optional[str], write: bool) -> None:
+    def _admit(self, call: str, path: Optional[str], write: bool) -> str:
         self.tool_calls += 1
         if self.txn is None:
             self._deny(call, "no open transaction")
@@ -336,6 +418,8 @@ class Session:
         problem = _path_problem(path, write) if path is not None else None
         if problem:
             self._deny(call, problem)
+        assert self.txn is not None
+        return self.txn
 
     def _deny(self, call: str, reason: str) -> None:
         self._record(call, f"DENIED ({reason})")
@@ -352,16 +436,19 @@ class Session:
         if self.txn is None:
             return 0
         return self.env.store.conn.execute(
-            "SELECT COUNT(*) FROM notification WHERE txn=? AND delivered=0",
-            (self.txn,)).fetchone()[0]
+            "SELECT COUNT(*) FROM notification WHERE txn=? AND delivered=0", (self.txn,)
+        ).fetchone()[0]
 
-    def _row(self):
-        return self.env.store.conn.execute("SELECT * FROM txn WHERE id=?",
-                                           (self.txn,)).fetchone()
+    def _row(self) -> Any:
+        return self.env.store.conn.execute("SELECT * FROM txn WHERE id=?", (self.txn,)).fetchone()
 
     def _writes(self) -> List[Tuple[str, str]]:
-        return [(r[0], r[1]) for r in self.env.store.conn.execute(
-            "SELECT path, new_blob FROM write_set WHERE txn=? ORDER BY path", (self.txn,))]
+        return [
+            (r[0], r[1])
+            for r in self.env.store.conn.execute(
+                "SELECT path, new_blob FROM write_set WHERE txn=? ORDER BY path", (self.txn,)
+            )
+        ]
 
     def _own_blob(self, path: str) -> Optional[str]:
         return dict(self._writes()).get(path)
@@ -370,19 +457,65 @@ class Session:
         """Read ``path`` at the snapshot and record the observed version (or absence)."""
         blob = self.env.repo.blob_at(self._row()["snapshot"], path)
         with self.env.store.tx() as c:
-            c.execute("INSERT INTO read_set(txn, path, blob) VALUES (?,?,?) "
-                      "ON CONFLICT(txn, path) DO UPDATE SET blob=excluded.blob",
-                      (self.txn, path, blob))
+            c.execute(
+                "INSERT INTO read_set(txn, path, blob) VALUES (?,?,?) "
+                "ON CONFLICT(txn, path) DO UPDATE SET blob=excluded.blob",
+                (self.txn, path, blob),
+            )
         return None if blob == NULL_OID else self.env.repo.get_blob(blob)
+
+    def _snapshot_projection_read(self, path: str, query: str) -> Optional[str]:
+        """Read projection ``query`` of ``path``; falls back to whole-file if unslicable."""
+        # Validate query syntax before writing any DB row
+        evaluate_projection("", query)
+        blob = self.env.repo.blob_at(self._row()["snapshot"], path)
+        if blob == NULL_OID:
+            with self.env.store.tx() as c:
+                c.execute(
+                    "INSERT INTO read_set(txn, path, blob) VALUES (?,?,?) "
+                    "ON CONFLICT(txn, path) DO UPDATE SET blob=excluded.blob",
+                    (self.txn, path, blob),
+                )
+            return None
+        raw = self.env.repo.cat_blobs([blob])[blob]
+        content = decode_blob_bytes(raw)
+        if content is None:
+            with self.env.store.tx() as c:
+                c.execute(
+                    "INSERT INTO read_set(txn, path, blob) VALUES (?,?,?) "
+                    "ON CONFLICT(txn, path) DO UPDATE SET blob=excluded.blob",
+                    (self.txn, path, blob),
+                )
+            return self.env.repo.get_blob(blob)
+        res = evaluate_projection(content, query)
+        if res is None:
+            with self.env.store.tx() as c:
+                c.execute(
+                    "INSERT INTO read_set(txn, path, blob) VALUES (?,?,?) "
+                    "ON CONFLICT(txn, path) DO UPDATE SET blob=excluded.blob",
+                    (self.txn, path, blob),
+                )
+            return content
+        with self.env.store.tx() as c:
+            c.execute(
+                "INSERT INTO projection_read(txn, path, query, blob, digest) "
+                "VALUES (?,?,?,?,?) ON CONFLICT(txn, path, query) "
+                "DO UPDATE SET blob=excluded.blob, digest=excluded.digest",
+                (self.txn, path, res.query, blob, res.digest),
+            )
+        return res.slice_text
 
     def _put(self, path: str, content: str) -> None:
         repo = self.env.repo
         blob = repo.put_blob(content)
         base = repo.blob_at(self._row()["snapshot"], path)
         with self.env.store.tx() as c:
-            c.execute("INSERT INTO write_set(txn, path, base_blob, new_blob, conflict) "
-                      "VALUES (?,?,?,?,0) ON CONFLICT(txn, path) DO UPDATE SET "
-                      "new_blob=excluded.new_blob, conflict=0", (self.txn, path, base, blob))
+            c.execute(
+                "INSERT INTO write_set(txn, path, base_blob, new_blob, conflict) "
+                "VALUES (?,?,?,?,0) ON CONFLICT(txn, path) DO UPDATE SET "
+                "new_blob=excluded.new_blob, conflict=0",
+                (self.txn, path, base, blob),
+            )
         self._materialize(path, content)
 
     def _materialize(self, path: str, content: str) -> None:
@@ -393,27 +526,37 @@ class Session:
 
     def _deliver(self) -> List[Delta]:
         with self.env.store.tx() as c:
-            rows = c.execute("SELECT * FROM notification WHERE txn=? AND delivered=0 "
-                             "ORDER BY id", (self.txn,)).fetchall()
-            c.execute("UPDATE notification SET delivered=1 WHERE txn=? AND delivered=0",
-                      (self.txn,))
+            rows = c.execute(
+                "SELECT * FROM notification WHERE txn=? AND delivered=0 ORDER BY id", (self.txn,)
+            ).fetchall()
+            c.execute(
+                "UPDATE notification SET delivered=1 WHERE txn=? AND delivered=0", (self.txn,)
+            )
         return [self._delta(row) for row in rows]
 
-    def _delta(self, row) -> Delta:
+    def _delta(self, row: Any) -> Delta:
         repo, target = self.env.repo, row["target"]
         if row["kind"] == "file":
-            headline, diff = _file_delta(repo.get_blob(row["old_value"]),
-                                         repo.get_blob(row["new_value"]), target)
+            headline, diff = _file_delta(
+                repo.get_blob(row["old_value"]), repo.get_blob(row["new_value"]), target
+            )
         else:
             headline, diff = _search_delta(row["old_value"], row["new_value"])
-        return Delta(row["id"], row["kind"], target, self.env.labels.name(row["cause"]),
-                     headline, diff)
+        return Delta(
+            row["id"], row["kind"], target, self.env.labels.name(row["cause"]), headline, diff
+        )
 
-    def _rebase_writes(self, main: str):
+    def _rebase_writes(
+        self, main: str
+    ) -> Tuple[List[Tuple[str, str, str, int]], List[str], List[str]]:
         """Three-way merge every tentative write onto ``main`` (like ``git rebase``)."""
-        repo, updates, rebased, conflicts = self.env.repo, [], [], []
+        repo = self.env.repo
+        updates: List[Tuple[str, str, str, int]] = []
+        rebased: List[str] = []
+        conflicts: List[str] = []
         rows = self.env.store.conn.execute(
-            "SELECT path, base_blob, new_blob FROM write_set WHERE txn=?", (self.txn,))
+            "SELECT path, base_blob, new_blob FROM write_set WHERE txn=?", (self.txn,)
+        )
         for path, base, new in rows.fetchall():
             current = repo.blob_at(main, path)
             if current == base:

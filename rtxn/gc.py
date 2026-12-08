@@ -19,6 +19,7 @@ Collection deletes them, and only them:
 * Git objects are not pruned: tentative blobs of active transactions are
   unreachable until published.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -28,7 +29,7 @@ import os
 import sys
 import tempfile
 from dataclasses import dataclass, field
-from typing import Dict, Iterator, List, Optional
+from typing import Any, Dict, Iterator, List, Mapping, Optional, Tuple
 
 from .agent_config import ACCEPTANCE
 from .coordinator import _LOCK_FILE
@@ -36,7 +37,8 @@ from .env import Environment, file_lock, open_environment
 
 FINISHED = "('COMMITTED','ABORTED')"
 _DEAD = f"txn IN (SELECT id FROM txn WHERE state IN {FINISHED})"
-TABLES = ("read_set", "predicate_read", "write_set", "notification")
+TABLES = ("read_set", "predicate_read", "projection_read", "write_set", "notification")
+_ALLOWED_COUNT_TABLES = frozenset(TABLES + ("publication", "event_log"))
 _PUBLICATIONS = f"state IN ('PUBLISHED','FAILED') AND {_DEAD}"
 _LOG = f"(txn IS NULL OR {_DEAD})"
 _CHUNK = 500
@@ -44,7 +46,7 @@ _CHUNK = 500
 
 @dataclass(frozen=True)
 class GcReport:
-    rows: Dict[str, int] = field(default_factory=dict)
+    rows: Mapping[str, int] = field(default_factory=dict)
     worktrees: int = 0
     archive: Optional[str] = None
     skipped: str = ""
@@ -74,13 +76,14 @@ def collect(env: Environment, dry_run: bool = False, keep_log: bool = False) -> 
             for table in TABLES:
                 rows[table] = c.execute(f"DELETE FROM {table} WHERE {_DEAD}").rowcount
             rows["publication"] = c.execute(
-                f"DELETE FROM publication WHERE {_PUBLICATIONS}").rowcount
+                f"DELETE FROM publication WHERE {_PUBLICATIONS}"
+            ).rowcount
             rows["event_log"] = 0
             for i in range(0, len(seqs), _CHUNK):  # exactly the archived rows
-                chunk = seqs[i:i + _CHUNK]
+                chunk = seqs[i : i + _CHUNK]
                 rows["event_log"] += c.execute(
-                    f"DELETE FROM event_log WHERE seq IN ({','.join('?' * len(chunk))})",
-                    chunk).rowcount
+                    f"DELETE FROM event_log WHERE seq IN ({','.join('?' * len(chunk))})", chunk
+                ).rowcount
     removed = 0
     for path in _dead_worktrees(env):  # finished transactions never touch them again
         env.remove_workspace(path)
@@ -88,7 +91,9 @@ def collect(env: Environment, dry_run: bool = False, keep_log: bool = False) -> 
     return GcReport(rows, removed, archive)
 
 
-def _count(conn, table: str, where: str) -> int:
+def _count(conn: Any, table: str, where: str) -> int:
+    if table not in _ALLOWED_COUNT_TABLES:
+        raise ValueError(f"disallowed table {table!r}")
     return conn.execute(f"SELECT COUNT(*) FROM {table} WHERE {where}").fetchone()[0]
 
 
@@ -96,12 +101,12 @@ def _dead_worktrees(env: Environment) -> List[str]:
     """Existing worktrees of finished transactions, inside the environment's ws_root."""
     root = os.path.realpath(env.ws_root) + os.sep
     rows = env.store.conn.execute(
-        f"SELECT workspace FROM txn WHERE state IN {FINISHED} ORDER BY id").fetchall()
-    return [r[0] for r in rows
-            if os.path.realpath(r[0]).startswith(root) and os.path.isdir(r[0])]
+        f"SELECT workspace FROM txn WHERE state IN {FINISHED} ORDER BY id"
+    ).fetchall()
+    return [r[0] for r in rows if os.path.realpath(r[0]).startswith(root) and os.path.isdir(r[0])]
 
 
-def _archive_log(env: Environment) -> "tuple[Optional[str], List[int]]":
+def _archive_log(env: Environment) -> Tuple[Optional[str], List[int]]:
     """Write collectable log rows to a new archive file and make it durable."""
     rows = env.store.conn.execute(f"SELECT * FROM event_log WHERE {_LOG} ORDER BY seq").fetchall()
     if not rows:

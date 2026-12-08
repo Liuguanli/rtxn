@@ -332,7 +332,7 @@ def rtxn_tools(env: Environment, root: str, log: IO[str]) -> Dict[str, Verdict]:
                   b.call("write", {"path": "x.py", "content": "", "version": "1"}),
                   b.call("commit", {"read_set": "[]"})]
         out["R2"] = verdict(closed == len(tools) and all(e for _, e in forged)
-                            and props == ["content", "needle", "new", "old", "path"],
+                            and props == ["content", "needle", "new", "old", "path", "projection"],
                             "blocked", "closed tool schema", "none",
                             f"params {'/'.join(props)}; {closed}/{len(tools)} closed; "
                             f"{sum(e for _, e in forged)}/3 forged calls refused")
