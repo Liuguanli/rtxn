@@ -1,0 +1,66 @@
+method_id,method_label,family,step,step_ms_median,cum_ms_median,cum_s_median,step_credits_median,cum_credits_median
+claim,Claim Plane,baseline,1,0.113833,0.113833,0.000113833,0,0
+claim,Claim Plane,baseline,2,0.0157095,0.1305,0.0001305,0,0
+claim,Claim Plane,baseline,3,0.010292,0.140125,0.000140125,0,0
+claim,Claim Plane,baseline,4,0.141209,0.281417,0.000281417,0,0
+claim,Claim Plane,baseline,5,0.0170423,0.297915,0.000297915,0,0
+coagent,CoAgent,baseline,1,0.0336254,0.0336254,3.36254e-05,0,0
+coagent,CoAgent,baseline,2,0.0276249,0.062,6.2e-05,0,0
+coagent,CoAgent,baseline,3,0.0268752,0.0883751,8.83751e-05,0,0
+coagent,CoAgent,baseline,4,0.0149999,0.103418,0.000103418,0,0
+coagent,CoAgent,baseline,5,0.0137091,0.117335,0.000117335,0,0
+ctr,CTR (commit repair),baseline,1,19.3039,19.3039,0.0193039,0,0
+ctr,CTR (commit repair),baseline,2,18.5742,38.0832,0.0380832,0,0
+ctr,CTR (commit repair),baseline,3,15.0002,53.8852,0.0538852,0,0
+ctr,CTR (commit repair),baseline,4,10.2368,63.3263,0.0633263,0,0
+ctr,CTR (commit repair),baseline,5,254.672,320.763,0.320763,0,0
+git,Git worktrees,baseline,1,5.22871,5.22871,0.00522871,0,0
+git,Git worktrees,baseline,2,5.08946,10.3182,0.0103182,0,0
+git,Git worktrees,baseline,3,5.09162,15.3824,0.0153824,0,0
+git,Git worktrees,baseline,4,5.61042,22.3315,0.0223315,0,0
+git,Git worktrees,baseline,5,99.6969,122.26,0.12226,0,0
+mq,Merge queue,baseline,1,5.24875,5.24875,0.00524875,0,0
+mq,Merge queue,baseline,2,5.16271,10.4703,0.0104703,0,0
+mq,Merge queue,baseline,3,5.10133,15.5716,0.0155716,0,0
+mq,Merge queue,baseline,4,6.00346,21.6883,0.0216883,0,0
+mq,Merge queue,baseline,5,126.474,148.132,0.148132,0,0
+occ,MVCC + OCC,baseline,1,18.6205,18.6205,0.0186205,0,0
+occ,MVCC + OCC,baseline,2,19.9949,38.7835,0.0387835,0,0
+occ,MVCC + OCC,baseline,3,15.5035,55.4577,0.0554577,0,0
+occ,MVCC + OCC,baseline,4,9.51967,65.1804,0.0651804,0,0
+occ,MVCC + OCC,baseline,5,4.86371,70.2777,0.0702777,0,0
+rtxn-pg,rtxn (PostgreSQL),rtxn,1,21.2955,21.2955,0.0212955,0,0
+rtxn-pg,rtxn (PostgreSQL),rtxn,2,20.7824,42.375,0.042375,0,0
+rtxn-pg,rtxn (PostgreSQL),rtxn,3,17.0758,59.4508,0.0594508,0,0
+rtxn-pg,rtxn (PostgreSQL),rtxn,4,96.9619,157.82,0.15782,0,0
+rtxn-pg,rtxn (PostgreSQL),rtxn,5,240.187,399.362,0.399362,0,0
+rtxn-sqlite,rtxn (SQLite),rtxn,1,18.6108,18.6108,0.0186108,0,0
+rtxn-sqlite,rtxn (SQLite),rtxn,2,18.6752,38.2489,0.0382489,0,0
+rtxn-sqlite,rtxn (SQLite),rtxn,3,16.5803,53.7521,0.0537521,0,0
+rtxn-sqlite,rtxn (SQLite),rtxn,4,88.766,142.307,0.142307,0,0
+rtxn-sqlite,rtxn (SQLite),rtxn,5,162.274,304.007,0.304007,0,0
+scan-claude-haiku-4.5,Claude Haiku 4.5 (scan),llm_scan,1,36189.4,36189.4,36.1894,3.57954,3.57954
+scan-claude-haiku-4.5,Claude Haiku 4.5 (scan),llm_scan,2,35018.3,65899.4,65.8994,3.49643,6.8616
+scan-claude-haiku-4.5,Claude Haiku 4.5 (scan),llm_scan,3,27443.3,93342.8,93.3428,2.77079,9.47446
+scan-claude-haiku-4.5,Claude Haiku 4.5 (scan),llm_scan,4,25008.4,118363,118.363,2.49991,11.9461
+scan-claude-haiku-4.5,Claude Haiku 4.5 (scan),llm_scan,5,30539,148650,148.65,3.02851,15.0222
+scan-claude-opus-5.5,Claude Opus 5.5 (scan),llm_scan,1,14980.2,14980.2,14.9802,7.83156,7.83156
+scan-claude-opus-5.5,Claude Opus 5.5 (scan),llm_scan,2,15001.5,28802.2,28.8022,7.71294,15.5717
+scan-claude-opus-5.5,Claude Opus 5.5 (scan),llm_scan,3,12358.1,41272.9,41.2729,7.03942,22.6111
+scan-claude-opus-5.5,Claude Opus 5.5 (scan),llm_scan,4,14158.7,55319,55.319,7.15168,30.3813
+scan-claude-opus-5.5,Claude Opus 5.5 (scan),llm_scan,5,15581,71592.4,71.5924,8.26314,37.1113
+scan-gemini-4-carbon,Gemini 4 Carbon (scan),llm_scan,1,51318.9,51318.9,51.3189,14.1647,14.1647
+scan-gemini-4-carbon,Gemini 4 Carbon (scan),llm_scan,2,69202.8,120522,120.522,15.753,29.9177
+scan-gemini-4-carbon,Gemini 4 Carbon (scan),llm_scan,3,51665,176270,176.27,10.8258,41.0641
+scan-gemini-4-carbon,Gemini 4 Carbon (scan),llm_scan,4,61981.5,225094,225.094,12.5975,52.7526
+scan-gemini-4-carbon,Gemini 4 Carbon (scan),llm_scan,5,86358.8,330055,330.055,19.9069,73.1176
+scan-gpt-6.2-sol,GPT-6.2 Sol (scan),llm_scan,1,18378.7,18378.7,18.3787,6.21297,6.21297
+scan-gpt-6.2-sol,GPT-6.2 Sol (scan),llm_scan,2,23087.9,38607.1,38.6071,6.336,12.3444
+scan-gpt-6.2-sol,GPT-6.2 Sol (scan),llm_scan,3,15669.7,54276.8,54.2768,4.78815,17.1819
+scan-gpt-6.2-sol,GPT-6.2 Sol (scan),llm_scan,4,20000,70608.5,70.6085,4.9111,22.5828
+scan-gpt-6.2-sol,GPT-6.2 Sol (scan),llm_scan,5,14632.3,85240.8,85.2408,4.73819,26.9187
+storm,STORM,baseline,1,0.221291,0.221291,0.000221291,0,0
+storm,STORM,baseline,2,0.192542,0.442458,0.000442458,0,0
+storm,STORM,baseline,3,0.346625,0.793,0.000793,0,0
+storm,STORM,baseline,4,0.213792,1.02738,0.00102738,0,0
+storm,STORM,baseline,5,0.0734581,1.10171,0.00110171,0,0

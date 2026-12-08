@@ -14,6 +14,7 @@ matched by a key (``KEYS``, else the first column), which must be unique.
 Exits with 1 if a count differs, a row is missing, or a key repeats.
 Standard library only.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -54,8 +55,10 @@ KEYS: Dict[str, Tuple[str, ...]] = {
     "realbench_methods.csv": ("kind", "method"),
     "realbench_k.csv": ("method", "k"),
     "realbench_k_all.csv": ("method", "k"),
-    **{f"robust_{phase}_raw.csv": ("repo", "task", "members", "method", "seed", "fault")
-       for phase in ("normal", "ablation", "crash", "death", "large")},
+    **{
+        f"robust_{phase}_raw.csv": ("repo", "task", "members", "method", "seed", "fault")
+        for phase in ("normal", "ablation", "crash", "death", "large")
+    },
     "robust_variants.csv": ("variant", "scope"),
     "robust_crash.csv": ("method", "fault"),
     "robust_order.csv": ("phase", "method", "fault", "kind"),
@@ -64,14 +67,30 @@ KEYS: Dict[str, Tuple[str, ...]] = {
     "rtxn_scale.csv": ("row", "validator", "agents", "seed"),
     "store_ablation.csv": ("backend", "agents", "history"),
     "store_ablation_crash_trials.csv": ("backend", "trial"),
+    "scan_compare_steps.csv": ("method_id", "step"),
+    "scan_compare_summary.csv": ("method_id",),
+    "projection_cooperbench.csv": ("same_file_py_pairs",),
+    "projection_live_runs.csv": ("run",),
+    "projection_summary.csv": ("pair", "mode"),
+    "unbarriered_runs.csv": ("model", "run"),
+    "unbarriered_summary.csv": ("cell",),
 }
 INFORMATIONAL = {"machine.csv"}
 # Every non-key column of these files is a measurement: runs of fixed length whose counts
 # depend on speed, and crash trials whose outcomes depend on when a process is killed.
-MEASURED = {"scale_raw.csv", "scale.csv", "storm_scale.csv", "rtxn_scale.csv",
-            "store_ablation.csv", "store_ablation_crash.csv",
-            "store_ablation_crash_trials.csv"}
-TIMING = re.compile(r"(^ms$|_ms$|_s$|^seconds$)")
+MEASURED = {
+    "scale_raw.csv",
+    "scale.csv",
+    "storm_scale.csv",
+    "rtxn_scale.csv",
+    "store_ablation.csv",
+    "store_ablation_crash.csv",
+    "store_ablation_crash_trials.csv",
+}
+TIMING = re.compile(
+    r"(^ms$|_ms$|_s$|^seconds$|_ms_median$|_s_median$"
+    r"|_credits$|_credits_median$|_tokens$|_tokens_median$|_premium_req$)"
+)
 Row = Dict[str, str]
 
 
@@ -95,8 +114,9 @@ def _span(ratios: Sequence[float]) -> str:
     return f"{statistics.median(ratios):.2f} ({min(ratios):.2f}–{max(ratios):.2f})"
 
 
-def compare_file(name: str, expected_dir: str, actual_dir: str,
-                 problems: List[str]) -> Tuple[str, List[str]]:
+def compare_file(
+    name: str, expected_dir: str, actual_dir: str, problems: List[str]
+) -> Tuple[str, List[str]]:
     """One summary-table row for ``name`` plus per-column timing rows."""
     fields, expected = load(os.path.join(expected_dir, name))
     actual_path = os.path.join(actual_dir, name)
@@ -107,13 +127,15 @@ def compare_file(name: str, expected_dir: str, actual_dir: str,
     if actual_fields != fields:
         problems.append(f"{name}: columns differ")
     keys = KEYS.get(name, tuple(fields[:1]))
-    repeated = [label for label, rows in (("expected", expected), ("actual", actual))
-                if len({tuple(r.get(k) for k in keys) for r in rows}) < len(rows)]
+    repeated = [
+        label
+        for label, rows in (("expected", expected), ("actual", actual))
+        if len({tuple(r.get(k) for k in keys) for r in rows}) < len(rows)
+    ]
     if repeated:
         problems.append(f"{name}: key {keys} repeats in the {' and '.join(repeated)} rows")
         return f"| {name} | – | – | key repeats | – |", []
-    timing = [f for f in fields
-              if f not in keys and (name in MEASURED or TIMING.search(f))]
+    timing = [f for f in fields if f not in keys and (name in MEASURED or TIMING.search(f))]
     exact = [f for f in fields if f not in timing and f not in keys]
     by_key = {tuple(r.get(k) for k in keys): r for r in actual}
     matched, cells, mismatches = 0, 0, 0
@@ -129,8 +151,9 @@ def compare_file(name: str, expected_dir: str, actual_dir: str,
             cells += 1
             if row[field] != other.get(field):
                 mismatches += 1
-                problems.append(f"{name} {key}: {field} expected {row[field]}, "
-                                f"got {other.get(field)}")
+                problems.append(
+                    f"{name} {key}: {field} expected {row[field]}, got {other.get(field)}"
+                )
         for field in timing:
             ratio = _ratio(row[field], other.get(field) or "")
             if ratio is not None:
@@ -138,10 +161,12 @@ def compare_file(name: str, expected_dir: str, actual_dir: str,
     for key in by_key:
         problems.append(f"{name}: unexpected row {key}")
     every = [r for values in ratios.values() for r in values]
-    line = (f"| {name} | {matched}/{len(expected)} | {cells} | {mismatches} | "
-            f"{_span(every)} |")
-    details = [] if name.endswith("_raw.csv") else [
-        f"| {name} | {field} | {_span(values)} |" for field, values in ratios.items()]
+    line = f"| {name} | {matched}/{len(expected)} | {cells} | {mismatches} | {_span(every)} |"
+    details = (
+        []
+        if name.endswith("_raw.csv")
+        else [f"| {name} | {field} | {_span(values)} |" for field, values in ratios.items()]
+    )
     return line, details
 
 
@@ -154,17 +179,24 @@ def machine_line(directory: str) -> str:
 
 
 def report(expected_dir: str, actual_dir: str) -> Tuple[List[str], List[str]]:
-    names = sorted(n for n in os.listdir(expected_dir)
-                   if n.endswith(".csv") and not n.endswith("_quick.csv")
-                   and n not in INFORMATIONAL)
+    names = sorted(
+        n
+        for n in os.listdir(expected_dir)
+        if n.endswith(".csv") and not n.endswith("_quick.csv") and n not in INFORMATIONAL
+    )
     problems: List[str] = []
-    lines = ["# Reproduction report", "",
-             f"* expected: `{expected_dir}` ({machine_line(expected_dir)})",
-             f"* actual: `{actual_dir}` ({machine_line(actual_dir)})", "",
-             "Counts must match exactly; timings are reported as actual/expected "
-             "(median, min–max) and do not fail the check.", "",
-             "| file | rows matched | exact cells | mismatches | timing ratio |",
-             "|---|---:|---:|---:|---|"]
+    lines = [
+        "# Reproduction report",
+        "",
+        f"* expected: `{expected_dir}` ({machine_line(expected_dir)})",
+        f"* actual: `{actual_dir}` ({machine_line(actual_dir)})",
+        "",
+        "Counts must match exactly; timings are reported as actual/expected "
+        "(median, min–max) and do not fail the check.",
+        "",
+        "| file | rows matched | exact cells | mismatches | timing ratio |",
+        "|---|---:|---:|---:|---|",
+    ]
     details: List[str] = []
     for name in names:
         line, more = compare_file(name, expected_dir, actual_dir, problems)
@@ -172,8 +204,7 @@ def report(expected_dir: str, actual_dir: str) -> Tuple[List[str], List[str]]:
         details.extend(more)
     if details:
         lines += ["", "| summary file | timing column | ratio |", "|---|---|---|"] + details
-    verdict = ("PASS: every count matches." if not problems
-               else f"FAIL: {len(problems)} problem(s).")
+    verdict = "PASS: every count matches." if not problems else f"FAIL: {len(problems)} problem(s)."
     lines += ["", f"**{verdict}**"]
     if problems:
         lines += [""] + [f"* {p}" for p in problems[:50]]
