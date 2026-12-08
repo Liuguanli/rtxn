@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "hooks": {
+    "sessionStart": [
+      {
+        "type": "command",
+        "bash": "if command -v rtxn >/dev/null 2>&1; then rtxn hook start; else ROOT=\"${COPILOT_PLUGIN_ROOT:-${PLUGIN_ROOT:-}}\"; if [ -z \"$ROOT\" ]; then ROOT=$(find \"${COPILOT_HOME:-$HOME/.copilot}/installed-plugins\" -maxdepth 3 -name plugin.json -exec grep -l '\"name\": \"rtxn\"' {} + 2>/dev/null | head -n 1 | xargs dirname 2>/dev/null || true); fi; [ -n \"$ROOT\" ] && PYTHONPATH=\"$ROOT\" python3 -B -m rtxn hook start || true; fi",
+        "timeoutSec": 15
+      }
+    ],
+    "preToolUse": [
+      {
+        "type": "command",
+        "bash": "if command -v rtxn >/dev/null 2>&1; then rtxn hook pre; else ROOT=\"${COPILOT_PLUGIN_ROOT:-${PLUGIN_ROOT:-}}\"; if [ -z \"$ROOT\" ]; then ROOT=$(find \"${COPILOT_HOME:-$HOME/.copilot}/installed-plugins\" -maxdepth 3 -name plugin.json -exec grep -l '\"name\": \"rtxn\"' {} + 2>/dev/null | head -n 1 | xargs dirname 2>/dev/null || true); fi; [ -n \"$ROOT\" ] && PYTHONPATH=\"$ROOT\" python3 -B -m rtxn hook pre || true; fi",
+        "timeoutSec": 15
+      }
+    ],
+    "postToolUse": [
+      {
+        "type": "command",
+        "bash": "if command -v rtxn >/dev/null 2>&1; then rtxn hook post; else ROOT=\"${COPILOT_PLUGIN_ROOT:-${PLUGIN_ROOT:-}}\"; if [ -z \"$ROOT\" ]; then ROOT=$(find \"${COPILOT_HOME:-$HOME/.copilot}/installed-plugins\" -maxdepth 3 -name plugin.json -exec grep -l '\"name\": \"rtxn\"' {} + 2>/dev/null | head -n 1 | xargs dirname 2>/dev/null || true); fi; [ -n \"$ROOT\" ] && PYTHONPATH=\"$ROOT\" python3 -B -m rtxn hook post || true; fi",
+        "timeoutSec": 15
+      }
+    ],
+    "agentStop": [
+      {
+        "type": "command",
+        "bash": "if command -v rtxn >/dev/null 2>&1; then rtxn hook stop; else ROOT=\"${COPILOT_PLUGIN_ROOT:-${PLUGIN_ROOT:-}}\"; if [ -z \"$ROOT\" ]; then ROOT=$(find \"${COPILOT_HOME:-$HOME/.copilot}/installed-plugins\" -maxdepth 3 -name plugin.json -exec grep -l '\"name\": \"rtxn\"' {} + 2>/dev/null | head -n 1 | xargs dirname 2>/dev/null || true); fi; [ -n \"$ROOT\" ] && PYTHONPATH=\"$ROOT\" python3 -B -m rtxn hook stop || true; fi",
+        "timeoutSec": 30
+      }
+    ],
+    "sessionEnd": [
+      {
+        "type": "command",
+        "bash": "if command -v rtxn >/dev/null 2>&1; then rtxn hook end; else ROOT=\"${COPILOT_PLUGIN_ROOT:-${PLUGIN_ROOT:-}}\"; if [ -z \"$ROOT\" ]; then ROOT=$(find \"${COPILOT_HOME:-$HOME/.copilot}/installed-plugins\" -maxdepth 3 -name plugin.json -exec grep -l '\"name\": \"rtxn\"' {} + 2>/dev/null | head -n 1 | xargs dirname 2>/dev/null || true); fi; [ -n \"$ROOT\" ] && PYTHONPATH=\"$ROOT\" python3 -B -m rtxn hook end || true; fi",
+        "timeoutSec": 5
+      }
+    ]
+  }
+}

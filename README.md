@@ -74,9 +74,11 @@ Parallel AI sessions and persistent repository notes (`AGENTS.md`, `CLAUDE.md`) 
 
 | If you want to... | Go to | Quick Command / Entrypoint |
 |---|---|---|
+| **Install directly into GitHub Copilot CLI (plugin)** | [`plugin.json`](plugin.json) | `copilot plugin marketplace add Liuguanli/rtxn && copilot plugin install rtxn@rtxn-marketplace` |
+| **Install hooks + `rtxn` CLI (`status`, `gc`, `resume`)** | [`rtxn/cli.py`](rtxn/cli.py) | `pipx install git+https://github.com/Liuguanli/rtxn.git && rtxn install --user` |
+| **Inspect DB size/contents or run GC + `VACUUM`** | [`rtxn/cli.py`](rtxn/cli.py) | `rtxn status` / `rtxn gc` (keeps `PAUSED` & `NOTE` rows resumable across `copilot --resume`) |
 | **Run the full local test & verification suite** | [`Makefile`](Makefile) | `make check` (~2 min, stdlib only, zero API keys) |
 | **Inspect a live SQLite metadata store & worktrees** | [`example/`](example/README.md) | `python3 -B -m example reactive --workdir /tmp/rtxn-demo` |
-| **Attach `rtxn` to unmodified GitHub Copilot CLI** | [`rtxn/hooks.py`](rtxn/README.md#attaching-via-product-hooks-github-copilot-cli) | `.github/hooks/rtxn.json` → `python3 -m rtxn.hooks start\|post\|stop` |
 | **Connect Claude Code / Copilot via MCP tools** | [`rtxn/agent_config.py`](rtxn/README.md#connecting-a-coding-agent-mcp--skill--settings) | `python3 -B -m rtxn.agent_config --root ENV --agent B --task b` |
 | **Rebuild paper tables or run full benchmarks** | [`EXPERIMENTS.md`](EXPERIMENTS.md#reproducing-the-results) | `make repro` or `python3 -B -m pilot.{fig1,notes,cooper}_summary` |
 

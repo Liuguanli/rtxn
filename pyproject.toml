@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "rtxn"
+version = "0.2.0"
+description = "Bolt-on transactional and view control plane for AI coding agents over Git + SQLite/PostgreSQL"
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+authors = [{ name = "Guanli Liu" }]
+dependencies = []
+
+[project.optional-dependencies]
+postgres = ["psycopg[binary]>=3.2"]
+
+[project.scripts]
+rtxn = "rtxn.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["rtxn*"]

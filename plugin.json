@@ -1,0 +1,20 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "rtxn",
+  "version": "0.2.0",
+  "description": "Bolt-on transactional read/write tracking, passive rollback/conflict alerts, session pause/resume, and metadata GC for GitHub Copilot CLI.",
+  "author": {
+    "name": "Guanli Liu",
+    "url": "https://github.com/Liuguanli"
+  },
+  "homepage": "https://github.com/Liuguanli/rtxn",
+  "repository": "https://github.com/Liuguanli/rtxn",
+  "license": "MIT",
+  "keywords": [
+    "transactions",
+    "concurrency",
+    "consistency",
+    "copilot-cli",
+    "hooks"
+  ]
+}
