@@ -15,6 +15,7 @@ import glob
 import json
 import logging
 import os
+import re
 import shlex
 import sqlite3
 import sys
@@ -35,6 +36,7 @@ from .notes import NOTE_PATHS, NOTE_PREFIX
 from .projections import evaluate_projection
 from .store import BaseStore, is_postgres, open_store
 from .substrate import (
+    MARKER_FILE,
     FilesystemSubstrate,
     GitSubstrate,
     WorkspaceSubstrate,
@@ -45,6 +47,7 @@ from .substrate import (
     load_substrate_from_state_root,
     read_substrate_text,
     render_substrate_delta,
+    rtxn_home_dir,
     save_substrate_meta,
 )
 
@@ -162,7 +165,7 @@ def _load_json(path: str, default: T) -> Any:
     try:
         with open(path, encoding="utf-8") as handle:
             return json.load(handle)
-    except (FileNotFoundError, ValueError):
+    except (OSError, ValueError):
         return default
 
 
@@ -591,6 +594,40 @@ def _extract_virtual_reads(
     return hits
 
 
+def _explicit_foreign_reads(
+    ws: str,
+    args: Mapping[str, Any],
+    candidates: set[str],
+) -> set[str]:
+    """Capture only explicit absolute/tilde paths targeting a foreign workspace ``ws``."""
+    ws_real = os.path.realpath(ws)
+    prefix = ws_real + os.sep
+    raw_vals: list[str] = []
+    for key in ("path", "file_path", "filePath"):
+        val = args.get(key)
+        if isinstance(val, str) and val.strip():
+            raw_vals.append(val.strip())
+    paths_val = args.get("paths")
+    if isinstance(paths_val, str) and paths_val.strip():
+        raw_vals.append(paths_val.strip())
+    elif isinstance(paths_val, Sequence) and not isinstance(paths_val, (str, bytes)):
+        for item in paths_val:
+            if isinstance(item, str) and item.strip():
+                raw_vals.append(item.strip())
+
+    hits: set[str] = set()
+    for raw in raw_vals:
+        exp = os.path.expanduser(raw)
+        if not os.path.isabs(exp):
+            continue
+        full = os.path.realpath(exp)
+        if full.startswith(prefix):
+            rel = os.path.relpath(full, ws_real).replace(os.sep, "/")
+            if rel in candidates:
+                hits.add(rel)
+    return hits
+
+
 def _hook_post(
     store: BaseStore,
     substrate: WorkspaceSubstrate | None,
@@ -603,7 +640,11 @@ def _hook_post(
     hook_state: dict[str, Any],
     state_path: str,
     product: str,
+    allow_relative_reads: bool = True,
 ) -> dict[str, Any]:
+    existing_row = store.conn.execute("SELECT 1 FROM txn WHERE id=?", (txn_id,)).fetchone()
+    if existing_row is None:
+        _sync_workspace_delta(store, substrate, repo, known_path, ws, None, "external")
     _ensure_session_txn(store, substrate, txn_id, ws)
     current, changed_map, _ = _sync_workspace_delta(
         store, substrate, repo, known_path, ws, txn_id, txn_id
@@ -611,11 +652,13 @@ def _hook_post(
     tool, args, result = parse_event(dict(payload))
     candidates = set(current)
     paths: set[str] = set()
-    if not is_uri_workspace(ws) and os.path.isdir(ws):
+    if is_uri_workspace(ws) or not os.path.isdir(ws):
+        paths |= _extract_virtual_reads(ws, hook_cwd, args, candidates)
+    elif allow_relative_reads:
         obs_paths, _ = observed(ws, tool, args, result, candidates, cwd=hook_cwd)
         paths |= obs_paths
     else:
-        paths |= _extract_virtual_reads(ws, hook_cwd, args, candidates)
+        paths |= _explicit_foreign_reads(ws, args, candidates)
     read_paths = sorted(p for p in paths if p in current)
     if read_paths:
         head = _head_oid(ws, substrate=substrate)
@@ -676,55 +719,247 @@ def _hook_stop(
     return {"decision": "block", "reason": reason}
 
 
-def handle_hook(
-    event: str,
-    payload: Mapping[str, Any],
-    cwd_override: str | None = None,
-    product: str = "copilot",
-    max_blocks: int = 6,
-) -> dict[str, Any]:
-    hook_cwd = str(payload.get("cwd") or cwd_override or os.getcwd())
-    target = resolve_target(cwd=hook_cwd, create=(event != "end"))
-    if target is None or target.workspace is None:
-        return {}
+_CD_CMD_RE = re.compile(
+    r"""(?:^|[;&|(\n]\s*)cd(?:\s+--)?\s+(?:"([^"]+)"|'([^']+)'|([/~][^\s;&|)"']+))""",
+    re.MULTILINE,
+)
+_PATCH_FILE_RE = re.compile(r"^\*\*\* (?:Update|Add) File: (.+)$", re.MULTILINE)
+_SHELL_ABS_TOKEN_RE = re.compile(r"""(?:^|[\s"'=])((?:/|~/)[A-Za-z0-9._/\-]+)""")
 
+
+def _tool_arg_cwds(payload: Mapping[str, Any]) -> list[tuple[str, bool]]:
+    """Return ``(probe_cwd, entered_via_cd)`` pairs referenced by tool arguments."""
+    _, args, _ = parse_event(dict(payload))
+    raw_pairs: list[tuple[str, bool]] = []
+    for key in ("workdir", "cwd"):
+        val = args.get(key)
+        if isinstance(val, str) and val.strip():
+            raw_pairs.append((val.strip(), True))
+    for key in ("path", "file_path", "filePath"):
+        val = args.get(key)
+        if isinstance(val, str) and val.strip():
+            raw_pairs.append((val.strip(), False))
+    paths_val = args.get("paths")
+    if isinstance(paths_val, str) and paths_val.strip():
+        raw_pairs.append((paths_val.strip(), False))
+    elif isinstance(paths_val, Sequence) and not isinstance(paths_val, (str, bytes)):
+        for item in paths_val:
+            if isinstance(item, str) and item.strip():
+                raw_pairs.append((item.strip(), False))
+    for v in args.values():
+        if isinstance(v, str) and "*** " in v:
+            for m in _PATCH_FILE_RE.findall(v):
+                raw_pairs.append((m.strip(), False))
+    for cmd_key in ("command", "cmd"):
+        cmd_val = args.get(cmd_key)
+        if not isinstance(cmd_val, str) or not cmd_val.strip():
+            continue
+        for g1, g2, g3 in _CD_CMD_RE.findall(cmd_val):
+            cd_target = (g1 or g2 or g3).strip()
+            if cd_target:
+                raw_pairs.append((cd_target, True))
+        for tok in _SHELL_ABS_TOKEN_RE.findall(cmd_val):
+            raw_pairs.append((tok.strip(), False))
+
+    found: dict[str, bool] = {}
+    for raw, via_cd in raw_pairs:
+        if is_uri_workspace(raw):
+            found[raw] = found.get(raw, False) or via_cd
+            continue
+        expanded = os.path.expanduser(raw)
+        if not os.path.isabs(expanded):
+            continue
+        probe = expanded if os.path.isdir(expanded) else os.path.dirname(expanded)
+        if probe and os.path.isdir(probe):
+            real_probe = os.path.realpath(probe)
+            found[real_probe] = found.get(real_probe, False) or via_cd
+    return list(found.items())
+
+
+def _can_auto_create_secondary(probe_cwd: str) -> bool:
+    """Only auto-create secondary workspaces with explicit repository/marker boundaries."""
+    if is_uri_workspace(probe_cwd):
+        return True
+    if git_worktree_info(probe_cwd) is not None:
+        return True
+    cur = os.path.realpath(probe_cwd)
+    while True:
+        if os.path.isfile(os.path.join(cur, MARKER_FILE)) or os.path.isfile(
+            os.path.join(cur, ".github", "hooks", "rtxn.json")
+        ):
+            return True
+        parent = os.path.dirname(cur)
+        if parent == cur:
+            return False
+        cur = parent
+
+
+def _session_workspaces_path(txn_id: str) -> str:
+    return os.path.join(rtxn_home_dir(), "sessions", f"{txn_id}.json")
+
+
+def _session_lock_path(txn_id: str) -> str:
+    return os.path.join(rtxn_home_dir(), "sessions", f"{txn_id}.lock")
+
+
+def _load_session_workspaces(txn_id: str) -> list[str]:
+    if txn_id == "S-default":
+        return []
+    raw = _load_json(_session_workspaces_path(txn_id), [])
+    if not isinstance(raw, list):
+        return []
+    out: list[str] = []
+    for item in raw:
+        if isinstance(item, str) and (is_uri_workspace(item) or os.path.isdir(item)):
+            if item not in out:
+                out.append(item)
+    return out
+
+
+def _update_session_workspaces(
+    txn_id: str,
+    add_workspaces: Sequence[str],
+    drop_workspaces: Sequence[str] = (),
+) -> None:
+    if txn_id == "S-default" or (not add_workspaces and not drop_workspaces):
+        return
+    try:
+        sess_dir = os.path.join(rtxn_home_dir(), "sessions")
+        ensure_private_dir(sess_dir)
+        idx_path = _session_workspaces_path(txn_id)
+        drop_set = set(drop_workspaces)
+        with file_lock(_session_lock_path(txn_id)):
+            current = _load_session_workspaces(txn_id)
+            updated = [w for w in current if w not in drop_set]
+            for ws in add_workspaces:
+                if ws and ws not in drop_set and ws not in updated:
+                    updated.append(ws)
+            if updated != current:
+                if updated:
+                    _save_json_atomic(idx_path, updated)
+                elif os.path.exists(idx_path):
+                    os.unlink(idx_path)
+    except OSError as exc:
+        logger.debug("Session workspace index update skipped: %s", exc)
+
+
+def _unwrap_context_text(reply: Mapping[str, Any]) -> str:
+    if isinstance(reply.get("additionalContext"), str):
+        return str(reply["additionalContext"])
+    spec = reply.get("hookSpecificOutput")
+    if isinstance(spec, Mapping) and isinstance(spec.get("additionalContext"), str):
+        return str(spec["additionalContext"])
+    return ""
+
+
+def _tag_secondary_text(ws: str, text: str, is_primary: bool) -> str:
+    if is_primary or not text:
+        return text
+    return f"[workspace: {ws}]\n{text}"
+
+
+def _effective_cwd_and_rel_mode(
+    hook_cwd: str,
+    ws: str,
+    probe_cwd: str | None,
+    entered_via_cd: bool,
+) -> tuple[str, bool]:
+    if is_uri_workspace(ws):
+        in_ws = hook_cwd.startswith(ws.rstrip("/"))
+        return (hook_cwd if in_ws else (probe_cwd or ws)), (in_ws or entered_via_cd)
+    real_ws = os.path.realpath(ws)
+    real_hook = os.path.realpath(hook_cwd) if os.path.isdir(hook_cwd) else hook_cwd
+    if real_hook == real_ws or real_hook.startswith(real_ws + os.sep):
+        if (
+            entered_via_cd
+            and probe_cwd
+            and (probe_cwd == real_ws or probe_cwd.startswith(real_ws + os.sep))
+        ):
+            return probe_cwd, True
+        return real_hook, True
+    if (
+        entered_via_cd
+        and probe_cwd
+        and (probe_cwd == real_ws or probe_cwd.startswith(real_ws + os.sep))
+    ):
+        return probe_cwd, True
+    return real_ws, False
+
+
+def _run_target_hook(
+    event: str,
+    target: TargetEnv,
+    eff_cwd: str,
+    allow_relative_reads: bool,
+    txn_id: str,
+    payload: Mapping[str, Any],
+    product: str,
+    max_blocks: int,
+    saved_only: bool = False,
+) -> tuple[dict[str, Any], bool]:
+    if target.workspace is None:
+        return {}, False
     ws = target.workspace
     sub = target.substrate
     known_path = os.path.join(target.root, KNOWN_FILE)
     hooks_dir = os.path.join(target.root, "hooks")
     os.makedirs(hooks_dir, exist_ok=True)
-    txn_id = _session_key(payload)
     state_path = os.path.join(hooks_dir, f"{txn_id}.json")
 
     with file_lock(_lock_path(target)), open_store(target.db_url) as store:
+        if saved_only:
+            row_chk = store.conn.execute("SELECT state FROM txn WHERE id=?", (txn_id,)).fetchone()
+            if row_chk is None or str(row_chk["state"]) not in LIVE_STATES:
+                return {}, False
+            if event == "pre":
+                return {}, True
+            if event == "post":
+                repo_s = Repo(target.git_dir) if target.git_dir else None
+                current, _, _ = _sync_workspace_delta(
+                    store, sub, repo_s, known_path, ws, None, "external"
+                )
+                deltas = _deliver_notifications(store, sub, repo_s, txn_id, current)
+                if not deltas:
+                    return {}, True
+                intro = (
+                    "[rtxn] Files you read or wrote were modified or rolled back "
+                    "outside this step. Your directory already holds the new content; "
+                    "update dependent work:"
+                )
+                return _context(product, _clip("\n\n".join([intro, *deltas])), "PostToolUse"), True
         repo = Repo(target.git_dir) if target.git_dir else None
         hook_state: dict[str, Any] = _load_json(state_path, {})
         if event == "start":
             reply = _hook_start(store, sub, repo, known_path, ws, txn_id, payload, product)
             hook_state["blocks"] = 0
             _save_json_atomic(state_path, hook_state)
-            return reply
+            return reply, True
         if event == "pre":
             _sync_workspace_delta(store, sub, repo, known_path, ws, None, "external")
             _ensure_session_txn(store, sub, txn_id, ws)
-            return {}
+            return {}, True
         if event == "post":
-            return _hook_post(
+            reply = _hook_post(
                 store,
                 sub,
                 repo,
                 known_path,
                 ws,
-                hook_cwd,
+                eff_cwd,
                 txn_id,
                 payload,
                 hook_state,
                 state_path,
                 product,
+                allow_relative_reads=allow_relative_reads,
             )
+            return reply, True
         if event == "stop":
-            return _hook_stop(
-                store, sub, repo, known_path, ws, txn_id, hook_state, state_path, max_blocks
+            return (
+                _hook_stop(
+                    store, sub, repo, known_path, ws, txn_id, hook_state, state_path, max_blocks
+                ),
+                True,
             )
         if event == "end":
             row = store.conn.execute("SELECT state FROM txn WHERE id=?", (txn_id,)).fetchone()
@@ -740,8 +975,115 @@ def handle_hook(
                 hook_state["blocks"] = 0
                 _save_json_atomic(state_path, hook_state)
             _checkpoint_sqlite_passive(store)
-            return {}
+            return {}, True
+        return {}, False
+
+
+def handle_hook(
+    event: str,
+    payload: Mapping[str, Any],
+    cwd_override: str | None = None,
+    product: str = "copilot",
+    max_blocks: int = 6,
+) -> dict[str, Any]:
+    hook_cwd = str(payload.get("cwd") or cwd_override or os.getcwd())
+    txn_id = _session_key(payload)
+
+    # (target, saved_only, is_primary, probe_cwd, entered_via_cd)
+    entries: list[tuple[TargetEnv, bool, bool, str | None, bool]] = []
+    seen_roots: set[str] = set()
+
+    primary = resolve_target(cwd=hook_cwd, create=(event != "end"))
+    if primary is not None and primary.workspace is not None:
+        seen_roots.add(primary.root)
+        entries.append((primary, False, True, None, False))
+
+    if event in ("pre", "post"):
+        for extra_cwd, via_cd in _tool_arg_cwds(payload):
+            allow_create = _can_auto_create_secondary(extra_cwd)
+            t_extra = resolve_target(cwd=extra_cwd, create=allow_create)
+            if t_extra is None or t_extra.workspace is None:
+                continue
+            if t_extra.root in seen_roots:
+                if via_cd:
+                    entries = [
+                        (t, sav, pri, extra_cwd, True)
+                        if t.root == t_extra.root
+                        else (t, sav, pri, pc, vc)
+                        for (t, sav, pri, pc, vc) in entries
+                    ]
+                continue
+            seen_roots.add(t_extra.root)
+            entries.append((t_extra, False, False, extra_cwd, via_cd))
+
+    for saved_ws in _load_session_workspaces(txn_id):
+        t_saved = resolve_target(cwd=saved_ws, create=False)
+        if t_saved is not None and t_saved.workspace is not None and t_saved.root not in seen_roots:
+            seen_roots.add(t_saved.root)
+            entries.append((t_saved, True, False, None, False))
+
+    if not entries:
         return {}
+
+    touched_ws: list[str] = []
+    stale_saved_ws: list[str] = []
+    context_parts: list[str] = []
+    block_reasons: list[str] = []
+
+    for target, saved_only, is_primary, probe_cwd, via_cd in entries:
+        assert target.workspace is not None
+        eff_cwd, allow_rel = _effective_cwd_and_rel_mode(
+            hook_cwd, target.workspace, probe_cwd, via_cd
+        )
+        try:
+            reply, participated = _run_target_hook(
+                event=event,
+                target=target,
+                eff_cwd=eff_cwd,
+                allow_relative_reads=allow_rel,
+                txn_id=txn_id,
+                payload=payload,
+                product=product,
+                max_blocks=max_blocks,
+                saved_only=saved_only,
+            )
+        except Exception:
+            if is_primary:
+                raise
+            logger.debug(
+                "Secondary workspace hook skipped (%s): %s",
+                target.workspace,
+                traceback.format_exc(),
+            )
+            continue
+
+        if participated:
+            touched_ws.append(target.workspace)
+        elif saved_only:
+            stale_saved_ws.append(target.workspace)
+
+        if event == "stop" and reply.get("decision") == "block":
+            reason_txt = str(reply.get("reason") or "").strip()
+            if reason_txt:
+                block_reasons.append(_tag_secondary_text(target.workspace, reason_txt, is_primary))
+        elif event in ("start", "post"):
+            ctx_txt = _unwrap_context_text(reply).strip()
+            if ctx_txt:
+                context_parts.append(_tag_secondary_text(target.workspace, ctx_txt, is_primary))
+
+    if event in ("start", "pre", "post", "stop", "end") and (touched_ws or stale_saved_ws):
+        _update_session_workspaces(
+            txn_id,
+            touched_ws if event in ("start", "pre", "post") else (),
+            stale_saved_ws,
+        )
+
+    if event == "stop" and block_reasons:
+        return {"decision": "block", "reason": _clip("\n\n".join(block_reasons))}
+    if event in ("start", "post") and context_parts:
+        ev_label = "SessionStart" if event == "start" else "PostToolUse"
+        return _context(product, _clip("\n\n".join(context_parts)), ev_label)
+    return {}
 
 
 # ------------------------------------------------------------------ Status & GC
@@ -1230,11 +1572,7 @@ def install_hooks(repo_dir: str | None, user_scope: bool, force: bool = False) -
     else:
         base = os.path.realpath(repo_dir or os.getcwd())
         sub = detect_substrate(base)
-        ws_root = (
-            sub.workspace
-            if sub is not None and not is_uri_workspace(sub.workspace)
-            else base
-        )
+        ws_root = sub.workspace if sub is not None and not is_uri_workspace(sub.workspace) else base
         dest = os.path.join(ws_root, ".github", "hooks", "rtxn.json")
 
     if os.path.exists(dest) and not force:

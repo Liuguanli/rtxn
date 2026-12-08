@@ -24,6 +24,7 @@ The optional barrier fixes the interleaving of a two-agent run, like
 until the provider has published, and the provider's first commit waits until the
 consumer has written it.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -53,8 +54,7 @@ CONTEXT_LIMIT = 8000  # Copilot caps a hook's output at 10 KB
 _POLL_S = 0.1
 _BUSY_TIMEOUT_MS = 30000
 
-_FILE_TOOLS = {"view", "edit", "str_replace_editor", "str_replace", "Read", "Edit",
-               "MultiEdit"}
+_FILE_TOOLS = {"view", "edit", "str_replace_editor", "str_replace", "Read", "Edit", "MultiEdit"}
 _GREP_TOOLS = {"grep", "Grep", "rg"}  # rg: the CLI's search tool for GPT models
 _SHELL_TOOLS = {"bash", "write_bash", "shell", "Bash", "local_shell", "exec_command"}
 _REGEX_META = set(".^$*+?()[]{}|\\")
@@ -62,22 +62,26 @@ _SEARCH_COMMAND = re.compile(r"(?:^|[\s|;&(])(?:grep|egrep|fgrep|rg|ag|ack)\s")
 _TEST_COMMAND = re.compile(r"\b(?:unittest|pytest)\b")
 _PATCH_UPDATE = re.compile(r"^\*\*\* Update File: (.+)$", re.M)
 
-_POST_INTRO = ("[rtxn] While you were working, another agent published a new version "
-               "({snapshot}) of files you read. Your working directory now shows that "
-               "version, with your own edits kept. Check whether anything you wrote "
-               "depends on these changes and update it before you finish.")
-_STALE_INTRO = ("[rtxn] Your changes were not published: another agent published a new "
-                "version ({snapshot}) of files you read. Your working directory now shows "
-                "that version, with your own edits kept. Update anything that depends on "
-                "these changes, then finish.")
+_POST_INTRO = (
+    "[rtxn] While you were working, another agent published a new version "
+    "({snapshot}) of files you read. Your working directory now shows that "
+    "version, with your own edits kept. Check whether anything you wrote "
+    "depends on these changes and update it before you finish."
+)
+_STALE_INTRO = (
+    "[rtxn] Your changes were not published: another agent published a new "
+    "version ({snapshot}) of files you read. Your working directory now shows "
+    "that version, with your own edits kept. Update anything that depends on "
+    "these changes, then finish."
+)
 _REASONS = {
     "ABORTED": "[rtxn] Your changes were discarded: another agent published a new "
-               "version of files you read ({detail}). Your working directory was reset "
-               "to the latest version. Redo your task from the beginning, then finish.",
+    "version of files you read ({detail}). Your working directory was reset "
+    "to the latest version. Redo your task from the beginning, then finish.",
     "REJECTED": "[rtxn] Your changes were not published: checks failed ({detail}). Fix "
-                "your files (the tests cannot be changed), then finish.",
+    "your files (the tests cannot be changed), then finish.",
     "CONFLICT": "[rtxn] Your changes were not published: {detail}. Resolve the conflict "
-                "markers, then finish.",
+    "markers, then finish.",
 }
 _BUSY = "[rtxn] Publishing is busy ({detail}). Finish again."
 
@@ -96,8 +100,7 @@ def parse_event(payload: Dict[str, Any]) -> Tuple[str, Dict[str, Any], str]:
 
 
 def _result_text(payload: Dict[str, Any]) -> str:
-    for key, field in (("toolResult", "textResultForLlm"),
-                       ("tool_result", "text_result_for_llm")):
+    for key, field in (("toolResult", "textResultForLlm"), ("tool_result", "text_result_for_llm")):
         value = payload.get(key)
         if isinstance(value, dict):
             return str(value.get(field) or "")
@@ -133,8 +136,9 @@ def relative(ws: str, value: Any) -> Optional[str]:
     """``value`` as a path relative to the worktree, or None if it lies outside."""
     if not isinstance(value, str) or not value.strip():
         return None
+    expanded = os.path.expanduser(value.strip())
     root = os.path.realpath(ws)
-    path = os.path.realpath(value if os.path.isabs(value) else os.path.join(root, value))
+    path = os.path.realpath(expanded if os.path.isabs(expanded) else os.path.join(root, expanded))
     if not path.startswith(root + os.sep):
         return None
     return os.path.relpath(path, root).replace(os.sep, "/")
@@ -149,16 +153,17 @@ def _resolve_in_ws(
     """Resolve ``value`` relative to ``base_dir`` first, falling back to ``ws`` root."""
     if not isinstance(value, str) or not value.strip():
         return None
+    expanded = os.path.expanduser(value.strip())
     ws_real = os.path.realpath(ws)
     base_real = os.path.realpath(base_dir)
-    raw = value if os.path.isabs(value) else os.path.join(base_real, value)
+    raw = expanded if os.path.isabs(expanded) else os.path.join(base_real, expanded)
     rel = relative(ws_real, raw)
     if rel is not None and (
         rel in candidates or os.path.exists(os.path.join(ws_real, *rel.split("/")))
     ):
         return rel
-    if base_real != ws_real and not os.path.isabs(value):
-        fallback = relative(ws_real, value)
+    if base_real != ws_real and not os.path.isabs(expanded):
+        fallback = relative(ws_real, expanded)
         if fallback is not None and (
             fallback in candidates or os.path.exists(os.path.join(ws_real, *fallback.split("/")))
         ):
@@ -281,8 +286,7 @@ def observed(
     return paths, patterns
 
 
-def record_reads(session: Session, tool: str, args: Dict[str, Any],
-                 result: str) -> Dict[str, Any]:
+def record_reads(session: Session, tool: str, args: Dict[str, Any], result: str) -> Dict[str, Any]:
     ws = session.workspace
     candidates = set(session.env.repo.tree_map(session.snapshot))
     candidates.update(path for path, _ in session.writes())
@@ -302,8 +306,7 @@ def record_reads(session: Session, tool: str, args: Dict[str, Any],
 
 # --------------------------------------------------------------- write capture
 def _changed(session: Session, ws: str) -> List[str]:
-    diff = git(["diff", "--name-only", "-z", "--no-renames", session.snapshot, "--"],
-               cwd=ws).stdout
+    diff = git(["diff", "--name-only", "-z", "--no-renames", session.snapshot, "--"], cwd=ws).stdout
     new = git(["ls-files", "--others", "--exclude-standard", "-z"], cwd=ws).stdout
     names = {p for p in (diff + new).split("\0") if p}
     names.update(path for path, _ in session.writes())
@@ -316,8 +319,7 @@ def _restore(target: str, content: str) -> None:
         handle.write(content)
 
 
-def _sync_path(session: Session, ws: str, path: str, tree: Dict[str, str],
-               notes: List[str]) -> str:
+def _sync_path(session: Session, ws: str, path: str, tree: Dict[str, str], notes: List[str]) -> str:
     repo, target = session.env.repo, os.path.join(ws, *path.split("/"))
     own = dict(session.writes()).get(path)
     if _path_problem(path, write=True):
@@ -349,8 +351,7 @@ def sync_writes(session: Session, notes: List[str]) -> Dict[str, str]:
     """Adopt the worktree's edits as the transaction's tentative writes."""
     ws = session.workspace
     tree = session.env.repo.tree_map(session.snapshot)
-    actions = {path: _sync_path(session, ws, path, tree, notes)
-               for path in _changed(session, ws)}
+    actions = {path: _sync_path(session, ws, path, tree, notes) for path in _changed(session, ws)}
     return {path: action for path, action in actions.items() if action != "same"}
 
 
@@ -374,8 +375,9 @@ def _wait(marks: str, name: str, hold: float) -> Dict[str, Any]:
     return {"until": name, "waited_s": round(time.time() - start, 3)}
 
 
-def _consumer_hold(opts: argparse.Namespace, session: Session,
-                   state: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+def _consumer_hold(
+    opts: argparse.Namespace, session: Session, state: Dict[str, Any]
+) -> Optional[Dict[str, Any]]:
     if opts.role != "consumer" or state.get("held") or not opts.barrier:
         return None
     if opts.watch not in dict(session.writes()):
@@ -402,8 +404,10 @@ def _clip(text: str) -> str:
 def _notice(report: RefreshReport, intro: str) -> str:
     parts = [intro.format(snapshot=report.snapshot), _render_deltas(report.deltas)]
     if report.conflicts:
-        parts.append("Your edits conflict with these changes in "
-                     f"{', '.join(report.conflicts)}: resolve the conflict markers.")
+        parts.append(
+            "Your edits conflict with these changes in "
+            f"{', '.join(report.conflicts)}: resolve the conflict markers."
+        )
     return _clip("\n\n".join(parts))
 
 
@@ -417,13 +421,17 @@ def _fresh(notes: List[str], state: Dict[str, Any]) -> List[str]:
 
 def _context(product: str, text: str, event_name: str = "PostToolUse") -> Dict[str, Any]:
     if product == "codex":
-        return {"hookSpecificOutput": {"hookEventName": event_name,
-                                       "additionalContext": text}}
+        return {"hookSpecificOutput": {"hookEventName": event_name, "additionalContext": text}}
     return {"additionalContext": text}
 
 
-def start(opts: argparse.Namespace, env: Environment, payload: Dict[str, Any],
-          state: Dict[str, Any], entry: Dict[str, Any]) -> Dict[str, Any]:
+def start(
+    opts: argparse.Namespace,
+    env: Environment,
+    payload: Dict[str, Any],
+    state: Dict[str, Any],
+    entry: Dict[str, Any],
+) -> Dict[str, Any]:
     flagged = stale_notes(env)
     entry["stale_notes"] = [n.path for n in flagged]
     if not flagged:
@@ -432,8 +440,13 @@ def start(opts: argparse.Namespace, env: Environment, payload: Dict[str, Any],
     return _context(opts.product, _clip(render_note_warnings(flagged)), "SessionStart")
 
 
-def post(opts: argparse.Namespace, env: Environment, payload: Dict[str, Any],
-         state: Dict[str, Any], entry: Dict[str, Any]) -> Dict[str, Any]:
+def post(
+    opts: argparse.Namespace,
+    env: Environment,
+    payload: Dict[str, Any],
+    state: Dict[str, Any],
+    entry: Dict[str, Any],
+) -> Dict[str, Any]:
     tool, args, result = parse_event(payload)
     entry.update(tool=tool, args=args, result_chars=len(result))
     session = open_session(env, opts.mode, opts.agent)
@@ -459,8 +472,13 @@ def post(opts: argparse.Namespace, env: Environment, payload: Dict[str, Any],
     return _context(opts.product, _clip("\n\n".join(context))) if context else {}
 
 
-def _reason(opts: argparse.Namespace, session: Session, outcome: CommitOutcome,
-            ws: str, entry: Dict[str, Any]) -> str:
+def _reason(
+    opts: argparse.Namespace,
+    session: Session,
+    outcome: CommitOutcome,
+    ws: str,
+    entry: Dict[str, Any],
+) -> str:
     if outcome.status == "STALE":
         report = session.refresh()
         entry["refresh"] = report.render()
@@ -470,8 +488,13 @@ def _reason(opts: argparse.Namespace, session: Session, outcome: CommitOutcome,
     return _REASONS.get(outcome.status, _BUSY).format(detail=outcome.detail)
 
 
-def stop(opts: argparse.Namespace, env: Environment, payload: Dict[str, Any],
-         state: Dict[str, Any], entry: Dict[str, Any]) -> Dict[str, Any]:
+def stop(
+    opts: argparse.Namespace,
+    env: Environment,
+    payload: Dict[str, Any],
+    state: Dict[str, Any],
+    entry: Dict[str, Any],
+) -> Dict[str, Any]:
     entry["recovered"] = Coordinator(env, opts.mode).recover()
     session = open_session(env, opts.mode, opts.agent)
     if opts.role == "consumer" and opts.barrier:
@@ -511,8 +534,12 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("--watch", default="", help="file whose first write holds the consumer")
     parser.add_argument("--barrier", default="", help="directory of barrier marks")
     parser.add_argument("--hold", type=float, default=600.0, help="longest barrier wait (s)")
-    parser.add_argument("--max-blocks", type=int, default=6,
-                        help="stop blocks before the hook lets the agent finish anyway")
+    parser.add_argument(
+        "--max-blocks",
+        type=int,
+        default=6,
+        help="stop blocks before the hook lets the agent finish anyway",
+    )
     return parser
 
 
@@ -531,8 +558,9 @@ def _save(path: str, state: Dict[str, Any]) -> None:
     os.replace(tmp, path)
 
 
-def handle(opts: argparse.Namespace, payload: Dict[str, Any],
-           entry: Dict[str, Any]) -> Dict[str, Any]:
+def handle(
+    opts: argparse.Namespace, payload: Dict[str, Any], entry: Dict[str, Any]
+) -> Dict[str, Any]:
     env = open_environment(opts.root, opts.acceptance, opts.strategy)
     try:
         if isinstance(getattr(env.store, "conn", None), sqlite3.Connection):
@@ -565,8 +593,7 @@ def main(argv: Optional[List[str]] = None) -> int:
             log.write(entry["error"])
         reply = {}
     entry.update(t1=round(time.time(), 3), reply=reply)
-    with open(os.path.join(hooks_dir, f"{opts.agent}.events.jsonl"), "a",
-              encoding="utf-8") as log:
+    with open(os.path.join(hooks_dir, f"{opts.agent}.events.jsonl"), "a", encoding="utf-8") as log:
         log.write(json.dumps(entry, ensure_ascii=False, default=str) + "\n")
     sys.stdout.write(json.dumps(reply))
     return 0

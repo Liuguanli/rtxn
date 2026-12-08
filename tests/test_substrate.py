@@ -897,6 +897,130 @@ class SubstrateAutoRoutingTests(unittest.TestCase):
         self.assertEqual(cp.returncode, 0)
         self.assertEqual(cp.stderr, "")
 
+    def test_cross_workspace_absolute_path_and_cd_routing(self) -> None:
+        paper_dir = os.path.join(self.base, "overleaf_paper")
+        os.makedirs(paper_dir)
+        _write(os.path.join(paper_dir, "VLDB.tex"), "\\section{Intro}\n")
+        _write(os.path.join(paper_dir, "AGENTS.md"), "Paper rules\n")
+
+        untracked_misc = os.path.join(self.base, "misc_downloads")
+        os.makedirs(untracked_misc)
+        _write(os.path.join(untracked_misc, "notes.txt"), "scratch\n")
+
+        code_repo = os.path.join(self.base, "rtxn_repo")
+        code_sub = os.path.join(code_repo, "sub")
+        os.makedirs(code_sub)
+        git(["init", "-q", "-b", "main", code_repo])
+        git(["config", "user.email", "t@rtxn.local"], cwd=code_repo)
+        git(["config", "user.name", "t"], cwd=code_repo)
+        _write(os.path.join(code_repo, "engine.py"), "LIMIT = 10\n")
+        _write(os.path.join(code_repo, "AGENTS.md"), "Repo rules v1\n")
+        _write(os.path.join(code_sub, "helper.py"), "H = 1\n")
+        git(["add", "."], cwd=code_repo)
+        git(["commit", "-q", "-m", "init"], cwd=code_repo)
+
+        target_py = os.path.join(code_repo, "engine.py")
+
+        # Viewing an unmarked non-Git outside folder does NOT auto-create a spurious DB
+        handle_hook("start", {"sessionId": "alpha-xws", "cwd": paper_dir})
+        handle_hook(
+            "post",
+            {
+                "sessionId": "alpha-xws",
+                "cwd": paper_dir,
+                "toolName": "view",
+                "toolArgs": {"path": os.path.join(untracked_misc, "notes.txt")},
+            },
+        )
+        _, misc_status = _run_cli(["status", "--cwd", untracked_misc])
+        self.assertIn("no database initialized", misc_status)
+
+        # Alpha reads absolute path in code_repo AND relative AGENTS.md in paper_dir
+        handle_hook(
+            "pre",
+            {
+                "sessionId": "alpha-xws",
+                "cwd": paper_dir,
+                "toolName": "view",
+                "toolArgs": {"path": target_py},
+            },
+        )
+        handle_hook(
+            "post",
+            {
+                "sessionId": "alpha-xws",
+                "cwd": paper_dir,
+                "toolName": "view",
+                "toolArgs": {"path": target_py},
+            },
+        )
+        handle_hook(
+            "post",
+            {
+                "sessionId": "alpha-xws",
+                "cwd": paper_dir,
+                "toolName": "view",
+                "toolArgs": {"path": "AGENTS.md"},
+            },
+        )
+        # Relative read of AGENTS.md in paper_dir must NOT pollute code_repo's read_set!
+        _write(os.path.join(code_repo, "AGENTS.md"), "Repo rules v2\n")
+        self.assertEqual(handle_hook("stop", {"sessionId": "alpha-xws", "cwd": paper_dir}), {})
+
+        # Alpha also reads sub/helper.py via quoted `cd "..." && cat helper.py`
+        cmd_cd = f'set -e\ncd "{code_sub}" && cat helper.py'
+        handle_hook(
+            "pre",
+            {
+                "sessionId": "alpha-xws",
+                "cwd": paper_dir,
+                "toolName": "bash",
+                "toolArgs": {"command": cmd_cd},
+            },
+        )
+        handle_hook(
+            "post",
+            {
+                "sessionId": "alpha-xws",
+                "cwd": paper_dir,
+                "toolName": "bash",
+                "toolArgs": {"command": cmd_cd},
+            },
+        )
+
+        # Beta sitting in paper_dir edits engine.py and helper.py in code_repo
+        handle_hook("start", {"sessionId": "beta-xws", "cwd": paper_dir})
+        handle_hook(
+            "pre",
+            {
+                "sessionId": "beta-xws",
+                "cwd": paper_dir,
+                "toolName": "edit",
+                "toolArgs": {"path": target_py},
+            },
+        )
+        _write(target_py, "LIMIT = 50\n")
+        _write(os.path.join(code_sub, "helper.py"), "H = 2\n")
+        handle_hook(
+            "post",
+            {
+                "sessionId": "beta-xws",
+                "cwd": paper_dir,
+                "toolName": "edit",
+                "toolArgs": {"path": target_py},
+            },
+        )
+
+        # Alpha stops in paper_dir -> blocked with [workspace: ...] tag and both diffs!
+        stop_reply = handle_hook("stop", {"sessionId": "alpha-xws", "cwd": paper_dir}, max_blocks=2)
+        self.assertEqual(stop_reply.get("decision"), "block")
+        reason = stop_reply.get("reason", "")
+        self.assertIn(f"[workspace: {code_repo}]", reason)
+        self.assertIn("engine.py changed (S-beta-xws)", reason)
+        self.assertIn("sub/helper.py changed (S-beta-xws)", reason)
+        self.assertIn("-LIMIT = 10", reason)
+        self.assertIn("+LIMIT = 50", reason)
+
 
 if __name__ == "__main__":
     unittest.main()
