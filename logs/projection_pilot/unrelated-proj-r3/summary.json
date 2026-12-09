@@ -1,0 +1,14 @@
+{
+  "run": "unrelated-proj-r3",
+  "pair": "unrelated",
+  "mode": "projection",
+  "rep": 3,
+  "correct": 1,
+  "b_notified": 0,
+  "b_calls": 5,
+  "b_tokens": 20280,
+  "b_credits": 1.285,
+  "a_credits": 1.164,
+  "b_active_s": 11.26,
+  "wall_s": 25.06
+}

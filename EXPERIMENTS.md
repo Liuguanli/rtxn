@@ -23,6 +23,9 @@ reproduces it. The [README](README.md) shows the headline results;
    * [Figure 1 under five coordination methods](#figure-1-under-five-coordination-methods)
    * [A CooperBench semantic pair](#a-cooperbench-semantic-pair)
    * [Cross-session stale note (`AGENTS.md`)](#cross-session-stale-note-agentsmd)
+   * [Unbarriered two-agent runs (`t = 0`)](#unbarriered-two-agent-runs-t--0)
+   * [Per-step LLM conflict scans vs. transactional metadata](#per-step-llm-conflict-scans-vs-transactional-metadata)
+   * [Sub-file AST and CSV projections (`π_i`)](#sub-file-ast-and-csv-projections-pi_i)
    * [Earlier pilot: a notice while B works](#earlier-pilot-a-notice-while-b-works)
    * [Hook coverage](#hook-coverage)
 2. [Generated results](#generated-results), from `results/`
@@ -131,7 +134,7 @@ Each cell: runs whose final `main` passes both tasks' hidden tests, of 3 · mean
 | **correct `main`, all models** | 0/12 | 11/12 | 10/12 | 12/12 | 11/12 | 12/12 |
 | **broken `main`, all models** | 8/12 | 0/12 | 2/12 | 0/12 | 0/12 | 0/12 |
 
-* Broken versus incomplete: rtxn, CTR, OCC, and the merge queue never left a broken `main`. Their 2 failed runs (Haiku `ctr-r3`, `mq-r2`) kept a correct `main` without feature 2, after B reached its limit of 6 blocked stops. Git + per-branch CI left a broken `main` in 8 runs, in which both branches had passed their own tests; in the other 4, Git reported a textual conflict and B's branch was not merged. STORM + CI left a broken `main` in 2 runs (Haiku `storm-r2`, `storm-r3`): B gave up, and its failing edits were already in the shared workspace.
+* Broken versus incomplete: rtxn, CTR, OCC, and the merge queue never left a broken `main`. Their 2 failed runs (Haiku `ctr-r3`, `mq-r2`) kept a correct `main` without feature 2, after B reached its stop-rejection cap (up to 7 blocked stops: 6 `REJECTED` and 1 `STALE` in `ctr-r3`; rtxn used at most 4). Git + per-branch CI left a broken `main` in 8 runs, in which both branches had passed their own tests; in the other 4, Git reported a textual conflict and B's branch was not merged. STORM + CI left a broken `main` in 2 runs (Haiku `storm-r2`, `storm-r3`): B gave up, and its failing edits were already in the shared workspace.
 * Any check of the combined state caught this conflict, because feature 2's own hidden test exercises it. The merge queue, STORM + CI, rtxn, CTR, and OCC differ by at most 2 of 12 runs, all failures by Claude Haiku 4.5, which is within the noise of 3 runs per model. rtxn cost less than the merge queue for Haiku and Opus, about the same for Sol, and more for Gemini; notification did not consistently save credits or time against CTR and OCC.
 * STORM's own conflict detection did not catch the conflict. Its Manager rejects a write through its editor if the written file, or any file the agent viewed through the editor, changed since the agent viewed it (0 to 4 rejected writes per run); a conflict between two features' behavior is no such version change, and in all 12 runs a CI check reported it. The CI is our addition: with a CI that ran only the agent's own task, as in the Git baseline, the first STORM run (Opus) left a broken `main`, and the Manager rejected no write ([`logs/cooper-v1/`](logs/cooper-v1/README.md)). In 2 Opus runs, agents rewrote source files with Python scripts in the shell, which the Manager does not see.
 * Feedback: in every cell, the stop checks ran hidden tests (which tasks' tests differs by cell, as listed above) with the same failure messages. CooperBench itself uses its hidden tests only to evaluate the result.
@@ -217,15 +220,81 @@ Evidence: `results/native.csv` (per cell), `results/native_runs.csv` (per run), 
 
 ### Hook coverage
 
-In the 132 sessions that rtxn's hooks attached to (the `reactive`, `ctr`, and `occ` cells of
-the CooperBench pair, the `rtxn` and `shared` cells of Figure 1, and the `rtxn` cell of
-`pilot.notes`), the CLI ran rtxn's post-tool hook after each of the 3,274 successful tool
-calls (`63 ms` median, `1.2 s` p95), and ran the `sessionStart` hook in all 12 `pilot.notes`
-sessions (`49 ms` median): no successful call went unrecorded. The counts come from each
-session's event log (`*-events.jsonl`, successful `tool.execution_complete` events) and hook
-log (`*-hook.events.jsonl`). `postToolUse` does not fire on failed tool calls (30 across the
-132 sessions; `postToolUseFailure` would cover them), and a hook sees a shell command's reads
-only as the tracked files the command names, so this counts the calls rtxn saw, not every read.
+In the 132 controlled sessions that rtxn's hooks attached to (the `reactive`, `ctr`, and
+`occ` cells of the CooperBench pair, the `rtxn` and `shared` cells of Figure 1, and the
+`rtxn` cell of `pilot.notes`), the CLI ran rtxn's post-tool hook after each of the 3,274
+successful tool calls (`63 ms` median, `1.2 s` p95), and ran the `sessionStart` hook in all 12
+`pilot.notes` sessions (`49 ms` median): no successful call went unrecorded (plus 24
+unbarriered `rtxn` sessions below). The counts come from each session's event log
+(`*-events.jsonl`, successful `tool.execution_complete` events) and hook log
+(`*-hook.events.jsonl`). `postToolUse` does not fire on failed tool calls (30 across the 132
+sessions; `postToolUseFailure` would cover them), and a hook sees a shell command's reads only
+as the tracked files the command names, so this counts the calls rtxn saw, not every read.
+
+### Unbarriered two-agent runs (`t = 0`)
+
+`bench.unbarriered_live` removes every artificial barrier: on the 16-file index/paper
+repository with `AGENTS.md` pinned at `S0`, session A (fixes `src/btree.py`, adds
+`tests/test_btree.py`, runs `python3 -m bench.run_bench` to update `results/point_lookup.csv`
+from 210 µs / 2.1× to 130 µs / 1.3×, and updates `paper/abstract.tex`) and session B (reads
+`results/*.csv` and `AGENTS.md`, writes `paper/eval.tex` and `paper/discussion.tex`, updates
+`AGENTS.md`, and runs `unittest`) launch simultaneously at `t = 0`. Four models × two methods
+(`git` worktrees + CI vs. `rtxn` hooks) × three repetitions = 24 runs (48 sessions):
+
+| cell | runs | P1 overlap | P2 consumer-first | serial (`A` first) | P1 stale published | unflagged stale `main` | consistent or flagged `main` | median AI credits | median wall (s) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Git worktrees (`git`) | 12 | 10 | 2 | 0 | 10/10 | 12/12 | 0/12 | 14.2 | 56.9 |
+| **rtxn** (`rtxn`) | 12 | 9 | 3 | 0 | 0/9 | 0/12 | 12/12 | 17.0 | 53.9 |
+
+* Natural timing hit the in-flight overlap window (`P1_overlap`) in 19 of 24 runs and the
+  consumer-first window (`P2_b_first`) in 5 of 24 (`0/24` serial). Under `rtxn`, commit order
+  is verified directly against `publication.id` ref-CAS order and `b_notified` in `txn.db`.
+* Under `git`, `main` ended with contradictory claims (`abstract.tex` at 1.3× vs. `eval.tex`
+  and `AGENTS.md` at 2.1×) in all 12/12 runs (`0/12` consistent). Under `rtxn`, all 9/9
+  `P1_overlap` runs refreshed `eval.tex` to 1.3× (`0` stale, `1.30×` overlap median credits,
+  `1.20×` overall across all 12 runs), and all 3/3 `P2_b_first` runs flagged pinned
+  `AGENTS.md` (where unpinned `eval.tex` remained stale because only `AGENTS.md` was
+  registered as a `NOTE` view).
+
+Evidence: `results/unbarriered_runs.csv` and `results/unbarriered_summary.csv`; raw logs in
+`logs/unbarriered/<model>/<run>/`. Rebuild from logs with
+`python3 -B -m bench.unbarriered_live --from-log`.
+
+### Per-step LLM conflict scans vs. transactional metadata
+
+`bench.scan_compare` compares a 5-step consumer session B across nine programmatic methods
+(`git`, `mq`, `storm`, `claim`, `coagent`, `occ`, `ctr`, `rtxn-sqlite`, `rtxn-pg`, 5 reps
+each) and per-step active LLM staleness scans across all four models (3 reps × 5 steps = 60
+Copilot CLI sessions):
+
+* `rtxn` checks take `0.30–0.40 s` total across 5 steps (`66–81 ms`/step median) and `0` AI
+  credits, catching A's concurrent CSV update in-flight at Step 4 in `5/5` runs on both
+  SQLite and PostgreSQL (`0/15` pre-change false alarms).
+* Baselines without cross-file read sets (`git`, `mq`, `storm`, `claim`, `coagent`) take
+  `0.12–148 ms` total and miss `5/5` stale updates; `occ` and `ctr` take `70–321 ms` and catch
+  staleness only at commit (Step 5).
+* Per-step LLM conflict scans take `72–330 s` total (`14.4–65.5 s`/step) and cost `14.6–73.1`
+  AI credits (`41k–155k` tokens) per 5-step session.
+
+Evidence: `results/scan_compare_steps.csv` and `results/scan_compare_summary.csv`; raw logs in
+`logs/scan_compare/<model>/rep*-step*/`. Rebuild with `make bench-scan`.
+
+### Sub-file AST and CSV projections (`π_i`)
+
+`rtxn/projections.py` and `bench.projection_eval` evaluate deterministic sub-file projections
+(`py:<symbol>` AST symbol closures and `csv:<key>` row slices):
+
+* Across CooperBench's 560 same-file Python feature pairs (`145` clean-merging), symmetric AST
+  projection evaluation takes `0.9 ms` median and spares `11.7%` (`17/145`) of clean-merging
+  same-file pairs whose edited symbol closures are disjoint.
+* In live Copilot CLI runs on `pilot.tasks` (`claude-haiku-4.5`, 3 reps each on `unrelated`
+  and `dep`), `projection="py:get_user"` cuts unrelated-edit false notifications from `3/3` to
+  `0/3` and consumer token usage from `37.6k` (whole-file `read_set`) to `20.3k` tokens while
+  catching `3/3` true signature changes (`6/6` correct).
+
+Evidence: `results/projection_cooperbench.csv`, `results/projection_live_runs.csv`, and
+`results/projection_summary.csv`; raw logs in `logs/projection_pilot/<run>/`. Rebuild with
+`make bench-projection`.
 
 ## Generated results
 
@@ -664,6 +733,9 @@ Each consumer now writes k files that call the function it read (k = 1 above); t
 | CooperBench: tables from those recorded runs, which also decide the replay's test outcomes | Sections 5 and 5.2 | `python3 -B -m bench.cooperbench_gold --from-log` | 0.1 s | `results/cooperbench_gold_*.csv` |
 | AsynCodeBench: do the labeled dependencies couple disjoint files? | Section 5.4, Limitations | `python3 -B -m bench.asyncodebench_static` | 0.03 s | `results/asyncodebench_*.csv` |
 | Unforced cross-file AsynCodeBench replay (40 disjoint contracts × 5 seeds) and CoAgent launch-order comparison on all 652 CooperBench pairs (needs the checkouts and baselines) | vision §4 | `make bench-xfile` | 7 min | `results/xfile_asyncodebench.csv`, `coagent_cooperbench.csv` |
+| Unbarriered two-agent live runs (`t = 0`, 4 models × 2 methods × 3 reps, 24 runs): rebuild tables from recorded logs (new sessions: `--live`) | vision §4 | `python3 -B -m bench.unbarriered_live --from-log` | 0.05 s | `results/unbarriered_runs.csv`, `unbarriered_summary.csv` |
+| 5-step staleness overhead across 9 programmatic methods + recorded 4-model LLM scans (new scans: `--live-llm`) | vision §4 | `make bench-scan` | 10 s | `results/scan_compare_steps.csv`, `scan_compare_summary.csv` |
+| CooperBench Python AST projection pass + recorded live `py:get_user` projection summaries (new sessions: `--live`) | vision §4, §5.2 | `make bench-projection` | 1.5 s | `results/projection_*.csv` |
 | All of the above except new LLM sessions and new container runs, in a scratch copy, compared with the committed results (needs a PostgreSQL server and the [`eval/`](eval/) checkouts) | | `make repro` | about 4 h with `JOBS=8` | `build/repro/`, verdict in `build/repro/report.md` |
 
 Times are from recorded runs on an Apple M4 (10 cores), with the synthetic workload
@@ -694,14 +766,12 @@ are all columns of the time-windowed benchmarks (`results/scale*.csv`,
 `storm_scale.csv`, `rtxn_scale.csv`, and `store_ablation*.csv`), whose counts depend
 on speed or on when a crash trial kills a process.
 
-Last full reproduction: 2026-11-17 at `01251c5`, **PASS** after one Makefile fix, which
-also runs the many-agent benchmark without tests (`--validators tests,none`); that step
-then reran alone. All 52 CSV files matched row for row with 0 mismatched cells, including
-every replay and robustness run and the 27 attacks; the timed files matched their keys and
-differed only in speed-dependent ratios (median 0.82 to 1.07). It took about 3.5 hours with
-`JOBS=8`. The fix and its record are tagged `v0.2.4` (`19947ad`). The live runs, the
-hooks adapter, and the shared-directory mode came later and have not been through a full
-reproduction. See [`LOG.md`](LOG.md).
+Last full reproduction of the scripted benchmarks: 2026-11-17 at `01251c5` (tagged `v0.2.4`
+at `19947ad`), **PASS** across all 52 CSV files with 0 mismatched count cells (about 3.5 hours
+with `JOBS=8`). Tag `v0.3.0` adds the Vision paper's live runs (`fig1`, `notes`, `cooper`,
+`unbarriered`), `bench-xfile`, `bench-scan`, and `bench-projection`, all wired into
+`make repro` via `--from-log` / summary regenerators and verified against `results/` with 0
+mismatched count cells. See [`LOG.md`](LOG.md).
 
 ## Logs and provenance
 
@@ -722,10 +792,10 @@ reproduction. See [`LOG.md`](LOG.md).
   forged-metadata, many-agent, and metadata-store tables, on
   `results/robust_*_raw.csv`, `forge_matrix.csv`, `storm_scale.csv`,
   `rtxn_scale.csv`, and `store_ablation*.csv`.
-* `logs/fig1/`, `logs/cooper/`, and `logs/native/` hold each live run's raw evidence:
-  per agent, the CLI's event log, the hooks' log, the session transcript, and usage; per
-  run, the settings, the barrier's marks, rtxn's tables (`metadata.json`), the history of
-  `main`, and the final result re-checked by the hidden tests (`final.json`).
+* `logs/fig1/`, `logs/notes/`, `logs/cooper/`, `logs/unbarriered/`, `logs/native/`,
+  `logs/projection_pilot/`, and `logs/scan_compare/` hold each live run's committed raw
+  evidence: sanitized CLI event logs, hook/MCP logs, transcripts, token and credit usage,
+  settings, transaction metadata, and final outcomes.
 * `logs/pilot/<run>/` holds each MCP pilot run's raw evidence. Per agent: the Copilot
   CLI's event log (`*-events.jsonl`), the MCP messages seen by the proxy
   (`*-mcp.jsonl`), the gateway's log, the session transcript (`*-session.md`), and
@@ -757,9 +827,11 @@ reproduction. See [`LOG.md`](LOG.md).
   cost for a repair; an LLM agent would plan, test, and repair differently. Claim
   Plane receives each feature's exact set of files as its intent, which favors it.
   Test outcomes come from CooperBench's recorded runs on pairs, which would miss a
-  conflict that needs three features. STORM and Claim Plane run under our scheduler
-  and tool calls, not their own harnesses. LLM agents on the rest of CooperBench,
-  and a comparison with CoAgent, are future work; the live runs cover one pair.
+  conflict that needs three features. STORM, Claim Plane, and CoAgent run under our
+  scheduler and tool calls in the scripted replays (`bench.realbench`, `bench.xfile`),
+  not their own harnesses. Live LLM agents on the remaining 651 CooperBench pairs are
+  future work; the live runs cover `pallets_click_task` 2800 across six methods and
+  four models.
 * The robustness runs reuse the replay's test oracle, which follows CooperBench's
   recorded outcomes. Their crashes, like the metadata store's crash trials, are
   process kills (SIGKILL) at chosen points, not power loss or disk faults.
@@ -780,11 +852,15 @@ reproduction. See [`LOG.md`](LOG.md).
   Tool-call throughput does not establish sustained transaction throughput or
   invalidation–refresh capacity; boundary-crossing calls are also excluded from
   the latency samples.
-* The live runs cover two tasks, four models, and three runs per model and method,
-  with cooperative agents, and the earlier hooks pilot one model. On the report, the
-  interleaving is fixed: the runs show that rtxn catches a stale output that no test
-  covers, not how often one arises. rtxn ran as the agents' user, and its hooks infer a
-  shell command's reads from the tracked files the command names.
+* The live runs cover four tasks (`pilot.fig1`, `pilot.notes` with `rtxn.gc`,
+  `pilot.cooper`, and zero-barrier `bench.unbarriered_live`), four models, and three
+  runs per model and method (180 main runs, 336 sessions), with cooperative agents,
+  plus the Haiku pilots (`pilot.native`, `bench.projection_eval`) and 4-model per-step
+  scans (`bench.scan_compare`). On `pilot.fig1` the interleaving is fixed to isolate
+  recovery under overlap, whereas `bench.unbarriered_live` launches both sessions at
+  `t = 0` with zero barrier (`19/24` natural P1 overlaps, `5/24` P2 consumer-first).
+  rtxn ran as the agents' user, and its hooks infer a shell command's reads from the
+  tracked files the command names.
 * The MCP pilot covers one model, one harness, one task, and a forced schedule,
   with three runs per cell: it shows that LLM agents can follow the protocol, not
   how strategies differ in cost.

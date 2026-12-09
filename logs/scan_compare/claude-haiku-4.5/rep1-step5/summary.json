@@ -1,0 +1,14 @@
+{
+  "model_id": "claude-haiku-4.5",
+  "model_label": "Claude Haiku 4.5 (scan)",
+  "rep": 1,
+  "step": 5,
+  "exit": 0,
+  "wall_ms": 25483.643000014126,
+  "api_ms": 20631.0,
+  "requests": 3,
+  "tokens": 58001,
+  "credits": 2.48337,
+  "premium_req": 0.33,
+  "flagged_changed": 1
+}

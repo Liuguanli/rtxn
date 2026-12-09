@@ -943,12 +943,52 @@ def summarize_records(
     return step_rows, summary_rows
 
 
+def load_recorded_llm_scans(logs_dir: str = LOGS_DIR, reps: int = LLM_REPS) -> List[StepRecord]:
+    records: List[StepRecord] = []
+    for model_id, label, _cap in MODELS:
+        for rep in range(1, reps + 1):
+            cum_ms = 0.0
+            for step in STEPS:
+                run_dir = os.path.join(logs_dir, model_id, f"rep{rep}-step{step}")
+                meta_path = os.path.join(run_dir, "summary.json")
+                events_path = os.path.join(run_dir, "events.jsonl")
+                if not os.path.exists(meta_path) or not os.path.exists(events_path):
+                    raise FileNotFoundError(f"Missing recorded LLM scan log in {run_dir}")
+                cached = json.loads(_read_text(meta_path))
+                flag = _assistant_flagged_changed(events_path)
+                wall_ms = float(cached["wall_ms"])
+                cum_ms += wall_ms
+                records.append(
+                    StepRecord(
+                        method_id=f"scan-{model_id}",
+                        method_label=str(cached.get("model_label") or label),
+                        family="llm_scan",
+                        rep=rep,
+                        step=step,
+                        check_ms=wall_ms,
+                        cum_ms=cum_ms,
+                        tokens=int(cached["tokens"]),
+                        credits=float(cached["credits"]),
+                        premium_req=float(cached["premium_req"]),
+                        detected_here=1 if (step == 4 and flag == 1) else 0,
+                        flagged_changed=flag,
+                    )
+                )
+    return records
+
+
 def main(argv: Optional[Sequence[str]] = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--pg", default=None, help="Optional PostgreSQL URL for rtxn (PostgreSQL)")
     parser.add_argument(
         "--live-llm", action="store_true", help="Run live Copilot CLI scans across all 4 models"
     )
+    parser.add_argument(
+        "--from-log",
+        action="store_true",
+        help="Run programmatic methods live and load recorded LLM scans from logs/scan_compare/",
+    )
+    parser.add_argument("--logs", default=LOGS_DIR, help="Recorded scan_compare logs directory")
     parser.add_argument("--workers", type=int, default=6, help="Max parallel Copilot CLI workers")
     parser.add_argument("--quick", action="store_true", help="Quick 2-rep programmatic smoke check")
     args = parser.parse_args(argv)
@@ -956,7 +996,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     reps = 2 if args.quick else PROG_REPS
     records = run_programmatic_baselines(reps=reps, pg_url=args.pg)
-    if args.live_llm and not args.quick:
+    if args.from_log and not args.quick:
+        records.extend(load_recorded_llm_scans(logs_dir=args.logs, reps=LLM_REPS))
+    elif args.live_llm and not args.quick:
         records.extend(run_live_llm_scans(workers=args.workers, reps=LLM_REPS))
 
     step_rows, summary_rows = summarize_records(records)

@@ -1,0 +1,14 @@
+{
+  "run": "dep-proj-r1",
+  "pair": "dep",
+  "mode": "projection",
+  "rep": 1,
+  "correct": 1,
+  "b_notified": 1,
+  "b_calls": 15,
+  "b_tokens": 58369,
+  "b_credits": 3.104,
+  "a_credits": 1.928,
+  "b_active_s": 36.86,
+  "wall_s": 57.36
+}

@@ -1,0 +1,14 @@
+{
+  "model_id": "gemini-4-carbon",
+  "model_label": "Gemini 4 Carbon (scan)",
+  "rep": 1,
+  "step": 4,
+  "exit": 0,
+  "wall_ms": 48824.57079179585,
+  "api_ms": 45062.0,
+  "requests": 3,
+  "tokens": 54170,
+  "credits": 9.72328,
+  "premium_req": 1.0,
+  "flagged_changed": 1
+}

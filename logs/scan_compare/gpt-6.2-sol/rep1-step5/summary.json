@@ -1,0 +1,14 @@
+{
+  "model_id": "gpt-6.2-sol",
+  "model_label": "GPT-6.2 Sol (scan)",
+  "rep": 1,
+  "step": 5,
+  "exit": 0,
+  "wall_ms": 13030.411542393267,
+  "api_ms": 6586.0,
+  "requests": 2,
+  "tokens": 30618,
+  "credits": 3.29672,
+  "premium_req": 1.0,
+  "flagged_changed": 1
+}

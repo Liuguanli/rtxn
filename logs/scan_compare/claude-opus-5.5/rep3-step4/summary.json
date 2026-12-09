@@ -1,0 +1,14 @@
+{
+  "model_id": "claude-opus-5.5",
+  "model_label": "Claude Opus 5.5 (scan)",
+  "rep": 3,
+  "step": 4,
+  "exit": 0,
+  "wall_ms": 16116.15225020796,
+  "api_ms": 10917.0,
+  "requests": 3,
+  "tokens": 77464,
+  "credits": 7.77018,
+  "premium_req": 15.0,
+  "flagged_changed": 1
+}

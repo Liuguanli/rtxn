@@ -313,9 +313,30 @@ def _run_one_projection_pair(pair_name: str, rep: int, force: bool = False) -> D
         shutil.rmtree(work, ignore_errors=True)
 
 
+def _load_recorded_projection(logs_dir: str, pair_name: str, rep: int) -> Dict[str, Any]:
+    run_name = f"{pair_name}-proj-r{rep}"
+    log_dir = os.path.join(logs_dir, run_name)
+    summary_path = os.path.join(log_dir, "summary.json")
+    if not os.path.exists(summary_path):
+        raise FileNotFoundError(f"Missing recorded projection summary: {summary_path}")
+    for nm in ("A", "B"):
+        for suffix in ("events.jsonl", "usage.json", "mcp.jsonl"):
+            req = os.path.join(log_dir, f"{nm}-{suffix}")
+            if not os.path.exists(req):
+                raise FileNotFoundError(f"Missing recorded projection evidence: {req}")
+    with open(summary_path, encoding="utf-8") as handle:
+        return dict(json.load(handle))
+
+
 def main(argv: Optional[Sequence[str]] = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--live", action="store_true", help="Run live Copilot CLI projection pairs")
+    parser.add_argument(
+        "--from-log",
+        action="store_true",
+        help="Recompute static CooperBench AST slices and rebuild live projection CSVs from logs",
+    )
+    parser.add_argument("--logs", default=LOGS_DIR, help="Recorded projection logs directory")
     parser.add_argument("--force", action="store_true", help="Ignore cached live run summaries")
     parser.add_argument("--workers", type=int, default=3, help="Parallel live pair workers")
     args = parser.parse_args(argv)
@@ -325,22 +346,26 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     write_csv("projection_cooperbench.csv", [static_stats], list(static_stats.keys()))
     logger.info("CooperBench static AST projection stats: %s", static_stats)
 
-    if args.live:
+    if args.live or args.from_log:
         jobs = [(pair_name, rep) for pair_name in LIVE_PAIRS for rep in range(1, LIVE_REPS + 1)]
         runs: List[Dict[str, Any]] = []
-        with concurrent.futures.ThreadPoolExecutor(max_workers=args.workers) as pool:
-            futs = [pool.submit(_run_one_projection_pair, p, r, args.force) for p, r in jobs]
-            for fut in concurrent.futures.as_completed(futs):
-                row = fut.result()
-                logger.info(
-                    "Projection live %s: correct=%d notified=%d b_tokens=%d b_calls=%d",
-                    row["run"],
-                    row["correct"],
-                    row["b_notified"],
-                    row["b_tokens"],
-                    row["b_calls"],
-                )
-                runs.append(row)
+        if args.from_log:
+            for p, r in jobs:
+                runs.append(_load_recorded_projection(args.logs, p, r))
+        else:
+            with concurrent.futures.ThreadPoolExecutor(max_workers=args.workers) as pool:
+                futs = [pool.submit(_run_one_projection_pair, p, r, args.force) for p, r in jobs]
+                for fut in concurrent.futures.as_completed(futs):
+                    row = fut.result()
+                    logger.info(
+                        "Projection live %s: correct=%d notified=%d b_tokens=%d b_calls=%d",
+                        row["run"],
+                        row["correct"],
+                        row["b_notified"],
+                        row["b_tokens"],
+                        row["b_calls"],
+                    )
+                    runs.append(row)
         runs.sort(key=lambda x: (str(x["pair"]), int(x["rep"])))
         write_csv(
             "projection_live_runs.csv",

@@ -18,10 +18,7 @@ build/
 results/.realbench_*.jsonl
 results/.robust_*.jsonl
 
-# Machine-local settings (e.g. PAPER_DIR for `make sync-paper`) and scratch scan/live logs
+# Machine-local settings (e.g. PAPER_DIR for `make sync-paper`)
 local.mk
-logs/scan_compare/
-logs/projection_pilot/
-logs/unbarriered/
 
 

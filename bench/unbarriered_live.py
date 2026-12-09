@@ -368,7 +368,7 @@ def _prepare_rtxn_cell(work: str, checks_dir: str) -> tuple[str, dict[str, str]]
 
 def _collect_cell_outcome(
     cell: str, state_dir: str, cwds: Mapping[str, str], finish_order: Sequence[str], checks_dir: str
-) -> Tuple[Dict[str, str], int, int]:
+) -> Tuple[Dict[str, str], int, int, List[str]]:
     if cell == "git":
         for nm in finish_order:
             wt = cwds[nm]
@@ -385,7 +385,7 @@ def _collect_cell_outcome(
         repo = Repo(os.path.join(state_dir, ".git"))
         main_oid = repo.resolve(MAIN_REF)
         tree = {p: repo.get_blob(oid) for p, oid in repo.tree_map(main_oid).items()}
-        return tree, 0, 0
+        return tree, 0, 0, list(finish_order)
 
     env = open_environment(state_dir, checks_dir)
     try:
@@ -398,7 +398,15 @@ def _collect_cell_outcome(
             ).fetchone()[0]
             > 0
         )
-        return tree, note_flagged, b_notified
+        cas_rows = env.store.conn.execute(
+            "SELECT t.agent FROM publication p JOIN txn t ON t.id = p.txn "
+            "WHERE p.state = 'PUBLISHED' AND t.agent IN ('A', 'B') ORDER BY p.id"
+        ).fetchall()
+        cas_order: List[str] = []
+        for (ag,) in cas_rows:
+            if ag not in cas_order:
+                cas_order.append(str(ag))
+        return tree, note_flagged, b_notified, (cas_order or list(finish_order))
     finally:
         env.store.close()
 
@@ -485,7 +493,7 @@ def _run_one_unbarriered(model_id: str, cell: str, rep: int, force: bool = False
         b_read_s = _first_csv_read_offset(os.path.join(work, "B-events.jsonl"), started)
         a_dur = round(ended["A"] - started, 2)
         b_dur = round(ended["B"] - started, 2)
-        tree, note_flagged, b_notified = _collect_cell_outcome(
+        tree, note_flagged, b_notified, commit_order = _collect_cell_outcome(
             cell, state_dir, cwds, finish_order, checks_dir
         )
 
@@ -500,9 +508,9 @@ def _run_one_unbarriered(model_id: str, cell: str, rep: int, force: bool = False
         abs_state = _classify_claim(abs_txt)
         note_state = _classify_claim(note_txt)
 
-        if finish_order[0] == "B":
+        if commit_order[0] == "B":
             schedule_class = "P2_b_first"
-        elif b_read_s is not None and b_read_s < a_dur:
+        elif (cell == "rtxn" and b_notified == 1) or (b_read_s is not None and b_read_s < a_dur):
             schedule_class = "P1_overlap"
         else:
             schedule_class = "serial_a_first"
@@ -586,9 +594,39 @@ def summarize_unbarriered(rows: Sequence[Mapping[str, Any]]) -> List[Unbarriered
     return out
 
 
+def _load_recorded_unbarriered(logs_dir: str, model_id: str, cell: str, rep: int) -> Dict[str, Any]:
+    run_id = f"{cell}-r{rep}"
+    log_dir = os.path.join(logs_dir, model_id, run_id)
+    summary_path = os.path.join(log_dir, "summary.json")
+    if not os.path.exists(summary_path):
+        raise FileNotFoundError(f"Missing recorded unbarriered summary: {summary_path}")
+    for nm in ("A", "B"):
+        for suffix in ("events.jsonl", "usage.json"):
+            req = os.path.join(log_dir, f"{nm}-{suffix}")
+            if not os.path.exists(req):
+                raise FileNotFoundError(f"Missing recorded unbarriered evidence: {req}")
+    with open(summary_path, encoding="utf-8") as handle:
+        row = dict(json.load(handle))
+    if cell == "rtxn":
+        sched = str(row.get("schedule_class"))
+        notified = int(row.get("b_notified", 0))
+        flagged = int(row.get("note_flagged", 0))
+        if sched == "P1_overlap" and notified != 1:
+            raise ValueError(f"{model_id}/{run_id}: P1_overlap without b_notified=1")
+        if sched == "P2_b_first" and (notified != 0 or flagged != 1):
+            raise ValueError(f"{model_id}/{run_id}: P2_b_first inconsistent with ref-CAS state")
+    return row
+
+
 def main(argv: Optional[Sequence[str]] = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--live", action="store_true", help="Execute live unbarriered runs")
+    parser.add_argument(
+        "--from-log",
+        action="store_true",
+        help="Rebuild CSVs strictly from committed logs/unbarriered/ without launching Copilot CLI",
+    )
+    parser.add_argument("--logs", default=LOGS_DIR, help="Recorded unbarriered logs directory")
     parser.add_argument("--force", action="store_true", help="Ignore cached live run summaries")
     parser.add_argument("--workers", type=int, default=4, help="Parallel 2-agent runs")
     parser.add_argument(
@@ -597,7 +635,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     args = parser.parse_args(argv)
 
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
-    if not args.live:
+    if not args.live and not args.from_log:
         return 0
 
     jobs = [(m, c, r) for r in range(1, REPS + 1) for m in MODELS for c in CELLS]
@@ -607,24 +645,29 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         if not jobs:
             raise SystemExit(f"No matching jobs for --only={args.only!r}")
     results: List[Dict[str, Any]] = []
-    with concurrent.futures.ThreadPoolExecutor(max_workers=args.workers) as pool:
-        futs = {
-            pool.submit(_run_one_unbarriered, m, c, r, args.force): (m, c, r) for m, c, r in jobs
-        }
-        for fut in concurrent.futures.as_completed(futs):
-            row = fut.result()
-            logger.info(
-                "Unbarriered %s %s: sched=%s order=%s eval=%s flag=%d stale=%d (%.1fs)",
-                row["model"],
-                row["run"],
-                row["schedule_class"],
-                row["finish_order"],
-                row["eval_state"],
-                row["note_flagged"],
-                row["unflagged_stale_main"],
-                row["wall_s"],
-            )
-            results.append(row)
+    if args.from_log:
+        for m, c, r in jobs:
+            results.append(_load_recorded_unbarriered(args.logs, m, c, r))
+    else:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=args.workers) as pool:
+            futs = {
+                pool.submit(_run_one_unbarriered, m, c, r, args.force): (m, c, r)
+                for m, c, r in jobs
+            }
+            for fut in concurrent.futures.as_completed(futs):
+                row = fut.result()
+                logger.info(
+                    "Unbarriered %s %s: sched=%s order=%s eval=%s flag=%d stale=%d (%.1fs)",
+                    row["model"],
+                    row["run"],
+                    row["schedule_class"],
+                    row["finish_order"],
+                    row["eval_state"],
+                    row["note_flagged"],
+                    row["unflagged_stale_main"],
+                    row["wall_s"],
+                )
+                results.append(row)
 
     runs_csv = os.path.join(ROOT, "results", "unbarriered_runs.csv")
     if args.only and os.path.exists(runs_csv):

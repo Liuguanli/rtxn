@@ -12,6 +12,46 @@ Result:   numbers and verdict; links to logs/runs/... and the report
 Next:     follow-up or open question
 ```
 
+## 2026-12-09 12:15  Unbarriered 24-run live benchmark, per-step LLM scan comparison, AST/CSV projections, substrates, and Vision artifact alignment (Copilot, assisting the author)
+
+What: Adds and documents the complete experimental and systems additions reported in
+*Agent Inconsistency Is a Transaction Problem [Vision]*:
+* `bench/xfile.py` (`make bench-xfile`, `3f96581`): 200 unforced cross-file AsynCodeBench
+  runs (40 disjoint contracts × 5 seeds) and 3,912 CoAgent runs across all 652 CooperBench
+  pairs (`results/xfile_asyncodebench.csv`, `results/coagent_cooperbench.csv`).
+* `rtxn/projections.py` and `bench/projection_eval.py` (`make bench-projection`, `7ad557c`):
+  deterministic Python AST (`py:<symbol>`) and CSV (`csv:<key>`) sub-file projections, static
+  CooperBench evaluation across 560 same-file Python pairs, and 6 live Copilot CLI runs on
+  `pilot.tasks` (`logs/projection_pilot/`, `results/projection_*.csv`).
+* `bench/scan_compare.py` and `bench/unbarriered_live.py` (`make bench-scan`, `9511f9c`):
+  5-step consumer overhead comparison across 9 programmatic methods and 4 live Copilot CLI
+  scan models (`logs/scan_compare/`, `results/scan_compare_*.csv`), plus 24 simultaneous
+  `t = 0` zero-barrier two-agent Copilot CLI runs across 4 models × `git` vs. `rtxn` × 3 reps
+  (`logs/unbarriered/`, `results/unbarriered_*.csv`), classifying `rtxn` commit order directly
+  by `publication.id` ref-CAS order and `b_notified` in `txn.db`.
+* `rtxn/substrate.py`, `rtxn/cli.py`, and `rtxn/hooks.py` (`6067ed4`, `2936d96`): pluggable
+  Git and Git-free filesystem workspace substrates plus cross-workspace lifecycle hook
+  routing; `ARTIFACT.md`, `EXPERIMENTS.md`, `Makefile`, and `.gitignore` updated with
+  `--from-log` steps in `make repro` and committed raw logs for all three new live suites.
+
+Why: Completes the Vision paper's zero-barrier timing check, LLM scan cost comparison,
+sub-file `π_i` slice prototype, and full `make repro` / `ARTIFACT.md` parity across all 70
+non-quick CSV files in `results/`.
+
+Result: In `bench.unbarriered_live`, natural timing hit P1 overlap in `19/24` runs and P2
+consumer-first in `5/24` (`0/24` serial); `git` left `main` inconsistent in `12/12` runs
+(`0/12` consistent), whereas `rtxn` repaired `eval.tex` to `1.3x` in all `9/9` P1 overlaps
+(`0` stale, `1.30x` overlap median credits, `1.20x` overall) and flagged pinned `AGENTS.md`
+in all `3/3` P2 runs. In `bench.scan_compare`, `rtxn` took `0.30–0.40 s` and `0` credits over
+5 steps vs. `72–330 s` and `15–73` credits for per-step LLM scans. In `bench.projection_eval`,
+AST slices (`0.9 ms` median) spared `11.7%` (`17/145`) of clean-merging same-file CooperBench
+Python pairs and cut live `unrelated` false alarms from `3/3` to `0/3` (`37.6k -> 20.3k`
+tokens). `--from-log` reproduces `unbarriered_*.csv` and `projection_live_*.csv` with 0 byte
+diffs, and `make check` passes.
+
+Next: tag `v0.3.0`, record its commit and source archive SHA-256 in the entry above, and push
+`main` and `v0.3.0`.
+
 ## 2026-11-28 12:38  Persistent note holders and 4-model cross-session stale-note live runs (Copilot, assisting the author)
 
 What: `rtxn/notes.py`, `rtxn/store.py`, `rtxn/deps.py`, `rtxn/coordinator.py`, and
