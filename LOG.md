@@ -12,6 +12,26 @@ Result:   numbers and verdict; links to logs/runs/... and the report
 Next:     follow-up or open question
 ```
 
+## 2026-12-09 15:42  Tag v0.3.2: README 180/336 live totals and EXPERIMENTS 45.5 s median sync
+
+What: Annotated tag `v0.3.2` on `a86caf9` (clean tree). Aligns the live Copilot CLI run
+total in `README.md` (`180` main runs / `336` sessions, including the `24` zero-barrier runs
+/ `48` sessions) and the `git` cell median wall-clock time in `EXPERIMENTS.md` (`45.5` s,
+matching `results/unbarriered_summary.csv`). Committed after the tag since a file cannot
+contain its own hash.
+
+Why: Ensures byte-level numerical parity across `README.md`, `EXPERIMENTS.md`, `ARTIFACT.md`,
+`results/*.csv`, and the PVLDB Vision paper.
+
+Result: commit `a86caf9d9b16f442de45c303497a14b5394b2b2c`, tree
+`58f4b625d8295faaf5d544a7c553bb1a8c3ee00d`, tag object
+`9311e4c25750500ce104876c87952327e7e1f3d8`. Source archive:
+`git archive --format=tar --prefix=rtxn-v0.3.2/ v0.3.2 | shasum -a 256` gives
+`43a2ab16f69d51d4da6a90cc04e7284b0ed2682e791dfd47f86c3a9810956ee3` (184,688,640 bytes,
+Git 2.54.0). `python3 scripts/update_readme.py --check` passes.
+
+Next: push `main` and `v0.3.2` to `origin`.
+
 ## 2026-12-09 14:25  Tag v0.3.1: artifact documentation wording polish
 
 What: Annotated tag `v0.3.1` on `772dcc7` (clean tree). Includes the Windows/multi-product
