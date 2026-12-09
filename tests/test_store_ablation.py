@@ -125,8 +125,9 @@ class VerifierTest(unittest.TestCase):
 
 
 def _plan(backends: tuple, pg: str = "") -> Any:
+    crash_s = 3.0 if os.name == "nt" else 1.0
     return sa.Plan(backends=backends, agents=(3,), history=(100,), seconds=0.6, trials=1,
-                   crash_agents=3, crash_seconds=1.0, stuck_seconds=2.0,
+                   crash_agents=3, crash_seconds=crash_s, stuck_seconds=2.0,
                    workload=sa.Workload(think_ms=1.0), seed="test", pg=pg)
 
 
@@ -155,7 +156,7 @@ class RunTest(Runs):
         self.run_clean(_plan((sa.SQLITE, sa.ATOMIC)))
 
     def test_sqlite_recovers_from_a_crash_inside_commit(self) -> None:
-        row = sa.crash_trial(_plan((sa.SQLITE,)), sa.SQLITE, self.root, 0, (0, "half", 0.1))
+        row = sa.crash_trial(_plan((sa.SQLITE,)), sa.SQLITE, self.root, 0, (0, "half", 0.02))
         self.assertEqual((row["hit"], row["outcome"]), (1, "recovered"))
         self.assertEqual((row["corrupt"], row["partial"], row["lost_acked"]), (0, 0, 0))
 
