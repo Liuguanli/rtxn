@@ -396,7 +396,7 @@ def run_point(config: Config) -> Row:
         for proc in procs:
             proc.start()
         messages = collect(procs, barrier, results, config)
-        load1 = os.getloadavg()[0]
+        load1 = os.getloadavg()[0] if hasattr(os, "getloadavg") else float("nan")
         for proc in procs:
             proc.join(timeout=60)
         found, final = audit(root, s0)
@@ -465,7 +465,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     agents = _ints(args.agents) or list(QUICK_AGENTS if args.quick else AGENTS)
     seeds = args.seeds or (1 if args.quick else SEEDS)
     seconds = args.seconds or (QUICK_SECONDS if args.quick else SECONDS)
-    print(f"{machine()}; load {os.getloadavg()}", file=sys.stderr, flush=True)
+    _load_str = os.getloadavg() if hasattr(os, "getloadavg") else "n/a"
+    print(f"{machine()}; load {_load_str}", file=sys.stderr, flush=True)
     rows: List[Row] = []
     started = time.perf_counter()
     for seed in range(seeds):
@@ -483,7 +484,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     if not args.quick:
         path = write_csv("rtxn_scale.csv", rows + summary, FIELDS)
         print(f"wrote {os.path.relpath(path, ROOT)} ({len(rows)} runs, {len(summary)} means)")
-    print(f"{time.perf_counter() - started:.0f} s; load {os.getloadavg()}", file=sys.stderr)
+    _load_end = os.getloadavg() if hasattr(os, "getloadavg") else "n/a"
+    print(f"{time.perf_counter() - started:.0f} s; load {_load_end}", file=sys.stderr)
     return 0
 
 

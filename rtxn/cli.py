@@ -31,27 +31,39 @@ from .gateway import _file_delta
 from .gc import TABLES as GC_TABLES
 from .gc import collect as collect_env
 from .gitstore import NULL_OID, Repo, git
-from .hooks import PRODUCTS, _clip, _context, observed, parse_event
+from .hooks import (
+    PRODUCTS,
+    _clip,
+    _context,
+    _stop_block_reply,
+    observed,
+    parse_event,
+    read_stdin_utf8,
+)
 from .notes import NOTE_PATHS, NOTE_PREFIX
 from .projections import evaluate_projection
 from .store import BaseStore, is_postgres, open_store
 from .substrate import (
-    MARKER_FILE,
     FilesystemSubstrate,
     GitSubstrate,
     WorkspaceSubstrate,
     detect_substrate,
     ensure_private_dir,
     git_worktree_info,
+    has_workspace_marker,
+    is_strict_subpath,
     is_uri_workspace,
     load_substrate_from_state_root,
     read_substrate_text,
     render_substrate_delta,
     rtxn_home_dir,
+    same_or_subpath,
     save_substrate_meta,
 )
 
 logger = logging.getLogger("rtxn.cli")
+
+INSTALL_TARGETS = ("copilot", "claude", "codex", "cursor", "all")
 
 KNOWN_FILE = "workspaces.json"
 LOCK_FILE = "rtxn.lock"
@@ -170,6 +182,8 @@ def _load_json(path: str, default: T) -> Any:
 
 
 def _fsync_dir(folder: str) -> None:
+    if os.name == "nt":
+        return
     try:
         dirfd = os.open(folder, os.O_RDONLY)
     except OSError:
@@ -409,11 +423,24 @@ def _session_key(payload: Mapping[str, Any]) -> str:
     raw = str(
         payload.get("sessionId")
         or payload.get("session_id")
+        or payload.get("conversation_id")
         or os.environ.get("RTXN_SESSION")
         or "default"
     )
     clean = "".join(ch for ch in raw if ch.isalnum() or ch in "-_")[:40] or "default"
     return clean if clean.startswith("S-") else f"S-{clean}"
+
+
+def _payload_cwd(payload: Mapping[str, Any], cwd_override: str | None) -> str:
+    raw_cwd = payload.get("cwd")
+    if isinstance(raw_cwd, str) and raw_cwd.strip():
+        return raw_cwd.strip()
+    ws_roots = payload.get("workspace_roots")
+    if isinstance(ws_roots, Sequence) and not isinstance(ws_roots, (str, bytes)):
+        for item in ws_roots:
+            if isinstance(item, str) and item.strip():
+                return item.strip()
+    return str(cwd_override or os.getcwd())
 
 
 def _head_oid(ws: str, substrate: WorkspaceSubstrate | None = None) -> str:
@@ -601,7 +628,6 @@ def _explicit_foreign_reads(
 ) -> set[str]:
     """Capture only explicit absolute/tilde paths targeting a foreign workspace ``ws``."""
     ws_real = os.path.realpath(ws)
-    prefix = ws_real + os.sep
     raw_vals: list[str] = []
     for key in ("path", "file_path", "filePath"):
         val = args.get(key)
@@ -621,8 +647,8 @@ def _explicit_foreign_reads(
         if not os.path.isabs(exp):
             continue
         full = os.path.realpath(exp)
-        if full.startswith(prefix):
-            rel = os.path.relpath(full, ws_real).replace(os.sep, "/")
+        if is_strict_subpath(full, ws_real):
+            rel = os.path.relpath(full, ws_real).replace(os.sep, "/").replace("\\", "/")
             if rel in candidates:
                 hits.add(rel)
     return hits
@@ -720,11 +746,13 @@ def _hook_stop(
 
 
 _CD_CMD_RE = re.compile(
-    r"""(?:^|[;&|(\n]\s*)cd(?:\s+--)?\s+(?:"([^"]+)"|'([^']+)'|([/~][^\s;&|)"']+))""",
-    re.MULTILINE,
+    r"""(?:^|[;&|(\n]\s*)(?:cd(?:\s+/d|\s+--)?|Set-Location|Push-Location)\s+(?:"([^"]+)"|'([^']+)'|((?:[/~]|[A-Za-z]:[\\/])[^\s;&|)"']+))""",
+    re.MULTILINE | re.IGNORECASE,
 )
 _PATCH_FILE_RE = re.compile(r"^\*\*\* (?:Update|Add) File: (.+)$", re.MULTILINE)
-_SHELL_ABS_TOKEN_RE = re.compile(r"""(?:^|[\s"'=])((?:/|~/)[A-Za-z0-9._/\-]+)""")
+_SHELL_ABS_TOKEN_RE = re.compile(
+    r"""(?:^|[\s"'=])((?:/|~/|[A-Za-z]:[\\/])[A-Za-z0-9._/\\\-]+)"""
+)
 
 
 def _tool_arg_cwds(payload: Mapping[str, Any]) -> list[tuple[str, bool]]:
@@ -784,9 +812,7 @@ def _can_auto_create_secondary(probe_cwd: str) -> bool:
         return True
     cur = os.path.realpath(probe_cwd)
     while True:
-        if os.path.isfile(os.path.join(cur, MARKER_FILE)) or os.path.isfile(
-            os.path.join(cur, ".github", "hooks", "rtxn.json")
-        ):
+        if has_workspace_marker(cur):
             return True
         parent = os.path.dirname(cur)
         if parent == cur:
@@ -869,19 +895,11 @@ def _effective_cwd_and_rel_mode(
         return (hook_cwd if in_ws else (probe_cwd or ws)), (in_ws or entered_via_cd)
     real_ws = os.path.realpath(ws)
     real_hook = os.path.realpath(hook_cwd) if os.path.isdir(hook_cwd) else hook_cwd
-    if real_hook == real_ws or real_hook.startswith(real_ws + os.sep):
-        if (
-            entered_via_cd
-            and probe_cwd
-            and (probe_cwd == real_ws or probe_cwd.startswith(real_ws + os.sep))
-        ):
+    if os.path.isdir(hook_cwd) and same_or_subpath(real_hook, real_ws):
+        if entered_via_cd and probe_cwd and same_or_subpath(probe_cwd, real_ws):
             return probe_cwd, True
         return real_hook, True
-    if (
-        entered_via_cd
-        and probe_cwd
-        and (probe_cwd == real_ws or probe_cwd.startswith(real_ws + os.sep))
-    ):
+    if entered_via_cd and probe_cwd and same_or_subpath(probe_cwd, real_ws):
         return probe_cwd, True
     return real_ws, False
 
@@ -986,7 +1004,7 @@ def handle_hook(
     product: str = "copilot",
     max_blocks: int = 6,
 ) -> dict[str, Any]:
-    hook_cwd = str(payload.get("cwd") or cwd_override or os.getcwd())
+    hook_cwd = _payload_cwd(payload, cwd_override)
     txn_id = _session_key(payload)
 
     # (target, saved_only, is_primary, probe_cwd, entered_via_cd)
@@ -1079,7 +1097,7 @@ def handle_hook(
         )
 
     if event == "stop" and block_reasons:
-        return {"decision": "block", "reason": _clip("\n\n".join(block_reasons))}
+        return _stop_block_reply(product, _clip("\n\n".join(block_reasons)))
     if event in ("start", "post") and context_parts:
         ev_label = "SessionStart" if event == "start" else "PostToolUse"
         return _context(product, _clip("\n\n".join(context_parts)), ev_label)
@@ -1540,6 +1558,26 @@ def _ps_quote(value: str) -> str:
     return "'" + value.replace("'", "''") + "'"
 
 
+def _entry_commands(
+    code_dir: str,
+    python_exe: str | None,
+    sub_ev: str,
+    product: str,
+) -> tuple[str, str]:
+    py = python_exe or sys.executable or "python"
+    entry_py = os.path.join(code_dir, "rtxn", "__main__.py")
+    posix_cmd = f"{shlex.quote(py)} -B {shlex.quote(entry_py)} hook {sub_ev} --product {product}"
+    py_fwd = py.replace("\\", "/").replace('"', '\\"')
+    entry_fwd = entry_py.replace("\\", "/").replace('"', '\\"')
+    win_cmd = f'"{py_fwd}" -B "{entry_fwd}" hook {sub_ev} --product {product}'
+    return posix_cmd, win_cmd
+
+
+def _host_command(code_dir: str, python_exe: str | None, sub_ev: str, product: str) -> str:
+    posix_cmd, win_cmd = _entry_commands(code_dir, python_exe, sub_ev, product)
+    return win_cmd if os.name == "nt" else posix_cmd
+
+
 def build_copilot_hooks_config(code_dir: str, python_exe: str | None = None) -> dict[str, Any]:
     py = python_exe or "python3"
     sh_dir, sh_py = shlex.quote(code_dir), shlex.quote(py)
@@ -1557,29 +1595,184 @@ def build_copilot_hooks_config(code_dir: str, python_exe: str | None = None) -> 
             {
                 "type": "command",
                 "bash": f"PYTHONPATH={sh_dir} {sh_py} -B -m rtxn hook {sub_ev}",
-                "powershell": f"$env:PYTHONPATH={ps_dir}; & {ps_py} -B -m rtxn hook {sub_ev}",
+                "powershell": (
+                    f"$env:PYTHONUTF8='1'; $env:PYTHONPATH={ps_dir}; "
+                    f"& {ps_py} -B -m rtxn hook {sub_ev}"
+                ),
                 "timeoutSec": timeout_s,
             }
         ]
     return {"version": 1, "hooks": hooks}
 
 
-def install_hooks(repo_dir: str | None, user_scope: bool, force: bool = False) -> str:
+def build_claude_hooks_config(code_dir: str, python_exe: str | None = None) -> dict[str, Any]:
+    events = (
+        ("SessionStart", "start", 15),
+        ("PreToolUse", "pre", 15),
+        ("PostToolUse", "post", 15),
+        ("Stop", "stop", 30),
+        ("SessionEnd", "end", 5),
+    )
+    hooks: dict[str, list[dict[str, Any]]] = {}
+    for claude_ev, sub_ev, timeout_s in events:
+        cmd = _host_command(code_dir, python_exe, sub_ev, "claude")
+        hooks[claude_ev] = [{"hooks": [{"type": "command", "command": cmd, "timeout": timeout_s}]}]
+    return {"hooks": hooks}
+
+
+def build_codex_hooks_config(code_dir: str, python_exe: str | None = None) -> dict[str, Any]:
+    events = (
+        ("SessionStart", "start", 15),
+        ("PreToolUse", "pre", 15),
+        ("PostToolUse", "post", 15),
+        ("Stop", "stop", 30),
+    )
+    hooks: dict[str, list[dict[str, Any]]] = {}
+    for codex_ev, sub_ev, timeout_s in events:
+        posix_cmd, win_cmd = _entry_commands(code_dir, python_exe, sub_ev, "codex")
+        hooks[codex_ev] = [
+            {
+                "hooks": [
+                    {
+                        "type": "command",
+                        "command": posix_cmd,
+                        "commandWindows": win_cmd,
+                        "timeout": timeout_s,
+                    }
+                ]
+            }
+        ]
+    return {"hooks": hooks}
+
+
+def build_cursor_hooks_config(code_dir: str, python_exe: str | None = None) -> dict[str, Any]:
+    events = (
+        ("preToolUse", "pre", 15),
+        ("postToolUse", "post", 15),
+        ("afterFileEdit", "post", 15),
+        ("stop", "stop", 30),
+    )
+    hooks: dict[str, list[dict[str, Any]]] = {}
+    for cur_ev, sub_ev, timeout_s in events:
+        cmd = _host_command(code_dir, python_exe, sub_ev, "cursor")
+        entry: dict[str, Any] = {"command": cmd, "timeout": timeout_s}
+        if cur_ev == "stop":
+            entry["loop_limit"] = 6
+        hooks[cur_ev] = [entry]
+    return {"version": 1, "hooks": hooks}
+
+
+def _contains_rtxn_hook(obj: Any) -> bool:
+    if isinstance(obj, str):
+        return "rtxn" in obj and "hook" in obj
+    if isinstance(obj, Mapping):
+        return any(_contains_rtxn_hook(v) for v in obj.values())
+    if isinstance(obj, Sequence) and not isinstance(obj, (str, bytes)):
+        return any(_contains_rtxn_hook(v) for v in obj)
+    return False
+
+
+def _merge_hooks_document(dest: str, incoming: Mapping[str, Any], force: bool) -> dict[str, Any]:
+    existing = _load_json(dest, {})
+    if not isinstance(existing, dict):
+        existing = {}
+    if _contains_rtxn_hook(existing) and not force:
+        raise FileExistsError(f"{dest} already contains rtxn hooks (pass --force to overwrite)")
+    merged: dict[str, Any] = dict(existing)
+    for k, v in incoming.items():
+        if k != "hooks":
+            merged.setdefault(k, v)
+    old_hooks = existing.get("hooks")
+    merged_hooks: dict[str, Any] = dict(old_hooks) if isinstance(old_hooks, Mapping) else {}
+    for ev_name, new_items in incoming.get("hooks", {}).items():
+        prior_list = merged_hooks.get(ev_name)
+        kept = (
+            [item for item in prior_list if not _contains_rtxn_hook(item)]
+            if isinstance(prior_list, list)
+            else []
+        )
+        merged_hooks[ev_name] = kept + list(new_items)
+    merged["hooks"] = merged_hooks
+    return merged
+
+
+def _install_single_target(
+    target_name: str,
+    code_dir: str,
+    ws_root: str | None,
+    user_scope: bool,
+    force: bool,
+) -> str:
+    py = sys.executable
+    if target_name == "copilot":
+        if user_scope:
+            copilot_home = os.environ.get("COPILOT_HOME") or os.path.expanduser("~/.copilot")
+            dest = os.path.join(copilot_home, "hooks", "rtxn.json")
+        else:
+            assert ws_root is not None
+            dest = os.path.join(ws_root, ".github", "hooks", "rtxn.json")
+        if os.path.exists(dest) and not force:
+            raise FileExistsError(f"{dest} already exists (pass --force to overwrite)")
+        cfg = build_copilot_hooks_config(code_dir=code_dir, python_exe=py)
+        _save_json_atomic(dest, cfg, public_read=not user_scope)
+        return dest
+
+    if target_name == "claude":
+        if user_scope:
+            claude_home = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.expanduser("~/.claude")
+            dest = os.path.join(claude_home, "settings.json")
+        else:
+            assert ws_root is not None
+            dest = os.path.join(ws_root, ".claude", "settings.local.json")
+        merged = _merge_hooks_document(dest, build_claude_hooks_config(code_dir, py), force=force)
+        _save_json_atomic(dest, merged, public_read=False)
+        return dest
+
+    if target_name == "codex":
+        if user_scope:
+            codex_home = os.environ.get("CODEX_HOME") or os.path.expanduser("~/.codex")
+            dest = os.path.join(codex_home, "hooks.json")
+        else:
+            assert ws_root is not None
+            dest = os.path.join(ws_root, ".codex", "hooks.json")
+        merged = _merge_hooks_document(dest, build_codex_hooks_config(code_dir, py), force=force)
+        _save_json_atomic(dest, merged, public_read=not user_scope)
+        return dest
+
+    if target_name == "cursor":
+        if user_scope:
+            cursor_home = os.environ.get("CURSOR_HOME") or os.path.expanduser("~/.cursor")
+            dest = os.path.join(cursor_home, "hooks.json")
+        else:
+            assert ws_root is not None
+            dest = os.path.join(ws_root, ".cursor", "hooks.json")
+        merged = _merge_hooks_document(dest, build_cursor_hooks_config(code_dir, py), force=force)
+        _save_json_atomic(dest, merged, public_read=not user_scope)
+        return dest
+
+    raise ValueError(f"Unsupported install target: {target_name!r}")
+
+
+def install_hooks(
+    repo_dir: str | None,
+    user_scope: bool,
+    force: bool = False,
+    target: str = "copilot",
+) -> str:
+    if target not in INSTALL_TARGETS:
+        raise ValueError(f"target must be one of {INSTALL_TARGETS}, got {target!r}")
     code_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    if user_scope:
-        copilot_home = os.environ.get("COPILOT_HOME") or os.path.expanduser("~/.copilot")
-        dest = os.path.join(copilot_home, "hooks", "rtxn.json")
-    else:
+    ws_root: str | None = None
+    if not user_scope:
         base = os.path.realpath(repo_dir or os.getcwd())
         sub = detect_substrate(base)
         ws_root = sub.workspace if sub is not None and not is_uri_workspace(sub.workspace) else base
-        dest = os.path.join(ws_root, ".github", "hooks", "rtxn.json")
-
-    if os.path.exists(dest) and not force:
-        raise FileExistsError(f"{dest} already exists (pass --force to overwrite)")
-    cfg = build_copilot_hooks_config(code_dir=code_dir, python_exe=sys.executable)
-    _save_json_atomic(dest, cfg, public_read=not user_scope)
-    return dest
+    targets = ("copilot", "claude", "codex", "cursor") if target == "all" else (target,)
+    installed = [
+        _install_single_target(t, code_dir, ws_root, user_scope=user_scope, force=force)
+        for t in targets
+    ]
+    return ", ".join(installed)
 
 
 def change_session_state(
@@ -1658,14 +1851,25 @@ def _build_parser() -> argparse.ArgumentParser:
         p_act.add_argument("--session", default=None, help="Specific session/txn ID")
         p_act.add_argument("--all", action="store_true", help="Apply to all matching sessions")
 
-    p_inst = sub.add_parser("install", help="Install rtxn hooks for GitHub Copilot CLI")
-    p_inst.add_argument("--repo", default=None, help="Install into <repo>/.github/hooks/rtxn.json")
-    p_inst.add_argument(
-        "--user", action="store_true", help="Install into ~/.copilot/hooks/rtxn.json"
+    p_inst = sub.add_parser(
+        "install",
+        help="Install rtxn hooks for Copilot CLI, Claude Code, Codex CLI, or Cursor",
     )
-    p_inst.add_argument("--force", action="store_true", help="Overwrite existing rtxn.json")
+    p_inst.add_argument(
+        "--repo", default=None, help="Project directory (default: current directory)"
+    )
+    p_inst.add_argument(
+        "--user", action="store_true", help="Install into user-level agent configuration directory"
+    )
+    p_inst.add_argument(
+        "--target",
+        choices=INSTALL_TARGETS,
+        default="copilot",
+        help="Target agent product (default: copilot; use 'all' for all products)",
+    )
+    p_inst.add_argument("--force", action="store_true", help="Overwrite existing rtxn hook entries")
 
-    p_hook = sub.add_parser("hook", help="Internal lifecycle hook invoked by Copilot CLI")
+    p_hook = sub.add_parser("hook", help="Internal lifecycle hook invoked by agent CLIs/IDEs")
     p_hook.add_argument("event", choices=("start", "pre", "post", "stop", "end"))
     p_hook.add_argument("--cwd", default=None)
     p_hook.add_argument("--product", choices=PRODUCTS, default="copilot")
@@ -1692,15 +1896,21 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     if args.cmd == "install":
-        dest = install_hooks(repo_dir=args.repo, user_scope=bool(args.user), force=bool(args.force))
-        sys.stdout.write(f"Installed rtxn Copilot hooks -> {dest}\n")
+        dest = install_hooks(
+            repo_dir=args.repo,
+            user_scope=bool(args.user),
+            force=bool(args.force),
+            target=str(args.target),
+        )
+        label = "Copilot" if args.target == "copilot" else str(args.target)
+        sys.stdout.write(f"Installed rtxn {label} hooks -> {dest}\n")
         return 0
 
     if args.cmd == "hook":
         reply: dict[str, Any] = {}
         payload: dict[str, Any] = {}
         try:
-            raw = sys.stdin.read() if not sys.stdin.isatty() else ""
+            raw = read_stdin_utf8() if not sys.stdin.isatty() else ""
             parsed = json.loads(raw) if raw.strip() else {}
             payload = parsed if isinstance(parsed, dict) else {}
             reply = handle_hook(
@@ -1710,12 +1920,11 @@ def main(argv: Sequence[str] | None = None) -> int:
                 product=args.product,
                 max_blocks=args.max_blocks,
             )
+            if reply:
+                sys.stdout.write(json.dumps(reply))
         except Exception:
-            cwd_hint = str(payload.get("cwd") or "") if payload else ""
-            _log_hook_error(cwd_hint or args.cwd, traceback.format_exc())
-            reply = {}
-        if reply:
-            sys.stdout.write(json.dumps(reply, ensure_ascii=False))
+            cwd_hint = _payload_cwd(payload, args.cwd) if payload else args.cwd
+            _log_hook_error(cwd_hint, traceback.format_exc())
         return 0
 
     target = resolve_target(root=args.root, cwd=args.cwd, create=False)

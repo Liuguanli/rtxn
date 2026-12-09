@@ -34,6 +34,7 @@ from typing import Any, Dict, Iterator, List, Mapping, Optional, Tuple
 from .agent_config import ACCEPTANCE
 from .coordinator import _LOCK_FILE
 from .env import Environment, file_lock, open_environment
+from .substrate import is_strict_subpath
 
 FINISHED = "('COMMITTED','ABORTED')"
 _DEAD = f"txn IN (SELECT id FROM txn WHERE state IN {FINISHED})"
@@ -99,11 +100,15 @@ def _count(conn: Any, table: str, where: str) -> int:
 
 def _dead_worktrees(env: Environment) -> List[str]:
     """Existing worktrees of finished transactions, inside the environment's ws_root."""
-    root = os.path.realpath(env.ws_root) + os.sep
+    root = os.path.realpath(env.ws_root)
     rows = env.store.conn.execute(
         f"SELECT workspace FROM txn WHERE state IN {FINISHED} ORDER BY id"
     ).fetchall()
-    return [r[0] for r in rows if os.path.realpath(r[0]).startswith(root) and os.path.isdir(r[0])]
+    return [
+        r[0]
+        for r in rows
+        if is_strict_subpath(os.path.realpath(r[0]), root) and os.path.isdir(r[0])
+    ]
 
 
 def _archive_log(env: Environment) -> Tuple[Optional[str], List[int]]:
@@ -122,11 +127,12 @@ def _archive_log(env: Environment) -> Tuple[Optional[str], List[int]]:
         os.fsync(handle.fileno())
     path = os.path.join(folder, f"event_log-{seqs[0]:012d}-{seqs[-1]:012d}-{os.getpid()}.jsonl")
     os.replace(tmp, path)
-    dirfd = os.open(folder, os.O_RDONLY)
-    try:
-        os.fsync(dirfd)
-    finally:
-        os.close(dirfd)
+    if os.name != "nt":
+        dirfd = os.open(folder, os.O_RDONLY)
+        try:
+            os.fsync(dirfd)
+        finally:
+            os.close(dirfd)
     return path, seqs
 
 

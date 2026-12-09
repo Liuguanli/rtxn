@@ -1,16 +1,18 @@
 <div align="center">
 
+<img src="docs/assets/rtxn-logo.svg" width="96" height="96" alt="rtxn logo">
+
 # rtxn
 
 **Bolt-On Reactive Transactions, Split-State Commit Recovery, and Prose-View Lineage for AI Agents**
 
 [![CI](https://github.com/Liuguanli/rtxn/actions/workflows/ci.yml/badge.svg)](https://github.com/Liuguanli/rtxn/actions/workflows/ci.yml)
 ![Python 3.9+](https://img.shields.io/badge/Python-3.9%2B-3776AB?logo=python&logoColor=white)
-![Git 2.28+](https://img.shields.io/badge/Git-2.28%2B-F05032?logo=git&logoColor=white)
+![Substrates](https://img.shields.io/badge/Substrates-Git%20%7C%20Filesystem%20%7C%20Custom-F05032?logo=git&logoColor=white)
 ![Stdlib Core](https://img.shields.io/badge/Runtime-Python%20Stdlib%20Only-0E7F64)<br>
 ![Control Plane](https://img.shields.io/badge/Control%20Plane-SQLite%20%7C%20PostgreSQL%2018-165A8E?logo=postgresql&logoColor=white)
-![Agent Surfaces](https://img.shields.io/badge/Agents-Copilot%20CLI%20%7C%20Claude%20Code%20%7C%20MCP-4599D1)
-![OS](https://img.shields.io/badge/OS-macOS%20%7C%20Linux-4B5563)
+![Agent Surfaces](https://img.shields.io/badge/Agents-Copilot%20%7C%20Claude%20Code%20%7C%20Codex%20%7C%20Cursor%20%7C%20MCP-4599D1)
+![OS](https://img.shields.io/badge/OS-macOS%20%7C%20Linux%20%7C%20Windows-4B5563)
 [![Agent Skill](https://img.shields.io/badge/AI%20Skill%20Ready-agent%2FSKILL.md-7C3AED)](agent/SKILL.md)
 [![License: MIT](https://img.shields.io/badge/License-MIT-D97706)](LICENSE)
 
@@ -74,8 +76,8 @@ Parallel AI sessions and persistent repository notes (`AGENTS.md`, `CLAUDE.md`) 
 
 | If you want to... | Go to | Quick Command / Entrypoint |
 |---|---|---|
-| **Install directly into GitHub Copilot CLI (plugin)** | [`plugin.json`](plugin.json) | `copilot plugin marketplace add Liuguanli/rtxn && copilot plugin install rtxn@rtxn-marketplace` |
-| **Install hooks + `rtxn` CLI (`status`, `gc`, `resume`)** | [`rtxn/cli.py`](rtxn/cli.py) | `pipx install git+https://github.com/Liuguanli/rtxn.git && rtxn install --user` (auto-routes Git worktrees & non-Git folders) |
+| **Install directly into GitHub Copilot CLI (plugin)** | [`plugin.json`](plugin.json) | `copilot plugin marketplace add Liuguanli/rtxn && copilot plugin install rtxn@rtxn-marketplace` (Bash + PowerShell) |
+| **Install hooks for Copilot / Claude / Codex / Cursor** | [`rtxn/cli.py`](rtxn/cli.py) | `pipx install git+https://github.com/Liuguanli/rtxn.git && rtxn install --target all --user` (macOS, Linux & Windows) |
 | **Inspect DB size/contents or run GC + `VACUUM`** | [`rtxn/cli.py`](rtxn/cli.py) | `rtxn status` / `rtxn gc` (keeps `PAUSED` & `NOTE` rows + blobs resumable across `copilot --resume`) |
 | **Run the full local test & verification suite** | [`Makefile`](Makefile) | `make check` (~2 min, stdlib only, zero API keys) |
 | **Inspect a live SQLite metadata store & worktrees** | [`example/`](example/README.md) | `python3 -B -m example reactive --workdir /tmp/rtxn-demo` |

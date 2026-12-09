@@ -67,6 +67,7 @@ def _path_problem(path: str, write: bool) -> Optional[str]:
         or path == "."
         or "\x00" in path
         or "\\" in path
+        or ":" in path.split("/")[0]
         or posixpath.isabs(path)
         or posixpath.normpath(path) != path
         or path.split("/")[0] == ".."

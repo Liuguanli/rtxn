@@ -114,7 +114,6 @@ from __future__ import annotations
 
 import argparse
 import bisect
-import fcntl
 import hashlib
 import json
 import multiprocessing as mp
@@ -132,6 +131,11 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 from typing import (Any, Callable, Dict, Iterable, Iterator, List, NamedTuple, Optional,
                     Sequence, Set, Tuple)
+
+if os.name == "nt":
+    import msvcrt
+else:
+    import fcntl
 
 from bench.common import machine, scratch, write_csv
 
@@ -512,7 +516,11 @@ class JsonClient:
         self.lock_path = os.path.join(location, "state.json.lock")
         self.lock_fd = -1
         if backend in (FLOCK, ATOMIC):
-            self.lock_fd = os.open(os.path.join(location, "state.flock"), os.O_CREAT | os.O_RDWR, 0o644)
+            self.lock_fd = os.open(
+                os.path.join(location, "state.flock"),
+                os.O_CREAT | os.O_RDWR | getattr(os, "O_BINARY", 0),
+                0o644,
+            )
 
     def begin(self, txn: str) -> None:
         self.change(lambda doc: doc_begin(doc, txn, self.agent))
@@ -542,13 +550,38 @@ class JsonClient:
             finally:
                 os.unlink(self.lock_path)
         elif self.lock_fd >= 0:
-            fcntl.flock(self.lock_fd, fcntl.LOCK_EX)
-            try:
-                yield
-            finally:
-                fcntl.flock(self.lock_fd, fcntl.LOCK_UN)
+            if os.name == "nt":
+                while True:
+                    try:
+                        os.lseek(self.lock_fd, 0, os.SEEK_SET)
+                        msvcrt.locking(self.lock_fd, msvcrt.LK_NBLCK, 1)
+                        break
+                    except OSError:
+                        time.sleep(0.005)
+                try:
+                    yield
+                finally:
+                    try:
+                        os.lseek(self.lock_fd, 0, os.SEEK_SET)
+                        msvcrt.locking(self.lock_fd, msvcrt.LK_UNLCK, 1)
+                    except OSError:
+                        pass
+            else:
+                fcntl.flock(self.lock_fd, fcntl.LOCK_EX)
+                try:
+                    yield
+                finally:
+                    fcntl.flock(self.lock_fd, fcntl.LOCK_UN)
         else:
             yield
+
+    def close(self) -> None:
+        if self.lock_fd >= 0:
+            try:
+                os.close(self.lock_fd)
+            except OSError:
+                pass
+            self.lock_fd = -1
 
     def acquire_lock_file(self) -> None:
         while True:
@@ -592,6 +625,8 @@ class JsonClient:
 
 
 def sync_dir(path: str) -> None:
+    if os.name == "nt":
+        return
     fd = os.open(path, os.O_RDONLY)
     try:
         os.fsync(fd)
@@ -632,12 +667,18 @@ class AgentView:
     def scan(self, name: str) -> None:
         entry = self.files.get(name)
         if entry is None:
-            entry = self.files[name] = [os.open(os.path.join(self.folder, name), os.O_RDONLY), 0, b""]
+            rflags = os.O_RDONLY | getattr(os, "O_BINARY", 0)
+            entry = self.files[name] = [os.open(os.path.join(self.folder, name), rflags), 0, b""]
         fd, offset, tail = entry
         size = os.fstat(fd).st_size
         if size <= offset:
             return
-        lines = (tail + os.pread(fd, size - offset, offset)).split(b"\n")
+        if hasattr(os, "pread"):
+            chunk = os.pread(fd, size - offset, offset)
+        else:
+            os.lseek(fd, offset, os.SEEK_SET)
+            chunk = os.read(fd, size - offset)
+        lines = (tail + chunk).split(b"\n")
         entry[1], entry[2] = size, lines.pop()
         for line in lines:
             try:
@@ -674,8 +715,11 @@ class AgentClient:
         self.hook = hook
         self.deadline = INF
         self.torn = 0
-        self.fd = os.open(os.path.join(folder, f"{agent}.jsonl"),
-                          os.O_CREAT | os.O_WRONLY | os.O_APPEND, 0o644)
+        self.fd = os.open(
+            os.path.join(folder, f"{agent}.jsonl"),
+            os.O_CREAT | os.O_WRONLY | os.O_APPEND | getattr(os, "O_BINARY", 0),
+            0o644,
+        )
         self.view = AgentView(folder, paths)
         self.view.refresh()
 
@@ -853,7 +897,9 @@ class Log:
     """The client's own ground-truth log, one os.write per JSON line."""
 
     def __init__(self, path: str) -> None:
-        self.fd = os.open(path, os.O_CREAT | os.O_WRONLY | os.O_APPEND, 0o644)
+        self.fd = os.open(
+            path, os.O_CREAT | os.O_WRONLY | os.O_APPEND | getattr(os, "O_BINARY", 0), 0o644
+        )
 
     def write(self, **record: Any) -> None:
         os.write(self.fd, (json.dumps(record, separators=(",", ":")) + "\n").encode())
@@ -870,7 +916,10 @@ class Crash:
     def __call__(self, point: str) -> None:
         if point == self.point and time.time() >= self.at:
             self.log.write(e="crash", txn=self.txn, point=point, t=time.time_ns())
-            os.kill(os.getpid(), signal.SIGKILL)
+            if hasattr(signal, "SIGKILL"):
+                os.kill(os.getpid(), signal.SIGKILL)
+            else:
+                os._exit(9)
 
 
 @dataclass(frozen=True)
@@ -972,7 +1021,8 @@ def run_agents(specs: Sequence[AgentSpec], seconds: float) -> Run:
         run.torn = _drain(out, procs, run.start + seconds + GRACE_S)
     finally:
         run.hung = _stop(procs)
-    run.killed = sum(1 for proc in procs if proc.exitcode == -signal.SIGKILL)
+    kill_code = -signal.SIGKILL if hasattr(signal, "SIGKILL") else 9
+    run.killed = sum(1 for proc in procs if proc.exitcode == kill_code)
     return run
 
 
@@ -1311,6 +1361,10 @@ def concurrency_row(plan: Plan, backend: str, root: str, doc: Doc, agents: int,
     return row
 
 
+def _load1() -> float:
+    return os.getloadavg()[0] if hasattr(os, "getloadavg") else float("nan")
+
+
 def concurrency(plan: Plan, root: str) -> List[Dict[str, Any]]:
     rows: List[Dict[str, Any]] = []
     for history in plan.history:
@@ -1318,7 +1372,7 @@ def concurrency(plan: Plan, root: str) -> List[Dict[str, Any]]:
         for agents in plan.agents:
             for backend in plan.backends:
                 row = concurrency_row(plan, backend, root, doc, agents, history)
-                row.update({"load1": os.getloadavg()[0]})
+                row.update({"load1": _load1()})
                 rows.append(row)
                 print(f"  {backend:>13} N={agents:<3} H={history:<6} commits/s={row['commits_s']:.0f} "
                       f"lost_acked={row['lost_acked']} lost_updates={row['lost_updates']} "
@@ -1423,7 +1477,7 @@ def crash_summary(backend: str, trials: List[Dict[str, Any]], version: str) -> D
     for outcome in ("stuck", "recovered", "probe_failed"):
         row[outcome] = sum(1 for t in trials if t["outcome"] == outcome)
     row.update({"acked": sum(t["acked"] for t in trials), "errors": sum(t["errors"] for t in trials),
-                "engine": version, "load1": os.getloadavg()[0]})
+                "engine": version, "load1": _load1()})
     return row
 
 
@@ -1539,7 +1593,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     plan = make_plan(args)
     info = machine()
     began = time.time()
-    print(f"{info}; load {os.getloadavg()}; {plan}", file=sys.stderr, flush=True)
+    _la = os.getloadavg() if hasattr(os, "getloadavg") else "n/a"
+    print(f"{info}; load {_la}; {plan}", file=sys.stderr, flush=True)
     root = scratch("rtxn-ablation-")
     try:
         rows = [] if args.only_crash else concurrency(plan, root)
@@ -1558,7 +1613,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         print(table(rows, COST_TABLE))
     if summary:
         print(table(summary, CRASH_TABLE))
-    print(f"total {time.time() - began:.0f} s; load {os.getloadavg()}", file=sys.stderr)
+    _la2 = os.getloadavg() if hasattr(os, "getloadavg") else "n/a"
+    print(f"total {time.time() - began:.0f} s; load {_la2}", file=sys.stderr)
     return 0
 
 

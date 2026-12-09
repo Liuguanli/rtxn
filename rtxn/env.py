@@ -2,13 +2,18 @@
 from __future__ import annotations
 
 import dataclasses
-import fcntl
 import logging
 import os
 import sys
+import time
 from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import Dict, Iterator, List, Mapping
+
+if sys.platform == "win32":
+    import msvcrt
+else:
+    import fcntl
 
 from .deps import DELTA, DependencyTracker
 from .gitstore import MAIN_REF, NULL_OID, Repo, git
@@ -24,11 +29,32 @@ _WORKTREE_LOCK = "worktree.lock"
 def file_lock(path: str) -> Iterator[None]:
     """An exclusive lock across processes; the OS releases it when its holder dies."""
     fd = os.open(path, os.O_RDWR | os.O_CREAT, 0o600)
-    try:
-        fcntl.flock(fd, fcntl.LOCK_EX)
-        yield
-    finally:
-        os.close(fd)
+    if sys.platform == "win32":
+        locked = False
+        try:
+            while True:
+                try:
+                    os.lseek(fd, 0, os.SEEK_SET)
+                    msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+                    locked = True
+                    break
+                except OSError:
+                    time.sleep(0.01)
+            yield
+        finally:
+            if locked:
+                try:
+                    os.lseek(fd, 0, os.SEEK_SET)
+                    msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
+                except OSError:
+                    pass
+            os.close(fd)
+    else:
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX)
+            yield
+        finally:
+            os.close(fd)
 
 # Git calls this hook for every ref update in the protected repository,
 # including `update-ref` and pushes. A non-zero exit in the "prepared" state
@@ -164,11 +190,19 @@ def _store_url(root: str) -> str:
 
 
 def install_hook(git_dir: str, db_path: str) -> None:
-    path = os.path.join(git_dir, "hooks", "reference-transaction")
-    source = _HOOK.replace("@PYTHON@", sys.executable).replace("@DB@", repr(db_path))
-    with open(path, "w", encoding="utf-8") as handle:
+    hooks_dir = os.path.join(git_dir, "hooks")
+    os.makedirs(hooks_dir, exist_ok=True)
+    path = os.path.join(hooks_dir, "reference-transaction")
+    py_script = path + ".py"
+    source = _HOOK.replace("#!@PYTHON@\n", "").replace("@DB@", repr(db_path))
+    with open(py_script, "w", encoding="utf-8", newline="\n") as handle:
         handle.write(source)
-    os.chmod(path, 0o755)
+    py_posix = sys.executable.replace("\\", "/").replace('"', '\\"')
+    wrapper = f'#!/bin/sh\nexec "{py_posix}" "$0.py" "$@"\n'
+    with open(path, "w", encoding="utf-8", newline="\n") as handle:
+        handle.write(wrapper)
+    if os.name != "nt":
+        os.chmod(path, 0o755)
 
 
 def bootstrap(root: str, seed: Mapping[str, str], acceptance_dir: str,

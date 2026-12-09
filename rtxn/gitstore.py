@@ -43,10 +43,16 @@ def git(args: Sequence[str], *, git_dir: Optional[str] = None,
         cwd: Optional[str] = None, stdin: Optional[str] = None,
         extra_env: Optional[Mapping[str, str]] = None,
         check: bool = True) -> subprocess.CompletedProcess:
-    """Run git with a fixed identity/clock so object ids are reproducible."""
+    """Run git with UTF-8 binary pipes so non-ASCII paths and CRLF bytes never mangle."""
     cmd = ["git"] + ([f"--git-dir={git_dir}"] if git_dir else []) + list(args)
-    proc = subprocess.run(cmd, cwd=cwd, input=stdin, capture_output=True,
-                          text=True, env=_environment(extra_env))
+    in_bytes = stdin.encode("utf-8") if stdin is not None else None
+    raw = subprocess.run(cmd, cwd=cwd, input=in_bytes, capture_output=True,
+                         text=False, env=_environment(extra_env))
+    out_text = raw.stdout.decode("utf-8", errors="replace")
+    err_text = raw.stderr.decode("utf-8", errors="replace")
+    proc: subprocess.CompletedProcess[str] = subprocess.CompletedProcess(
+        cmd, raw.returncode, out_text, err_text
+    )
     if check and proc.returncode != 0:
         raise GitError(args, proc.returncode, proc.stderr)
     return proc

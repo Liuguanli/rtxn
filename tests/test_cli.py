@@ -233,9 +233,100 @@ class RtxnCliLifecycleTests(unittest.TestCase):
             with open(secret, "w", encoding="utf-8") as handle:
                 handle.write("TOP_SECRET\n")
             _init_git_repo(repo)
-            os.symlink(secret, os.path.join(repo, "leak.txt"))
+            try:
+                os.symlink(secret, os.path.join(repo, "leak.txt"))
+            except OSError as exc:
+                if getattr(exc, "winerror", None) == 1314:
+                    self.skipTest("Windows symlink privilege unavailable")
+                raise
             scanned = _scan_workspace(repo)
             self.assertNotIn("leak.txt", scanned)
+
+    def test_multi_product_install_and_windows_hook_protocols(self) -> None:
+        with tempfile.TemporaryDirectory() as ws, tempfile.TemporaryDirectory() as home:
+            with open(os.path.join(ws, "data.csv"), "w", encoding="utf-8") as handle:
+                handle.write("k,v\nbtree,210\n")
+            # Pre-populate Claude settings to verify non-destructive hook merge
+            claude_dir = os.path.join(ws, ".claude")
+            os.makedirs(claude_dir, exist_ok=True)
+            with open(os.path.join(claude_dir, "settings.local.json"), "w", encoding="utf-8") as h:
+                json.dump({"permissions": {"allow": ["Bash(git:*)"]}}, h)
+
+            with patch.dict(os.environ, {"RTXN_HOME": home}):
+                rc, out = _run_cli(["install", "--repo", ws, "--target", "all"])
+                self.assertEqual(rc, 0)
+                self.assertIn(".github", out)
+                self.assertIn(".claude", out)
+                self.assertIn(".codex", out)
+                self.assertIn(".cursor", out)
+
+                from pathlib import Path
+
+                claude_cfg = json.loads(
+                    Path(ws, ".claude", "settings.local.json").read_text(encoding="utf-8")
+                )
+                self.assertEqual(claude_cfg["permissions"], {"allow": ["Bash(git:*)"]})
+                self.assertIn("PostToolUse", claude_cfg["hooks"])
+                claude_cmd = claude_cfg["hooks"]["PostToolUse"][0]["hooks"][0]["command"]
+                self.assertIn("--product claude", claude_cmd)
+
+                codex_cfg = json.loads(
+                    Path(ws, ".codex", "hooks.json").read_text(encoding="utf-8")
+                )
+                codex_hook = codex_cfg["hooks"]["PostToolUse"][0]["hooks"][0]
+                self.assertIn("--product codex", codex_hook["command"])
+                self.assertIn("--product codex", codex_hook["commandWindows"])
+
+                cursor_cfg = json.loads(
+                    Path(ws, ".cursor", "hooks.json").read_text(encoding="utf-8")
+                )
+                self.assertIn("afterFileEdit", cursor_cfg["hooks"])
+                self.assertEqual(cursor_cfg["hooks"]["stop"][0]["loop_limit"], 6)
+
+                # Verify Claude Code hookSpecificOutput & Cursor conversation_id / followup_message
+                handle_hook(
+                    "start",
+                    {"conversation_id": "cur-1", "workspace_roots": [ws]},
+                    product="cursor",
+                )
+                handle_hook(
+                    "post",
+                    {
+                        "conversation_id": "cur-1",
+                        "workspace_roots": [ws],
+                        "tool_name": "read_file",
+                        "file_path": "data.csv",
+                    },
+                    product="cursor",
+                )
+                with open(os.path.join(ws, "data.csv"), "w", encoding="utf-8") as handle:
+                    handle.write("k,v\nbtree,130\n")
+                cur_stop = handle_hook(
+                    "stop",
+                    {"conversation_id": "cur-1", "workspace_roots": [ws]},
+                    product="cursor",
+                    max_blocks=1,
+                )
+                self.assertIn("followup_message", cur_stop)
+                self.assertIn("+btree,130", cur_stop["followup_message"])
+
+                # Verify direct `python -B rtxn/__main__.py` invocation without PYTHONPATH
+                entry_py = os.path.join(
+                    os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                    "rtxn",
+                    "__main__.py",
+                )
+                env_no_py = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
+                env_no_py["RTXN_HOME"] = home
+                cp_claude = subprocess.run(
+                    [sys.executable, "-B", entry_py, "hook", "start", "--product", "claude"],
+                    input=json.dumps({"session_id": "cl-1", "cwd": ws}),
+                    capture_output=True,
+                    text=True,
+                    env=env_no_py,
+                    timeout=15,
+                )
+                self.assertEqual(cp_claude.returncode, 0)
 
     def test_install_quoting_user_scope_and_module_entrypoint(self) -> None:
         cfg = build_copilot_hooks_config("/opt/my dir/it's $(evil)", "/usr/bin/py 3")

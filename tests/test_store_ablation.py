@@ -112,8 +112,11 @@ class VerifierTest(unittest.TestCase):
                 handle.write('{"seq": 1, "versions": [[0, 0]')
             self.assertIsNone(sa.load_store(sa.FLOCK, root, PATHS))
             client = sa.JsonClient(sa.FLOCK, root, "a0", sa.no_hook)
-            with self.assertRaises(sa.Corrupt):
-                client.begin("a0.0")
+            try:
+                with self.assertRaises(sa.Corrupt):
+                    client.begin("a0.0")
+            finally:
+                client.close()
             logs, _ = _clean()
             result = sa.verify(logs, None)
             self.assertEqual((result["corrupt"], result["lost_acked"]), (1, ""))

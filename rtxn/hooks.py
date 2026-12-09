@@ -46,17 +46,41 @@ from .gateway import ProtocolError, RefreshReport, Session, _path_problem
 from .gitstore import git
 from .mcp_server import _render_deltas, open_session
 from .notes import render_note_warnings, stale_notes
+from .substrate import is_strict_subpath, same_path
 
 OBSERVED, PUBLISHED = "observed", "published"  # the marks pilot.barrier uses
 ROLES = ("consumer", "provider", "none")
-PRODUCTS = ("copilot", "codex")
+PRODUCTS = ("copilot", "claude", "codex", "cursor")
 CONTEXT_LIMIT = 8000  # Copilot caps a hook's output at 10 KB
 _POLL_S = 0.1
 _BUSY_TIMEOUT_MS = 30000
 
-_FILE_TOOLS = {"view", "edit", "str_replace_editor", "str_replace", "Read", "Edit", "MultiEdit"}
-_GREP_TOOLS = {"grep", "Grep", "rg"}  # rg: the CLI's search tool for GPT models
-_SHELL_TOOLS = {"bash", "write_bash", "shell", "Bash", "local_shell", "exec_command"}
+_FILE_TOOLS = {
+    "view",
+    "edit",
+    "str_replace_editor",
+    "str_replace",
+    "Read",
+    "Edit",
+    "MultiEdit",
+    "NotebookRead",
+    "read_file",
+    "edit_file",
+}
+_GREP_TOOLS = {"grep", "Grep", "rg", "Glob", "glob", "grep_search", "codebase_search"}
+_SHELL_TOOLS = {
+    "bash",
+    "write_bash",
+    "shell",
+    "Bash",
+    "local_shell",
+    "exec_command",
+    "powershell",
+    "pwsh",
+    "cmd",
+    "run_terminal_cmd",
+    "terminal",
+}
 _REGEX_META = set(".^$*+?()[]{}|\\")
 _SEARCH_COMMAND = re.compile(r"(?:^|[\s|;&(])(?:grep|egrep|fgrep|rg|ag|ack)\s")
 _TEST_COMMAND = re.compile(r"\b(?:unittest|pytest)\b")
@@ -88,15 +112,24 @@ _BUSY = "[rtxn] Publishing is busy ({detail}). Finish again."
 
 # ------------------------------------------------------------------ payloads
 def parse_event(payload: Dict[str, Any]) -> Tuple[str, Dict[str, Any], str]:
-    """(tool name, tool arguments, result text) from a camelCase or snake_case payload."""
-    tool = str(payload.get("toolName") or payload.get("tool_name") or "")
+    """(tool name, tool arguments, result text) from Copilot/Claude/Codex/Cursor payloads."""
+    tool = str(
+        payload.get("toolName")
+        or payload.get("tool_name")
+        or payload.get("hook_event_name")
+        or ""
+    )
     args = payload.get("toolArgs", payload.get("tool_input", {}))
     if isinstance(args, str):
         try:
             args = json.loads(args)
         except ValueError:
             args = {"command": args}
-    return tool, args if isinstance(args, dict) else {}, _result_text(payload)
+    parsed_args = dict(args) if isinstance(args, dict) else {}
+    for top_key in ("file_path", "path", "command", "cwd"):
+        if top_key not in parsed_args and isinstance(payload.get(top_key), str):
+            parsed_args[top_key] = payload[top_key]
+    return tool, parsed_args, _result_text(payload)
 
 
 def _result_text(payload: Dict[str, Any]) -> str:
@@ -139,9 +172,9 @@ def relative(ws: str, value: Any) -> Optional[str]:
     expanded = os.path.expanduser(value.strip())
     root = os.path.realpath(ws)
     path = os.path.realpath(expanded if os.path.isabs(expanded) else os.path.join(root, expanded))
-    if not path.startswith(root + os.sep):
+    if not is_strict_subpath(path, root):
         return None
-    return os.path.relpath(path, root).replace(os.sep, "/")
+    return os.path.relpath(path, root).replace(os.sep, "/").replace("\\", "/")
 
 
 def _resolve_in_ws(
@@ -162,7 +195,7 @@ def _resolve_in_ws(
         rel in candidates or os.path.exists(os.path.join(ws_real, *rel.split("/")))
     ):
         return rel
-    if base_real != ws_real and not os.path.isabs(expanded):
+    if not same_path(base_real, ws_real) and not os.path.isabs(expanded):
         fallback = relative(ws_real, expanded)
         if fallback is not None and (
             fallback in candidates or os.path.exists(os.path.join(ws_real, *fallback.split("/")))
@@ -175,13 +208,23 @@ def _strip_roots(ws: str, text: str, cwd: Optional[str] = None) -> str:
     roots = {os.path.realpath(ws), os.path.abspath(ws)}
     if cwd:
         roots.update({os.path.realpath(cwd), os.path.abspath(cwd)})
-    for root in sorted(roots, key=len, reverse=True):
-        text = text.replace(root + "/", "")
+    variants: Set[str] = set()
+    for root in roots:
+        variants.add(root + "\\")
+        variants.add(root + "/")
+        variants.add(root.replace("\\", "/") + "/")
+    for prefix in sorted(variants, key=len, reverse=True):
+        if os.name == "nt":
+            text = re.sub(re.escape(prefix), "", text, flags=re.IGNORECASE)
+        else:
+            text = text.replace(prefix, "")
     return text.replace("${PWD}/", "").replace("$PWD/", "")
 
 
 def _word(name: str) -> "re.Pattern[str]":
-    return re.compile(r"(?<![\w.\-/])(?:\./)?" + re.escape(name) + r"(?![\w\-/]|\.\w)")
+    return re.compile(
+        r"(?<![\w.\-/\\])(?:\.[\\/])?" + re.escape(name) + r"(?![\w\-/\\]|\.\w)"
+    )
 
 
 def mentioned(
@@ -194,18 +237,26 @@ def mentioned(
     base_dir = os.path.realpath(cwd) if cwd and os.path.isdir(cwd) else os.path.realpath(ws)
     ws_real = os.path.realpath(ws)
     found: Set[str] = set()
-    if base_dir != ws_real:
-        for tok in re.findall(r"[\w.\-/]+", text):
+    if not same_path(base_dir, ws_real):
+        for tok in re.findall(r"[\w.\-/\\]+", text):
             rel = _resolve_in_ws(ws_real, base_dir, tok, candidates)
             if rel in candidates:
                 found.add(rel)
     stripped = _strip_roots(ws, text, cwd=cwd)
+    if os.name == "nt" and "\\" in stripped:
+        stripped_norm = re.sub(
+            r"(?<![A-Za-z]:)\\+(?=[\w.\-])",
+            "/",
+            stripped,
+        )
+    else:
+        stripped_norm = stripped
     bases = Counter(posixpath.basename(p) for p in candidates)
     for path in candidates:
         base = posixpath.basename(path)
         names = (path, base) if base != path and bases[base] == 1 else (path,)
-        if any(_word(name).search(stripped) for name in names):
-            if base_dir != ws_real and "/" not in path:
+        if any(_word(name).search(stripped_norm) for name in names):
+            if not same_path(base_dir, ws_real) and "/" not in path:
                 sub_rel = relative(ws_real, base_dir)
                 if sub_rel and f"{sub_rel}/{path}" in found:
                     continue
@@ -228,6 +279,9 @@ def _script_reads(ws: str, command: str, named: Set[str], candidates: Set[str]) 
     return found
 
 
+_GREP_LINE_PATH_RE = re.compile(r"^([A-Za-z]:[^:]+|[^:]+)")
+
+
 def _paths_in_output(
     ws: str,
     text: str,
@@ -237,7 +291,9 @@ def _paths_in_output(
     base_dir = os.path.realpath(cwd) if cwd and os.path.isdir(cwd) else os.path.realpath(ws)
     found = set()
     for line in text.splitlines()[:2000]:
-        rel = _resolve_in_ws(ws, base_dir, line.split(":", 1)[0].strip(), candidates)
+        m = _GREP_LINE_PATH_RE.match(line)
+        head = m.group(1).strip() if m else ""
+        rel = _resolve_in_ws(ws, base_dir, head, candidates)
         if rel in candidates:
             found.add(rel)
     return found
@@ -420,9 +476,15 @@ def _fresh(notes: List[str], state: Dict[str, Any]) -> List[str]:
 
 
 def _context(product: str, text: str, event_name: str = "PostToolUse") -> Dict[str, Any]:
-    if product == "codex":
+    if product in ("claude", "codex"):
         return {"hookSpecificOutput": {"hookEventName": event_name, "additionalContext": text}}
     return {"additionalContext": text}
+
+
+def _stop_block_reply(product: str, reason: str) -> Dict[str, Any]:
+    if product == "cursor":
+        return {"followup_message": reason}
+    return {"decision": "block", "reason": reason}
 
 
 def start(
@@ -516,7 +578,7 @@ def stop(
     if state["blocks"] > opts.max_blocks:
         entry["gave_up"] = True
         return {}
-    return {"decision": "block", "reason": "\n\n".join(_fresh(notes, state) + [reason])}
+    return _stop_block_reply(opts.product, "\n\n".join(_fresh(notes, state) + [reason]))
 
 
 # ----------------------------------------------------------------------- main
@@ -575,6 +637,13 @@ def handle(
         env.store.close()
 
 
+def read_stdin_utf8() -> str:
+    buf = getattr(sys.stdin, "buffer", None)
+    if buf is not None:
+        return str(buf.read().decode("utf-8", errors="replace"))
+    return sys.stdin.read()
+
+
 def main(argv: Optional[List[str]] = None) -> int:
     opts = _parser().parse_args(argv)
     hooks_dir = os.path.join(opts.root, "hooks")
@@ -582,7 +651,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     entry: Dict[str, Any] = {"t0": round(time.time(), 3), "event": opts.event}
     reply: Dict[str, Any] = {}
     try:
-        raw = sys.stdin.read()
+        raw = read_stdin_utf8()
         payload = json.loads(raw) if raw.strip() else {}
         entry["payload_keys"] = sorted(payload)
         with file_lock(os.path.join(hooks_dir, f"{opts.agent}.lock")):

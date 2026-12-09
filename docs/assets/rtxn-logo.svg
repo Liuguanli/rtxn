@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="48" y1="32" x2="464" y2="480" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0B132B"/>
+      <stop offset="100%" stop-color="#132242"/>
+    </linearGradient>
+    <linearGradient id="arcFwd" x1="118" y1="256" x2="372" y2="168" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#4CC9F0"/>
+      <stop offset="100%" stop-color="#1D78B5"/>
+    </linearGradient>
+    <linearGradient id="arcRev" x1="394" y1="256" x2="140" y2="344" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FBBF24"/>
+      <stop offset="100%" stop-color="#D97706"/>
+    </linearGradient>
+    <linearGradient id="gateCore" x1="210" y1="210" x2="302" y2="302" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#10B981"/>
+      <stop offset="100%" stop-color="#0D9488"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Rounded Squircle Badge (transparent outside) -->
+  <rect x="24" y="24" width="464" height="464" rx="108" fill="url(#bg)"/>
+  <rect x="25.5" y="25.5" width="461" height="461" rx="106.5" stroke="#334155" stroke-opacity="0.55" stroke-width="3"/>
+
+  <!-- Upper-Left Forward Agent Orbit (Snapshot -> Commit Gate) -->
+  <path d="M 120 256 A 136 136 0 0 1 366.03 176.06" stroke="url(#arcFwd)" stroke-width="38" stroke-linecap="round"/>
+  <path d="M 373.39 131.56 L 368.38 179.30 L 321.43 169.32" stroke="#38BDF8" stroke-width="34" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="120" cy="256" r="28" fill="#4CC9F0"/>
+  <circle cx="120" cy="256" r="11" fill="#0B132B"/>
+
+  <!-- Lower-Right 180-Degree Symmetric Reactive Diff Orbit (Gate -> Live Callback) -->
+  <g transform="rotate(180 256 256)">
+    <path d="M 120 256 A 136 136 0 0 1 366.03 176.06" stroke="url(#arcRev)" stroke-width="38" stroke-linecap="round"/>
+    <path d="M 373.39 131.56 L 368.38 179.30 L 321.43 169.32" stroke="#FBBF24" stroke-width="34" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="120" cy="256" r="28" fill="#FBBF24"/>
+    <circle cx="120" cy="256" r="11" fill="#0B132B"/>
+  </g>
+
+  <!-- Central Atomic Commit & Relational Gate Diamond -->
+  <rect x="210" y="210" width="92" height="92" rx="22" transform="rotate(45 256 256)" fill="url(#gateCore)"/>
+  <circle cx="256" cy="256" r="13" fill="#F8FAFC"/>
+</svg>

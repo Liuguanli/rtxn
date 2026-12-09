@@ -34,6 +34,16 @@ def _write(path: str, content: str) -> None:
         handle.write(content)
 
 
+def _try_symlink(src: str, dst: str) -> bool:
+    try:
+        os.symlink(src, dst)
+        return True
+    except OSError as exc:
+        if getattr(exc, "winerror", None) == 1314:
+            return False
+        raise
+
+
 def _run_cli(argv: list[str]) -> tuple[int, str]:
     buf = io.StringIO()
     with redirect_stdout(buf):
@@ -213,7 +223,7 @@ class SubstrateAutoRoutingTests(unittest.TestCase):
         os.makedirs(ws)
         secret = os.path.join(outer, "secret.txt")
         _write(secret, "SECRET_TOKEN\n")
-        os.symlink(secret, os.path.join(ws, "escape.txt"))
+        _try_symlink(secret, os.path.join(ws, "escape.txt"))
         _write(os.path.join(ws, ".DS_Store"), "junk")
         _write(os.path.join(ws, "__pycache__", "mod.pyc"), "junk")
         with open(os.path.join(ws, "plot.png"), "wb") as handle:
@@ -603,8 +613,8 @@ class SubstrateAutoRoutingTests(unittest.TestCase):
         os.makedirs(ws)
         os.makedirs(acc)
         _write(os.path.join(outer, "secret.py"), "SECRET = 42\n")
-        os.symlink(os.path.join(outer, "secret.py"), os.path.join(ws, "secret.py"))
-        os.symlink("/nonexistent/broken/target", os.path.join(ws, "broken.txt"))
+        _try_symlink(os.path.join(outer, "secret.py"), os.path.join(ws, "secret.py"))
+        _try_symlink("/nonexistent/broken/target", os.path.join(ws, "broken.txt"))
         _write(
             os.path.join(acc, "task_check.py"),
             "import os, unittest\nclass T(unittest.TestCase):\n"
@@ -844,25 +854,38 @@ class SubstrateAutoRoutingTests(unittest.TestCase):
         work = os.path.join(self.base, "perm_work")
         os.makedirs(ws)
         os.makedirs(acc)
-        script = os.path.join(ws, "calc.sh")
-        _write(script, "#!/bin/sh\necho 42\n")
-        os.chmod(script, 0o755)
-        _write(
-            os.path.join(acc, "task_exec.py"),
-            "import subprocess, unittest\nclass T(unittest.TestCase):\n"
-            "    def test_exec(self):\n"
-            "        out = subprocess.check_output(['./calc.sh'], text=True).strip()\n"
-            "        self.assertEqual(out, '42')\n",
-        )
+        if os.name == "nt":
+            script = os.path.join(ws, "calc.py")
+            _write(script, "print(42)\n")
+            _write(
+                os.path.join(acc, "task_exec.py"),
+                "import subprocess, sys, unittest\nclass T(unittest.TestCase):\n"
+                "    def test_exec(self):\n"
+                "        cmd = [sys.executable, 'calc.py']\n"
+                "        out = subprocess.check_output(cmd, text=True).strip()\n"
+                "        self.assertEqual(out, '42')\n",
+            )
+        else:
+            script = os.path.join(ws, "calc.sh")
+            _write(script, "#!/bin/sh\necho 42\n")
+            os.chmod(script, 0o755)
+            _write(
+                os.path.join(acc, "task_exec.py"),
+                "import subprocess, unittest\nclass T(unittest.TestCase):\n"
+                "    def test_exec(self):\n"
+                "        out = subprocess.check_output(['./calc.sh'], text=True).strip()\n"
+                "        self.assertEqual(out, '42')\n",
+            )
         rep = Validator(acc, work).validate_directory(ws, ["exec"])
         self.assertTrue(rep.passed, rep.render())
 
         _write(os.path.join(ws, "rates.csv"), "index,us\nbtree,210\nours,100\n")
         handle_hook("start", {"sessionId": "p1", "cwd": ws})
-        self.assertEqual(stat.S_IMODE(os.stat(self.rtxn_home).st_mode), 0o700)
-        self.assertEqual(
-            stat.S_IMODE(os.stat(os.path.join(self.rtxn_home, "workspaces")).st_mode), 0o700
-        )
+        if os.name != "nt":
+            self.assertEqual(stat.S_IMODE(os.stat(self.rtxn_home).st_mode), 0o700)
+            self.assertEqual(
+                stat.S_IMODE(os.stat(os.path.join(self.rtxn_home, "workspaces")).st_mode), 0o700
+            )
 
         # Projection read on FilesystemSubstrate suppresses unrelated row edits and fires on target
         sub_perm = detect_substrate(ws)

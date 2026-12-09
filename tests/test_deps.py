@@ -99,24 +99,26 @@ class DeltaMatchesFull(unittest.TestCase):
                 trackers = (DependencyTracker(history.repo, FULL),
                             DependencyTracker(history.repo, DELTA))
                 stores = (new_store(root, "full"), new_store(root, "delta"))
-                self.addCleanup(stores[0].close)
-                self.addCleanup(stores[1].close)
-                inspected = [0, 0]
-                txns: List[str] = []
-                for i, commit in enumerate(history.commits):
-                    if i:
+                try:
+                    inspected = [0, 0]
+                    txns: List[str] = []
+                    for i, commit in enumerate(history.commits):
+                        if i:
+                            for k in range(2):
+                                inspected[k] += _publish(trackers[k], stores[k],
+                                                         history.commits[i - 1], commit)
+                            for txn in txns:
+                                self.assertEqual(trackers[1].stale(stores[1].conn, txn, commit),
+                                                 trackers[0].stale(stores[0].conn, txn, commit))
                         for k in range(2):
-                            inspected[k] += _publish(trackers[k], stores[k],
-                                                     history.commits[i - 1], commit)
-                        for txn in txns:
-                            self.assertEqual(trackers[1].stale(stores[1].conn, txn, commit),
-                                             trackers[0].stale(stores[0].conn, txn, commit))
-                    for k in range(2):
-                        txns.append(f"T{i}.{k}")
-                        _register(history, stores, txns[-1], commit)
-                self.assertTrue(_queued(stores[0]))
-                self.assertEqual(_queued(stores[1]), _queued(stores[0]))
-                self.assertLess(inspected[1], inspected[0])
+                            txns.append(f"T{i}.{k}")
+                            _register(history, stores, txns[-1], commit)
+                    self.assertTrue(_queued(stores[0]))
+                    self.assertEqual(_queued(stores[1]), _queued(stores[0]))
+                    self.assertLess(inspected[1], inspected[0])
+                finally:
+                    stores[0].close()
+                    stores[1].close()
 
 
 if __name__ == "__main__":

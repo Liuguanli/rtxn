@@ -24,7 +24,14 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
 from .gitstore import Repo
-from .substrate import IGNORED_DIRS, STATE_ROOT_ARTIFACTS, STATE_ROOT_DIRS
+from .substrate import (
+    IGNORED_DIRS,
+    STATE_ROOT_ARTIFACTS,
+    STATE_ROOT_DIRS,
+    is_strict_subpath,
+    same_or_subpath,
+    same_path,
+)
 
 _HIDDEN = "_acceptance"
 _TASK_RE = re.compile(r"^[A-Za-z0-9._-]+$")
@@ -83,7 +90,7 @@ def _safe_extract(archive: str, dest: str) -> None:
     with tarfile.open(archive) as tar:
         for member in tar.getmembers():
             target = os.path.realpath(os.path.join(dest, member.name))
-            if member.issym() or member.islnk() or not target.startswith(root + os.sep):
+            if member.issym() or member.islnk() or not is_strict_subpath(target, root):
                 raise ValueError(f"unsafe archive member: {member.name}")
         if sys.version_info >= (3, 12):
             tar.extractall(dest, filter="data")
@@ -109,7 +116,7 @@ def _copy_regular_no_follow(src_path: str, dst_path: str) -> bool:
         raise
     with r_handle, open(dst_path, "wb") as w_handle:
         shutil.copyfileobj(r_handle, w_handle)
-    if fst.st_mode & (stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH):
+    if os.name != "nt" and fst.st_mode & (stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH):
         os.chmod(dst_path, 0o755)
     return True
 
@@ -122,24 +129,24 @@ def _safe_copy_workspace(
     """Copy regular in-root workspace files into ``dest`` without following symlinks."""
     ws_real = os.path.realpath(workspace_dir)
     dest_real = os.path.realpath(dest)
-    prefix = ws_real + os.sep
-    raw_excl = {dest_real, *(os.path.realpath(p) for p in exclude_roots if p)}
-    blocked = {p for p in raw_excl if p.startswith(prefix)}
-    same_root = ws_real in raw_excl
+    raw_excl = [dest_real, *(os.path.realpath(p) for p in exclude_roots if p)]
+    blocked = [p for p in raw_excl if is_strict_subpath(p, ws_real)]
+    same_root = any(same_path(ws_real, p) for p in raw_excl)
     os.makedirs(dest, exist_ok=True)
     for cur_root, dirs, files in os.walk(ws_real, topdown=True, followlinks=False):
+        at_ws_root = same_path(cur_root, ws_real)
         kept_dirs: list[str] = []
         for dname in sorted(dirs):
             if dname in IGNORED_DIRS or dname == _HIDDEN:
                 continue
-            if same_root and cur_root == ws_real and dname in STATE_ROOT_DIRS:
+            if same_root and at_ws_root and dname in STATE_ROOT_DIRS:
                 continue
             dfull = os.path.join(cur_root, dname)
             if os.path.islink(dfull):
                 continue
             dreal = os.path.realpath(dfull)
-            if not dreal.startswith(prefix) or any(
-                dreal == b or dreal.startswith(b + os.sep) for b in blocked
+            if not is_strict_subpath(dreal, ws_real) or any(
+                same_or_subpath(dreal, b) for b in blocked
             ):
                 continue
             kept_dirs.append(dname)
@@ -151,7 +158,7 @@ def _safe_copy_workspace(
         for fname in sorted(files):
             if fname.endswith((".pyc", ".pyo", ".tmp")):
                 continue
-            if same_root and cur_root == ws_real and fname in STATE_ROOT_ARTIFACTS:
+            if same_root and at_ws_root and fname in STATE_ROOT_ARTIFACTS:
                 continue
             full = os.path.join(cur_root, fname)
             if os.path.islink(full):
@@ -160,7 +167,9 @@ def _safe_copy_workspace(
                 st = os.lstat(full)
             except OSError:
                 continue
-            if not stat.S_ISREG(st.st_mode) or not os.path.realpath(full).startswith(prefix):
+            if not stat.S_ISREG(st.st_mode) or not is_strict_subpath(
+                os.path.realpath(full), ws_real
+            ):
                 continue
             _copy_regular_no_follow(full, os.path.join(target_dir, fname))
 

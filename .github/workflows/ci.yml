@@ -25,3 +25,43 @@ jobs:
         run: python --version && git --version && python -c "import sqlite3; print('SQLite', sqlite3.sqlite_version)"
       - name: make check (tests, smoke benchmarks, README/figure check, code example, stress cases)
         run: make check PYTHON=python
+
+  check-windows:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - name: Configure Git LF line endings
+        shell: pwsh
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: Versions (Windows PowerShell)
+        shell: pwsh
+        run: |
+          python --version; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git --version; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -c "import sqlite3; print('SQLite', sqlite3.sqlite_version)"; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Unit & substrate tests, README check, example, stress, and PowerShell hook smoke test
+        shell: pwsh
+        run: |
+          python -B -m unittest discover -s tests -t .; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -B -m bench.overhead --quick; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -B -m bench.workload --quick; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -B -m bench.scale --quick; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python scripts/update_readme.py --check; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -B -m example all; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -B -m example.stress all; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $tmpHome = Join-Path $env:RUNNER_TEMP "rtxn-ps-smoke"
+          $tmpWs = Join-Path $env:RUNNER_TEMP "rtxn-ps-ws"
+          New-Item -ItemType Directory -Force -Path $tmpWs | Out-Null
+          Set-Content -Path (Join-Path $tmpWs "notes.csv") -Value "k,v`nbtree,210" -Encoding utf8
+          $env:RTXN_HOME = $tmpHome
+          $payload = @{ sessionId = "win-ps"; cwd = $tmpWs } | ConvertTo-Json -Compress
+          $payload | & ./scripts/rtxn-hook.ps1 start
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $stJson = python -B -m rtxn status --cwd $tmpWs --json
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $stObj = $stJson | ConvertFrom-Json
+          if ($stObj.substrate -ne "filesystem") { throw "Expected filesystem substrate, got $($stObj.substrate)" }

@@ -41,7 +41,16 @@ from typing import Any
 from .env import file_lock
 from .gateway import _file_delta
 from .gitstore import NULL_OID, Repo, git
-from .hooks import CONTEXT_LIMIT, PRODUCTS, _clip, _context, observed, parse_event
+from .hooks import (
+    CONTEXT_LIMIT,
+    PRODUCTS,
+    _clip,
+    _context,
+    _stop_block_reply,
+    observed,
+    parse_event,
+    read_stdin_utf8,
+)
 from .store import Store
 from .substrate import (
     SUBSTRATE_ENV,
@@ -422,7 +431,7 @@ def stop(
     if state["blocks"] > opts.max_blocks:
         entry["gave_up"] = True
         return {}
-    return {"decision": "block", "reason": reason[:CONTEXT_LIMIT]}
+    return _stop_block_reply(opts.product, reason[:CONTEXT_LIMIT])
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -454,7 +463,7 @@ def main(argv: list[str] | None = None) -> int:
     entry: dict[str, Any] = {"t0": round(time.time(), 3), "event": opts.event}
     reply: dict[str, Any] = {}
     try:
-        raw = sys.stdin.read()
+        raw = read_stdin_utf8()
         parsed = json.loads(raw) if raw.strip() else {}
         payload: dict[str, Any] = parsed if isinstance(parsed, dict) else {}
         with (

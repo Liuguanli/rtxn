@@ -182,6 +182,38 @@ def is_uri_workspace(value: str) -> bool:
     return bool(_URI_SCHEME_RE.match(value))
 
 
+def same_path(left: str, right: str) -> bool:
+    return os.path.normcase(os.path.normpath(left)) == os.path.normcase(os.path.normpath(right))
+
+
+def is_strict_subpath(child: str, parent: str) -> bool:
+    nc = os.path.normcase(os.path.normpath(child))
+    np = os.path.normcase(os.path.normpath(parent))
+    if nc == np:
+        return False
+    try:
+        return os.path.commonpath([nc, np]) == np
+    except ValueError:
+        return False
+
+
+def same_or_subpath(child: str, parent: str) -> bool:
+    return same_path(child, parent) or is_strict_subpath(child, parent)
+
+
+def has_workspace_marker(dir_path: str) -> bool:
+    for rel in (
+        (MARKER_FILE,),
+        (".github", "hooks", "rtxn.json"),
+        (".claude", "settings.local.json"),
+        (".codex", "hooks.json"),
+        (".cursor", "hooks.json"),
+    ):
+        if os.path.isfile(os.path.join(dir_path, *rel)):
+            return True
+    return False
+
+
 def rtxn_home_dir() -> str:
     raw = os.environ.get(HOME_ENV) or "~/.rtxn"
     return os.path.realpath(os.path.expanduser(raw))
@@ -192,17 +224,18 @@ def ensure_private_dir(path: str) -> None:
     home = rtxn_home_dir()
     ws_parent = os.path.join(home, "workspaces")
     targets: list[str] = []
-    if abs_path == home or abs_path.startswith(home + os.sep):
+    if same_or_subpath(abs_path, home):
         targets.append(home)
-        if abs_path == ws_parent or abs_path.startswith(ws_parent + os.sep):
+        if same_or_subpath(abs_path, ws_parent):
             targets.append(ws_parent)
-    if abs_path not in targets:
+    if not any(same_path(abs_path, t) for t in targets):
         targets.append(abs_path)
     for target in targets:
         os.makedirs(target, mode=0o700, exist_ok=True)
-        with contextlib.suppress(OSError):
-            if not os.path.islink(target):
-                os.chmod(target, 0o700)
+        if os.name != "nt":
+            with contextlib.suppress(OSError):
+                if not os.path.islink(target):
+                    os.chmod(target, 0o700)
 
 
 def git_worktree_info(cwd: str) -> tuple[str, str] | None:
@@ -326,7 +359,7 @@ class _ScopedSubstrate:
 
 def with_state_root(substrate: WorkspaceSubstrate, state_root: str) -> WorkspaceSubstrate:
     abs_root = os.path.realpath(state_root)
-    if substrate.state_root == abs_root:
+    if same_path(substrate.state_root, abs_root):
         return substrate
     if isinstance(substrate, GitSubstrate):
         return GitSubstrate(
@@ -388,7 +421,6 @@ class GitSubstrate:
 
     def scan(self) -> dict[str, str]:
         ws_real = os.path.realpath(self.workspace)
-        prefix = ws_real + os.sep
         out = git(
             ["ls-files", "-z", "--cached", "--others", "--exclude-standard"],
             cwd=self.workspace,
@@ -400,7 +432,7 @@ class GitSubstrate:
             full = os.path.join(self.workspace, *rel.split("/"))
             if os.path.islink(full) or not os.path.isfile(full):
                 continue
-            if not os.path.realpath(full).startswith(prefix):
+            if not is_strict_subpath(os.path.realpath(full), ws_real):
                 continue
             valid_paths.append(rel)
         if not valid_paths:
@@ -556,8 +588,8 @@ class FilesystemSubstrate:
         if not os.path.isdir(ws_real):
             return {}
         state_real = os.path.realpath(self.state_root)
-        state_in_ws = state_real.startswith(ws_real + os.sep)
-        same_root = state_real == ws_real
+        state_in_ws = is_strict_subpath(state_real, ws_real)
+        same_root = same_path(state_real, ws_real)
         cache_path = os.path.join(self.state_root, STAT_CACHE_FILE)
         prev_cache = _load_json_quiet(cache_path) if persist_cache else {}
         next_cache: dict[str, list[Any]] = {}
@@ -565,16 +597,17 @@ class FilesystemSubstrate:
         now_ns = time.time_ns()
 
         for cur_root, dirs, files in os.walk(ws_real, topdown=True, followlinks=False):
+            at_ws_root = same_path(cur_root, ws_real)
             kept_dirs: list[str] = []
             for dname in sorted(dirs):
                 if dname in IGNORED_DIRS or "\n" in dname or "\r" in dname:
                     continue
-                if same_root and cur_root == ws_real and dname in STATE_ROOT_DIRS:
+                if same_root and at_ws_root and dname in STATE_ROOT_DIRS:
                     continue
                 dfull = os.path.join(cur_root, dname)
                 if os.path.islink(dfull):
                     continue
-                if state_in_ws and (dfull == state_real or dfull.startswith(state_real + os.sep)):
+                if state_in_ws and same_or_subpath(dfull, state_real):
                     continue
                 if os.path.exists(os.path.join(dfull, ".git")):
                     continue
@@ -584,12 +617,12 @@ class FilesystemSubstrate:
             for fname in sorted(files):
                 if "\n" in fname or "\r" in fname or "\0" in fname:
                     continue
-                if same_root and cur_root == ws_real and fname in STATE_ROOT_ARTIFACTS:
+                if same_root and at_ws_root and fname in STATE_ROOT_ARTIFACTS:
                     continue
                 full = os.path.join(cur_root, fname)
                 if os.path.islink(full):
                     continue
-                if state_in_ws and (full == state_real or full.startswith(state_real + os.sep)):
+                if state_in_ws and same_or_subpath(full, state_real):
                     continue
                 try:
                     st = os.lstat(full)
@@ -816,17 +849,35 @@ def render_substrate_delta(
 
 
 # ------------------------------------------------------------------ Built-in Drivers & Registry
-def _unscoped_stop_dirs() -> set[str]:
+def _unscoped_stop_dirs() -> list[str]:
     user_home = os.path.realpath(os.path.expanduser("~"))
     sys_tmp = os.path.realpath(tempfile.gettempdir())
-    return set(_FORBIDDEN_ROOTS) | {"/tmp", "/private/tmp", user_home, sys_tmp}
+    candidates = [
+        *_FORBIDDEN_ROOTS,
+        "/tmp",
+        "/private/tmp",
+        user_home,
+        os.path.dirname(user_home),
+        sys_tmp,
+    ]
+    for env_key in ("APPDATA", "LOCALAPPDATA", "ProgramData"):
+        env_val = os.environ.get(env_key)
+        if env_val:
+            candidates.append(os.path.realpath(env_val))
+    return [c for c in candidates if c]
 
 
 def _is_forbidden_subtree(real: str) -> bool:
-    for bad in _FORBIDDEN_SUBTREES:
+    roots: list[str] = list(_FORBIDDEN_SUBTREES)
+    if os.name == "nt":
+        for env_key in ("SystemRoot", "WINDIR", "ProgramFiles", "ProgramFiles(x86)", "ProgramData"):
+            env_val = os.environ.get(env_key)
+            if env_val:
+                roots.append(env_val)
+    for bad in roots:
         bad_real = os.path.realpath(bad)
         for prefix in {bad, bad_real}:
-            if real == prefix or real.startswith(prefix + os.sep):
+            if same_or_subpath(real, prefix):
                 return True
     return False
 
@@ -856,13 +907,15 @@ def _discover_fs_workspace(cwd: str) -> str | None:
         real = os.path.dirname(real)
     if not os.path.isdir(real):
         return None
-    if any(part in _NEVER_WORKSPACE_DIRS for part in real.split(os.sep) if part):
+    if os.path.dirname(real) == real:
+        return None
+    parts = [p.lower() for p in real.replace("\\", "/").split("/") if p]
+    if any(p in _NEVER_WORKSPACE_DIRS for p in parts):
         return None
     home = rtxn_home_dir()
     if (
-        real == home
-        or real.startswith(home + os.sep)
-        or real in _FORBIDDEN_ROOTS
+        same_or_subpath(real, home)
+        or any(same_path(real, r) for r in _FORBIDDEN_ROOTS)
         or _is_forbidden_subtree(real)
     ):
         return None
@@ -871,11 +924,11 @@ def _discover_fs_workspace(cwd: str) -> str | None:
     chain: list[str] = []
     cur = real
     while True:
-        if cur in stop_dirs:
+        if any(same_path(cur, s) for s in stop_dirs):
             break
         chain.append(cur)
         parent = os.path.dirname(cur)
-        if parent == cur or parent in stop_dirs:
+        if parent == cur or any(same_path(parent, s) for s in stop_dirs):
             break
         cur = parent
 
@@ -883,13 +936,11 @@ def _discover_fs_workspace(cwd: str) -> str | None:
         return None
 
     for anc in chain:
-        if os.path.isfile(os.path.join(anc, MARKER_FILE)) or os.path.isfile(
-            os.path.join(anc, ".github", "hooks", "rtxn.json")
-        ):
+        if has_workspace_marker(anc):
             return anc
 
     for anc in reversed(chain):
-        if anc != real and _has_child_git_repo(anc):
+        if not same_path(anc, real) and _has_child_git_repo(anc):
             continue
         st_root = fs_state_root_for(anc, home=home)
         if os.path.isfile(os.path.join(st_root, "txn.db")) or os.path.isfile(

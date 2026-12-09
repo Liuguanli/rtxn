@@ -173,23 +173,26 @@ class StressResult:
 def _finish(case: str, variant: str, env: Environment, ledger: Ledger,
             counter: CountingValidator, tasks: Sequence[str],
             checks: Sequence[Check]) -> StressResult:
-    main = env.repo.resolve(MAIN_REF)
-    integration = counter.inner(env.repo, main, tasks)  # not counted: CI, not the protocol
-    env.trace.at("end")
-    env.trace.add("CI", "integration tests on main", integration.render())
-    checks = tuple(checks) + (("final main passes all acceptance tests", integration.passed),)
-    b, outcomes = ledger.session, ledger.outcomes
-    counts = {"b_calls": b.tool_calls, "wasted_calls": ledger.wasted_calls,
-              "b_lines": b.lines_written, "wasted_lines": ledger.wasted_lines,
-              "repairs": ledger.repairs, "stale": outcomes.get("STALE", 0),
-              "rejected": outcomes.get("REJECTED", 0), "paused": outcomes.get("PAUSED", 0),
-              "aborts": b.aborts, "validations": counter.runs}
-    row = {"case": case, "variant": variant, **{k: str(v) for k, v in counts.items()},
-           "final_main": env.labels.name(main),
-           "final_tests": f"{integration.total - integration.failed}/{integration.total}",
-           "checks": f"{sum(ok for _, ok in checks)}/{len(checks)}"}
-    return StressResult(case, variant, _tree(env.repo, main), integration, row, checks,
-                        tuple(env.trace.rows))
+    try:
+        main = env.repo.resolve(MAIN_REF)
+        integration = counter.inner(env.repo, main, tasks)  # not counted: CI, not the protocol
+        env.trace.at("end")
+        env.trace.add("CI", "integration tests on main", integration.render())
+        checks = tuple(checks) + (("final main passes all acceptance tests", integration.passed),)
+        b, outcomes = ledger.session, ledger.outcomes
+        counts = {"b_calls": b.tool_calls, "wasted_calls": ledger.wasted_calls,
+                  "b_lines": b.lines_written, "wasted_lines": ledger.wasted_lines,
+                  "repairs": ledger.repairs, "stale": outcomes.get("STALE", 0),
+                  "rejected": outcomes.get("REJECTED", 0), "paused": outcomes.get("PAUSED", 0),
+                  "aborts": b.aborts, "validations": counter.runs}
+        row = {"case": case, "variant": variant, **{k: str(v) for k, v in counts.items()},
+               "final_main": env.labels.name(main),
+               "final_tests": f"{integration.total - integration.failed}/{integration.total}",
+               "checks": f"{sum(ok for _, ok in checks)}/{len(checks)}"}
+        return StressResult(case, variant, _tree(env.repo, main), integration, row, checks,
+                            tuple(env.trace.rows))
+    finally:
+        env.store.close()
 
 
 def _published(env: Environment, txn: str) -> bool:

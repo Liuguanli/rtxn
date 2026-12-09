@@ -20,6 +20,7 @@ import os
 import re
 import shlex
 import shutil
+import subprocess
 import sys
 from dataclasses import dataclass
 from typing import Any, Dict, List, Optional
@@ -48,6 +49,13 @@ class AgentConfig:
     copilot_mcp_config: str
 
     def launch_command(self, prompt: str) -> str:
+        if os.name == "nt":
+            q_home = "'" + self.home.replace("'", "''") + "'"
+            q_prompt = "'" + prompt.replace("'", "''") + "'"
+            return (
+                f"Set-Location {q_home}; claude -p {q_prompt} "
+                "--mcp-config mcp.json --strict-mcp-config --settings settings.json"
+            )
         return (f"cd {shlex.quote(self.home)} && claude -p {shlex.quote(prompt)} "
                 "--mcp-config mcp.json --strict-mcp-config --settings settings.json")
 
@@ -141,8 +149,12 @@ def main(argv: Optional[List[str]] = None) -> int:
     logger.info("wrote %s\n      %s\n      %s\n      %s", config.mcp_config, config.settings,
                 config.skill, config.copilot_mcp_config)
     logger.info("start the agent with:\n  %s", config.launch_command("<task description>"))
-    logger.info("or with Copilot CLI (from %s):\n  %s", config.home, " ".join(
-        shlex.quote(a) for a in config.copilot_argv("<task description>", "<model>")))
+    copilot_cmd = (
+        subprocess.list2cmdline(config.copilot_argv("<task description>", "<model>"))
+        if os.name == "nt"
+        else " ".join(shlex.quote(a) for a in config.copilot_argv("<task description>", "<model>"))
+    )
+    logger.info("or with Copilot CLI (from %s):\n  %s", config.home, copilot_cmd)
     return 0
 
 

@@ -177,14 +177,17 @@ def _concurrent_start(env: Environment, a: Session, b: Session) -> str:
 
 def _finish(mode: str, env: Environment, affected: Session, checks: Sequence[Check],
             extra_calls: int = 0, extra_lines: int = 0) -> ModeResult:
-    main = env.repo.resolve(MAIN_REF)
-    integration = env.validator.validate(env.repo, main, ALL_TASKS)
-    env.trace.at("end")
-    env.trace.add("CI", "integration tests on main", integration.render())
-    checks = tuple(checks) + (("final main passes all acceptance tests", integration.passed),)
-    return ModeResult(mode, env.labels.name(main), _tree(env.repo, main), integration,
-                      affected.agent, affected.aborts, affected.tool_calls + extra_calls,
-                      affected.lines_written + extra_lines, checks, tuple(env.trace.rows))
+    try:
+        main = env.repo.resolve(MAIN_REF)
+        integration = env.validator.validate(env.repo, main, ALL_TASKS)
+        env.trace.at("end")
+        env.trace.add("CI", "integration tests on main", integration.render())
+        checks = tuple(checks) + (("final main passes all acceptance tests", integration.passed),)
+        return ModeResult(mode, env.labels.name(main), _tree(env.repo, main), integration,
+                          affected.agent, affected.aborts, affected.tool_calls + extra_calls,
+                          affected.lines_written + extra_lines, checks, tuple(env.trace.rows))
+    finally:
+        env.store.close()
 
 
 def run_occ(root: str) -> ModeResult:
