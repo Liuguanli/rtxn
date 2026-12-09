@@ -10,12 +10,11 @@ reproduces it. The [README](README.md) shows the headline results;
 * **Real models** run in the unmodified GitHub Copilot CLI in the live runs and the
   pilots. Their sessions are not deterministic, so new sessions do not repeat the recorded
   counts; every table is derived from the recorded logs.
-* **Paper sections.** The vision paper, *Agent Inconsistency Is a Transaction Problem
-  [Vision]*, reports the CooperBench and AsynCodeBench replays, with ablation,
-  crash, CoAgent, and order checks, and the live runs in §4 (Case Study). The generated
-  results, the reproduction table, and [`ARTIFACT.md`](ARTIFACT.md) cite the sections of the
-  full-length draft, *Beyond Abort and Retry: Reactive Transactions for Concurrent AI Agents*
-  (VLDB, Scalable Data Science track), whose Section 5 is the evaluation.
+* **Paper sections.** *Agent Inconsistency Is a Transaction Problem [Vision]* reports the
+  metadata-store comparison in §3.2, the protocol and overhead bounds in §3.3, the
+  CooperBench, AsynCodeBench, CoAgent, and live Copilot CLI evaluations in §4 (Case
+  Study), and the hook-coverage, forgery, and scaling bounds in §5.1; earlier `§5.*`
+  subsection labels in the generated tables below group the full benchmark suite.
 
 ## Contents
 

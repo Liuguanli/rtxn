@@ -2,10 +2,8 @@
 
 This repository holds the code, results, and recorded session logs behind *Agent
 Inconsistency Is a Transaction Problem [Vision]* (PVLDB Vision track, reporting tag
-`v0.3.0`) and the companion full-length evaluation draft *Beyond Abort and Retry:
-Reactive Transactions for Concurrent AI Agents* (`v0.2.4` for its initial scripted
-evaluation). [`LOG.md`](LOG.md) records each tag's commit id and the SHA-256 of its
-source archive (a file cannot contain its own hash).
+`v0.3.1`). [`LOG.md`](LOG.md) records each tag's commit id and the SHA-256 of its source
+archive (a file cannot contain its own hash).
 
 To `v0.2.4`, `v0.3.0` adds:
 * **180 main live runs (336 sessions)** in unmodified GitHub Copilot CLI 1.0.107 across
@@ -29,8 +27,9 @@ To `v0.2.4`, `v0.3.0` adds:
   (`rtxn/substrate.py`, `rtxn/cli.py`, `rtxn/hooks.py`, `rtxn/notes.py`, `rtxn/gc.py`).
 
 In the table below, *Vision §3–§5* cites *Agent Inconsistency Is a Transaction Problem
-[Vision]* and *Full §3–§5* cites the companion full-length draft. The synthetic workload
-(`make bench-workload`) stays in `bench/` and in `make repro`.
+[Vision]*; earlier `§3–§5` labels correspond to the detailed evaluation subsections in
+[`EXPERIMENTS.md`](EXPERIMENTS.md). The synthetic workload (`make bench-workload`) stays
+in `bench/` and in `make repro`.
 
 ## Requirements
 
@@ -66,7 +65,7 @@ benchmarks), Git 2.54.0, SQLite 3.51.0, PostgreSQL 18.6, and psycopg 3.2.13. CI 
 
 ```bash
 git clone https://github.com/Liuguanli/rtxn && cd rtxn
-TAG=v0.3.0     # version reported by the PVLDB Vision paper (v0.2.4 is the earlier scripted-only snapshot)
+TAG=v0.3.1     # version reported by the PVLDB Vision paper (v0.2.4 is the earlier scripted-only snapshot)
 git checkout "$TAG"
 git archive --format=tar --prefix="rtxn-$TAG/" "$TAG" | shasum -a 256   # or sha256sum; compare with LOG.md
 make check     # about 2 minutes: unit tests, smoke benchmarks, EXPERIMENTS.md/figure invariant check, example, stress cases
