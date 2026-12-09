@@ -12,6 +12,32 @@ Result:   numbers and verdict; links to logs/runs/... and the report
 Next:     follow-up or open question
 ```
 
+## 2026-12-09 12:25  Tag v0.3.0: the version that the PVLDB Vision paper reports
+
+What: Annotated tag `v0.3.0` on `482ea04` (clean tree). Since `v0.2.4` (`19947ad`), adds
+the 180 main live Copilot CLI runs (`pilot.fig1`, `pilot.notes` with `rtxn.gc.collect()`,
+`pilot.cooper`, and zero-barrier `bench.unbarriered_live`), the unforced cross-file
+AsynCodeBench and CoAgent replays (`bench.xfile`), the 5-step LLM conflict scan comparison
+(`bench.scan_compare`), deterministic Python AST and CSV sub-file projections
+(`rtxn/projections.py`, `bench.projection_eval`), pluggable Git and Git-free filesystem
+workspace substrates (`rtxn/substrate.py`), cross-workspace lifecycle hook routing
+(`rtxn/cli.py`, `rtxn/hooks.py`), committed raw logs for all live suites, and `--from-log`
+reproduction targets in `Makefile`. Committed after the tag since a file cannot contain its
+own hash.
+
+Why: `ARTIFACT.md` and *Agent Inconsistency Is a Transaction Problem [Vision]* report tag
+`v0.3.0`.
+
+Result: commit `482ea044ef97c14975713e272647ea928864b260`, tree
+`d98ac7f6ec8eed318b0e0e267e96f73f371f3377`, tag object
+`a0ca26a9912e3726443c02504c84d3aa7581a295`. Source archive:
+`git archive --format=tar --prefix=rtxn-v0.3.0/ v0.3.0 | shasum -a 256` gives
+`0aca3d64e9d88a356a1c82c89217cf8e19e214f177405dfc60292659782bd3e5` (184,586,240 bytes,
+Git 2.54.0). `make check` passes (128 unit tests, smoke benchmarks, `check-readme`,
+`example` 27/27, `stress` 37/37).
+
+Next: push `main` and `v0.3.0` to `origin` and verify GitHub Actions CI.
+
 ## 2026-12-09 12:15  Unbarriered 24-run live benchmark, per-step LLM scan comparison, AST/CSV projections, substrates, and Vision artifact alignment (Copilot, assisting the author)
 
 What: Adds and documents the complete experimental and systems additions reported in
