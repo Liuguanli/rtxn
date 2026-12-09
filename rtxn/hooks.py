@@ -393,7 +393,7 @@ def _sync_path(session: Session, ws: str, path: str, tree: Dict[str, str], notes
         session.discard(path)
         return "dropped"
     try:
-        with open(target, encoding="utf-8", newline="") as handle:
+        with open(target, encoding="utf-8") as handle:
             content = handle.read()
     except UnicodeDecodeError:
         notes.append(f"[rtxn] {path} is not UTF-8 text; it will not be shared.")

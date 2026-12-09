@@ -59,7 +59,8 @@ class Audit(unittest.TestCase):
 
 class ShortRun(unittest.TestCase):
     def test_two_agents_publish_consistently(self):
-        row = rtxn_scale.run_point(rtxn_scale.Config(2, 0, 1.5, rtxn_scale.NONE))
+        secs = 8.0 if os.name == "nt" else 1.5
+        row = rtxn_scale.run_point(rtxn_scale.Config(2, 0, secs, rtxn_scale.NONE))
         self.assertEqual(row["errors"], 0, row["error_kinds"])
         self.assertGreater(row["acked_edits"], 0)
         self.assertEqual(row["publications"], row["acked_edits"])

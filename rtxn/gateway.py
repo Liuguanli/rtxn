@@ -522,7 +522,7 @@ class Session:
     def _materialize(self, path: str, content: str) -> None:
         target = os.path.join(self._row()["workspace"], *path.split("/"))
         os.makedirs(os.path.dirname(target), exist_ok=True)
-        with open(target, "w", encoding="utf-8") as handle:
+        with open(target, "w", encoding="utf-8", newline="") as handle:
             handle.write(content)
 
     def _deliver(self) -> List[Delta]:

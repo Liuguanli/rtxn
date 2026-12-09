@@ -215,6 +215,7 @@ def agent_main(root: str, name: str, config: Config, barrier, results) -> None:
     acked: List[Edit] = []
     latencies: List[float] = []
     max_gap, error, started = config.seconds, "", False
+    session = None
     try:
         session = attach(root, name, config.validator)
         rng = random.Random(f"{config.seed}-{name}")
@@ -242,6 +243,9 @@ def agent_main(root: str, name: str, config: Config, barrier, results) -> None:
         error = traceback.format_exc()
         if not started:
             barrier.abort()
+    finally:
+        if session is not None:
+            session.env.store.close()
     results.put((name, {"stats": dict(stats), "acked": acked, "latencies": latencies,
                         "max_gap": max_gap, "error": error}))
 

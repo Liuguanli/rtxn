@@ -43,13 +43,15 @@ def git(args: Sequence[str], *, git_dir: Optional[str] = None,
         cwd: Optional[str] = None, stdin: Optional[str] = None,
         extra_env: Optional[Mapping[str, str]] = None,
         check: bool = True) -> subprocess.CompletedProcess:
-    """Run git with UTF-8 binary pipes so non-ASCII paths and CRLF bytes never mangle."""
-    cmd = ["git"] + ([f"--git-dir={git_dir}"] if git_dir else []) + list(args)
+    """Run git with UTF-8 binary pipes and LF normalization across platforms."""
+    cmd = ["git", "-c", "core.autocrlf=false"] + (
+        [f"--git-dir={git_dir}"] if git_dir else []
+    ) + list(args)
     in_bytes = stdin.encode("utf-8") if stdin is not None else None
     raw = subprocess.run(cmd, cwd=cwd, input=in_bytes, capture_output=True,
                          text=False, env=_environment(extra_env))
-    out_text = raw.stdout.decode("utf-8", errors="replace")
-    err_text = raw.stderr.decode("utf-8", errors="replace")
+    out_text = raw.stdout.decode("utf-8", errors="replace").replace("\r\n", "\n")
+    err_text = raw.stderr.decode("utf-8", errors="replace").replace("\r\n", "\n")
     proc: subprocess.CompletedProcess[str] = subprocess.CompletedProcess(
         cmd, raw.returncode, out_text, err_text
     )
@@ -159,7 +161,7 @@ class Repo:
             paths = []
             for name, oid in (("ours", ours), ("base", base), ("theirs", theirs)):
                 path = os.path.join(tmp, name)
-                with open(path, "w", encoding="utf-8") as handle:
+                with open(path, "w", encoding="utf-8", newline="") as handle:
                     handle.write(self.get_blob(oid))
                 paths.append(path)
             proc = git(["merge-file", "-p", "-L", "tentative", "-L", "snapshot",
