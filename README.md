@@ -111,9 +111,9 @@ make stress    # Successive invalidation, bad repair, and mid-CAS crash recovery
 
 ## Key Results
 
-### 1. Live Agents in Unmodified GitHub Copilot CLI (`156` main runs / `288` sessions)
+### 1. Live Agents in Unmodified GitHub Copilot CLI (`180` main runs / `336` sessions)
 
-Four models (`Claude Haiku 4.5`, `Claude Opus 5.5`, `Gemini 4 Carbon`, `GPT-6.2 Sol` × 3 runs/cell) using stock CLI tools and prompts mentioning neither `rtxn` nor other agents:
+Four models (`Claude Haiku 4.5`, `Claude Opus 5.5`, `Gemini 4 Carbon`, `GPT-6.2 Sol` × 3 runs/cell) using stock CLI tools and prompts mentioning neither `rtxn` nor other agents (`156` controlled runs / `288` sessions below, plus `24` simultaneous `t = 0` zero-barrier runs / `48` sessions where `rtxn` repairs `9 / 9` natural P1 overlaps and flags `3 / 3` P2 pinned notes vs. `0 / 12` consistent Git merges):
 
 | Method | Sales Report: Stale ↓ | Sales Report: Correct ↑ | `AGENTS.md` Note: Stale ↓ | Semantic Pair: Broken `main` ↓ | Semantic Pair: Correct ↑ |
 |---|:---:|:---:|:---:|:---:|:---:|

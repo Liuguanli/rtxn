@@ -242,7 +242,7 @@ from 210 µs / 2.1× to 130 µs / 1.3×, and updates `paper/abstract.tex`) and s
 
 | cell | runs | P1 overlap | P2 consumer-first | serial (`A` first) | P1 stale published | unflagged stale `main` | consistent or flagged `main` | median AI credits | median wall (s) |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Git worktrees (`git`) | 12 | 10 | 2 | 0 | 10/10 | 12/12 | 0/12 | 14.2 | 56.9 |
+| Git worktrees (`git`) | 12 | 10 | 2 | 0 | 10/10 | 12/12 | 0/12 | 14.2 | 45.5 |
 | **rtxn** (`rtxn`) | 12 | 9 | 3 | 0 | 0/9 | 0/12 | 12/12 | 17.0 | 53.9 |
 
 * Natural timing hit the in-flight overlap window (`P1_overlap`) in 19 of 24 runs and the

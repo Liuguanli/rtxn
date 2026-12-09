@@ -2,7 +2,7 @@
 
 This repository holds the code, results, and recorded session logs behind *Agent
 Inconsistency Is a Transaction Problem [Vision]* (PVLDB Vision track, reporting tag
-`v0.3.1`). [`LOG.md`](LOG.md) records each tag's commit id and the SHA-256 of its source
+`v0.3.2`). [`LOG.md`](LOG.md) records each tag's commit id and the SHA-256 of its source
 archive (a file cannot contain its own hash).
 
 To `v0.2.4`, `v0.3.0` adds:
@@ -65,7 +65,7 @@ benchmarks), Git 2.54.0, SQLite 3.51.0, PostgreSQL 18.6, and psycopg 3.2.13. CI 
 
 ```bash
 git clone https://github.com/Liuguanli/rtxn && cd rtxn
-TAG=v0.3.1     # version reported by the PVLDB Vision paper (v0.2.4 is the earlier scripted-only snapshot)
+TAG=v0.3.2     # version reported by the PVLDB Vision paper (v0.2.4 is the earlier scripted-only snapshot)
 git checkout "$TAG"
 git archive --format=tar --prefix="rtxn-$TAG/" "$TAG" | shasum -a 256   # or sha256sum; compare with LOG.md
 make check     # about 2 minutes: unit tests, smoke benchmarks, EXPERIMENTS.md/figure invariant check, example, stress cases
