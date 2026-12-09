@@ -28,7 +28,7 @@ jobs:
 
   check-windows:
     runs-on: windows-latest
-    timeout-minutes: 25
+    timeout-minutes: 35
     steps:
       - name: Configure Git LF line endings
         shell: pwsh
@@ -61,7 +61,11 @@ jobs:
           $payload = @{ sessionId = "win-ps"; cwd = $tmpWs } | ConvertTo-Json -Compress
           $payload | & ./scripts/rtxn-hook.ps1 start
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $postPayload = @{ sessionId = "win-ps"; cwd = $tmpWs; toolName = "view"; toolArgs = @{ path = "notes.csv" } } | ConvertTo-Json -Compress
+          $postPayload | pwsh -NoProfile -File ./scripts/rtxn-hook.ps1 post
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $stJson = python -B -m rtxn status --cwd $tmpWs --json
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $stObj = $stJson | ConvertFrom-Json
           if ($stObj.substrate -ne "filesystem") { throw "Expected filesystem substrate, got $($stObj.substrate)" }
+          if ($stObj.tables.read_set -ne 1) { throw "Expected 1 recorded read on Windows PowerShell, got $($stObj.tables.read_set)" }

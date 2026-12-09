@@ -1,8 +1,10 @@
-Param(
-    [Parameter(Mandatory = $true, Position = 0)]
-    [ValidateSet("start", "pre", "post", "stop", "end")]
-    [string]$Event
+param(
+    [string]$Event = "start"
 )
+
+if ($Event -notin @("start", "pre", "post", "stop", "end")) {
+    exit 0
+}
 
 $ErrorActionPreference = "SilentlyContinue"
 $utf8 = [System.Text.UTF8Encoding]::new($false)
@@ -11,7 +13,14 @@ $utf8 = [System.Text.UTF8Encoding]::new($false)
 $OutputEncoding = $utf8
 $env:PYTHONUTF8 = "1"
 $SelfDir = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
-$InputJson = [Console]::In.ReadToEnd()
+$PipeItems = @($input)
+$InputJson = if ($PipeItems.Count -gt 0) {
+    $PipeItems -join "`n"
+} elseif ([Console]::IsInputRedirected) {
+    [Console]::In.ReadToEnd()
+} else {
+    ""
+}
 
 if (Get-Command rtxn -ErrorAction SilentlyContinue) {
     $InputJson | & rtxn hook $Event
