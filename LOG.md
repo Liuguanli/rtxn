@@ -12,6 +12,24 @@ Result:   numbers and verdict; links to logs/runs/... and the report
 Next:     follow-up or open question
 ```
 
+## 2026-12-09 14:25  Tag v0.3.1: artifact documentation wording polish
+
+What: Annotated tag `v0.3.1` on `772dcc7` (clean tree). Includes the Windows/multi-product
+hook support commits (`f054f50`..`b19194e`) and removes references to an external draft in
+`ARTIFACT.md` and `EXPERIMENTS.md`. Committed after the tag since a file cannot contain its
+own hash.
+
+Why: Keeps `ARTIFACT.md` and `EXPERIMENTS.md` self-contained for the PVLDB Vision artifact.
+
+Result: commit `772dcc7f7f4d6975472a241f1f032cdd91fd3509`, tree
+`576876f78dad095d9cd8d4f5637edf005f2c8c5f`, tag object
+`b04d9706088cb6391602d8db5e71e5adc2d483ca`. Source archive:
+`git archive --format=tar --prefix=rtxn-v0.3.1/ v0.3.1 | shasum -a 256` gives
+`9623a84430388913edcbef0af3a861cdeb6feb7175a234053c964d96fa3bc264` (184,688,640 bytes,
+Git 2.54.0). `python3 scripts/update_readme.py --check` passes.
+
+Next: push `main` and `v0.3.1` to `origin`.
+
 ## 2026-12-09 12:25  Tag v0.3.0: the version that the PVLDB Vision paper reports
 
 What: Annotated tag `v0.3.0` on `482ea04` (clean tree). Since `v0.2.4` (`19947ad`), adds
