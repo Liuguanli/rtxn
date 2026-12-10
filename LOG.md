@@ -12,6 +12,25 @@ Result:   numbers and verdict; links to logs/runs/... and the report
 Next:     follow-up or open question
 ```
 
+## 2026-12-10 13:55  Tag v0.3.3: TLA+ / TLC formal verification release
+
+What: Annotated tag `v0.3.3` on `114402a` (clean tree). Adds `formal/AgentConcurrency.tla`,
+the four `TLC` model configurations, `formal/check.py`, `tests/test_formal.py`, `make verify`,
+`results/formal_verification.csv`, and automated `TLC` verification in CI. Committed after
+the tag since a file cannot contain its own hash.
+
+Why: `ARTIFACT.md` and `VLDB.tex` (§3.3 Contract) report `v0.3.3`'s `TLA+`/`TLC` model
+checking results.
+
+Result: commit `114402acf681715e4f13ca9b4433ad5a88edb0e9`, tree
+`28991928acc125ef77686cc9094757295077c907`, tag object
+`d302294152d495c8afe8b8f9e6ddf56faf3e07e4`. Source archive:
+`git archive --format=tar --prefix=rtxn-v0.3.3/ v0.3.3 | shasum -a 256` gives
+`3f11fd147a6f49c3411a08e490fc672931fb397b513746d0b3928bb41a178b62` (184,770,560 bytes,
+Git 2.54.0). `ruff`, `mypy --strict`, `tests.test_formal` (7/7), and `make verify` pass.
+
+Next: push `main` and `v0.3.3` to `origin`.
+
 ## 2026-12-10 13:50  TLA+ / TLC formal verification module for Baseline Git vs. Proposed rtxn (Copilot, assisting the author)
 
 What: Adds `formal/AgentConcurrency.tla`, four `TLC` model configurations
