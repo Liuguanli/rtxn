@@ -12,6 +12,25 @@ Result:   numbers and verdict; links to logs/runs/... and the report
 Next:     follow-up or open question
 ```
 
+## 2026-12-11 03:38  Tag v0.3.5: full code, TLA+, and Vision paper consistency release
+
+What: Annotated tag `v0.3.5` on `f3537f6` (clean tree). Aligns `formal/AgentConcurrency.tla`
+(19 `TLC` configurations), `rtxn/projections.py`, `rtxn/notes.py`, tests, visuals, and
+documentation with the PVLDB Vision manuscript. Committed after the tag since a file cannot
+contain its own hash.
+
+Why: `ARTIFACT.md` and `EXPERIMENTS.md` report `v0.3.5` as the full paper-and-code parity
+snapshot.
+
+Result: commit `f3537f6777252fbafce6c1c99400806dee36a6f2`, tree
+`d51a1a098b5b27a05e9d9ae0995c4e314f12d981`, tag object
+`e8936b2fbf96a5e13eca10edd2c438481e01c2f9`. Source archive:
+`git archive --format=tar --prefix=rtxn-v0.3.5/ v0.3.5 | shasum -a 256` gives
+`c7cd7daa553c198c15eb0463f51902fa81e171ac5bc1eb625c8ea9849e7cb6e2` (184,852,480 bytes,
+Git 2.54.0). `make check` (`137` unit tests), `make verify`, `ruff`, and `mypy --strict` pass.
+
+Next: push `main` and `v0.3.5` to `origin`.
+
 ## 2026-12-11 03:35  Align TLA+ model, AST projections, note rereads, and docs with Vision paper (Copilot, assisting the author)
 
 What: Updates `formal/AgentConcurrency.tla`, `formal/*.cfg` (19 `TLC` configurations),
