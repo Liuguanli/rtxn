@@ -12,6 +12,33 @@ Result:   numbers and verdict; links to logs/runs/... and the report
 Next:     follow-up or open question
 ```
 
+## 2026-12-10 13:50  TLA+ / TLC formal verification module for Baseline Git vs. Proposed rtxn (Copilot, assisting the author)
+
+What: Adds `formal/AgentConcurrency.tla`, four `TLC` model configurations
+(`BaselineGitCommit.cfg`, `BaselineGitConflict.cfg`, `ProposedRtxn.cfg`,
+`ProposedRtxn3Agents.cfg`), an immutable reference BFS checker and `TLC v1.8.0` harness
+(`formal/check.py`, `formal/README.md`), unit/integration tests (`tests/test_formal.py`),
+`make verify` -> `results/formal_verification.csv`, and an automated `TLC` verification step
+in `.github/workflows/ci.yml`.
+
+Why: Provides machine-checked formal correctness validation over file-version and
+read-dependency consistency (`SnapshotConsistency`, `CommitConsistency`,
+`ConflictDetection`, and `NotificationIntegrity`), scoped explicitly to version lineage
+rather than LLM-generated content semantics.
+
+Result: On `BaselineGitCommit.cfg` and `BaselineGitConflict.cfg`, `TLC` finds deterministic
+counterexamples at depth `8` (`1,258` states) and depth `6` (`171` states) where Git merges
+cross-file edits derived from stale reads. On `ProposedRtxn.cfg` (`2` agents, `2` files,
+`MaxCommits = 3`, `EnableCrash = TRUE`) and `ProposedRtxn3Agents.cfg` (`3` agents, `2` files,
+`MaxCommits = 2`, `EnableCrash = TRUE`, `SYMMETRY`), `TLC` completes with `0` violations and
+`0` deadlocks across `49,255` distinct states (`115,205` transitions, matching the Python
+reference BFS to the exact state) and `1,615,159` symmetry-reduced states (`5,415,106`
+transitions). `ruff`, `mypy --strict`, `tests.test_formal`, and `update_readme.py --check`
+all pass.
+
+Next: tag `v0.3.3`, record its commit and source archive SHA-256 above, and push `main` and
+`v0.3.3`.
+
 ## 2026-12-09 15:42  Tag v0.3.2: README 180/336 live totals and EXPERIMENTS 45.5 s median sync
 
 What: Annotated tag `v0.3.2` on `a86caf9` (clean tree). Aligns the live Copilot CLI run

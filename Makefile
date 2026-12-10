@@ -22,7 +22,7 @@ STORE_PY ?= $(UV) run --no-project --python 3.12 --with 'psycopg[binary]==3.2.13
 RECORD  := $(PYTHON) scripts/record.py
 RESULTS := 'results/*.csv'
 # Code that `make repro` copies into its scratch directory.
-CODE    := rtxn bench example agent pilot
+CODE    := rtxn bench example agent pilot formal
 NEED_PAPER_DIR = @test -n "$(PAPER_DIR)" || { echo "set PAPER_DIR, e.g. in local.mk" >&2; exit 2; }
 NEED_PG_URL = @test -n "$(PG_URL)" || { echo "no PostgreSQL server: run make pg-start, or set PG_URL" >&2; exit 2; }
 NEED_EVAL = @test -d "$(EVAL_ROOT)/CooperBench/dataset" && test -d "$(EVAL_ROOT)/AsynCodeBench/manifests" || \
@@ -30,7 +30,7 @@ NEED_EVAL = @test -d "$(EVAL_ROOT)/CooperBench/dataset" && test -d "$(EVAL_ROOT)
 NEED_BASELINES = @test -d "$(EVAL_ROOT)/baselines/STORM" && test -d "$(EVAL_ROOT)/baselines/claim-plane" || \
 	{ echo "no STORM or Claim Plane checkout in $(EVAL_ROOT)/baselines: run bash eval/setup.sh baselines" >&2; exit 2; }
 
-.PHONY: help check test example stress smoke bench-overhead bench-workload bench-scale \
+.PHONY: help check test verify example stress smoke bench-overhead bench-workload bench-scale \
 	bench-cooperbench bench-xfile bench-projection bench-scan bench-robust bench-forge bench-agents bench-store bench figures \
 	check-readme repro sync-paper check-paper clean pilot pilot-summary pg-start pg-stop \
 	check-pg
@@ -44,6 +44,10 @@ check: test smoke check-readme ## What CI runs: tests, smoke benchmarks, results
 
 test: ## Unit and end-to-end tests (standard-library unittest)
 	$(PYTHON) -B -m unittest discover -s tests -t .
+
+verify: ## Exhaustive TLA+ / TLC model checking of Baseline Git vs. Proposed rtxn -> results/formal_verification.csv; recorded
+	$(RECORD) --name verify --outputs results/formal_verification.csv -- \
+		$(PYTHON) -B -m formal.check --tlc --out results/formal_verification.csv
 
 example: ## Code example, 6 modes and 27 checks (paper §5.1); recorded in logs/
 	$(RECORD) --name example -- $(PYTHON) -B -m example all
@@ -199,6 +203,8 @@ repro: ## Re-run all but new LLM sessions and container test runs in $(REPRO); c
 		$(REPLAY_PY) -B -m bench.projection_eval --from-log --logs logs/projection_pilot
 	$(RECORD) --name repro-scan-compare --cwd $(REPRO) --outputs '$(REPRO)/results/scan_compare_*.csv' -- \
 		$(STORE_PY) -B -m bench.scan_compare --pg '$(PG_URL)' --from-log --logs logs/scan_compare
+	$(RECORD) --name repro-formal --cwd $(REPRO) --outputs '$(REPRO)/results/formal_verification.csv' -- \
+		$(PYTHON) -B -m formal.check --tlc --out results/formal_verification.csv
 	$(RECORD) --name repro-compare -- $(PYTHON) scripts/compare_results.py \
 		results $(REPRO)/results --out $(REPRO)/report.md
 

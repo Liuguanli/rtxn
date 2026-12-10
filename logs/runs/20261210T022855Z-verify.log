@@ -1,0 +1,5 @@
+2026-12-10 13:28:56,256 INFO Reference BFS verified: git CommitConsistency=CommitConsistency (1397 states), git ConflictDetection=ConflictDetection (201 states), rtxn PASS (49255 distinct states, 0 violations)
+2026-12-10 13:28:56,614 INFO TLC baseline-git-commit: verdict=COUNTEREXAMPLE violated=CommitConsistency distinct_states=1258 depth=8 (332.8 ms)
+2026-12-10 13:28:56,912 INFO TLC baseline-git-conflict: verdict=COUNTEREXAMPLE violated=ConflictDetection distinct_states=171 depth=6 (296.7 ms)
+2026-12-10 13:28:58,025 INFO TLC proposed-rtxn-2a-crash: verdict=PASS violated=none distinct_states=49255 depth=19 (1112.3 ms)
+2026-12-10 13:29:13,241 INFO TLC proposed-rtxn-3a-crash: verdict=PASS violated=none distinct_states=1615159 depth=28 (15215.5 ms)

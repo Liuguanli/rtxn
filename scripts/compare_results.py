@@ -74,6 +74,7 @@ KEYS: Dict[str, Tuple[str, ...]] = {
     "projection_summary.csv": ("pair", "mode"),
     "unbarriered_runs.csv": ("model", "run"),
     "unbarriered_summary.csv": ("cell",),
+    "formal_verification.csv": ("config",),
 }
 INFORMATIONAL = {"machine.csv"}
 # Every non-key column of these files is a measurement: runs of fixed length whose counts

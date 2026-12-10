@@ -1,0 +1,5 @@
+config,mode,agents,files,max_commits,crash_enabled,expected_verdict,actual_verdict,violated_invariant,distinct_states,search_depth,wall_ms
+baseline-git-commit,git,2,2,2,0,COUNTEREXAMPLE,COUNTEREXAMPLE,CommitConsistency,1258,8,332.8
+baseline-git-conflict,git,2,2,2,0,COUNTEREXAMPLE,COUNTEREXAMPLE,ConflictDetection,171,6,296.7
+proposed-rtxn-2a-crash,rtxn,2,2,3,1,PASS,PASS,none,49255,19,1112.3
+proposed-rtxn-3a-crash,rtxn,3,2,2,1,PASS,PASS,none,1615159,28,15215.5

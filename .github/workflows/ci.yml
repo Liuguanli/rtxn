@@ -25,6 +25,9 @@ jobs:
         run: python --version && git --version && python -c "import sqlite3; print('SQLite', sqlite3.sqlite_version)"
       - name: make check (tests, smoke benchmarks, README/figure check, code example, stress cases)
         run: make check PYTHON=python
+      - name: Verify TLA+ formal specification with TLC
+        if: matrix.python == '3.13'
+        run: python -B -m formal.check --tlc --quick
 
   check-windows:
     runs-on: windows-latest

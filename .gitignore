@@ -20,5 +20,6 @@ results/.robust_*.jsonl
 
 # Machine-local settings (e.g. PAPER_DIR for `make sync-paper`)
 local.mk
+formal/*_TTrace_*
 
 

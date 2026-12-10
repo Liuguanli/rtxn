@@ -2,7 +2,7 @@
 
 This repository holds the code, results, and recorded session logs behind *Agent
 Inconsistency Is a Transaction Problem [Vision]* (PVLDB Vision track, reporting tag
-`v0.3.2`). [`LOG.md`](LOG.md) records each tag's commit id and the SHA-256 of its source
+`v0.3.3`). [`LOG.md`](LOG.md) records each tag's commit id and the SHA-256 of its source
 archive (a file cannot contain its own hash).
 
 To `v0.2.4`, `v0.3.0` adds:
@@ -65,7 +65,7 @@ benchmarks), Git 2.54.0, SQLite 3.51.0, PostgreSQL 18.6, and psycopg 3.2.13. CI 
 
 ```bash
 git clone https://github.com/Liuguanli/rtxn && cd rtxn
-TAG=v0.3.2     # version reported by the PVLDB Vision paper (v0.2.4 is the earlier scripted-only snapshot)
+TAG=v0.3.3     # version reported by the PVLDB Vision paper (v0.2.4 is the earlier scripted-only snapshot)
 git checkout "$TAG"
 git archive --format=tar --prefix="rtxn-$TAG/" "$TAG" | shasum -a 256   # or sha256sum; compare with LOG.md
 make check     # about 2 minutes: unit tests, smoke benchmarks, EXPERIMENTS.md/figure invariant check, example, stress cases
@@ -98,6 +98,7 @@ and in new container runs of CooperBench's tests. Times are from the recorded ru
 
 | Paper | Claim | Command | Expected output | Time |
 |---|---|---|---|---:|
+| Vision §3.3 (Formal `TLA+` / `TLC` verification) | Exhaustive `TLC` model checking (`formal/AgentConcurrency.tla`) confirms `SnapshotConsistency`, `CommitConsistency`, `ConflictDetection`, and `NotificationIntegrity` (`0` violations across `49,255` 2-agent 3-commit states and `1,615,159` symmetry-reduced 3-agent states under delayed notices, validate–commit races, repeated repair conflicts, and mid-CAS crashes), whereas baseline Git fails `CommitConsistency` (depth 8) and `ConflictDetection` (depth 6) on file-version dependencies | `make verify` | `results/formal_verification.csv` counts match (`PASS` on both `proposed-rtxn-*` configs, `COUNTEREXAMPLE` on both `baseline-git-*` configs) | 18 s |
 | §5.1 | Git merges B's stale code cleanly, but 2 of 5 integration tests fail; OCC restarts B (10 calls, 32 lines); rtxn repairs it (9 calls, 19 lines) and passes 5 of 5 | `make example` | 27 `[ok]` lines and the mode table; exit code 0 | 9 s |
 | §3.1, §3.2, §4.4, §5.1 (bypass, recovery, phantom) | A force-push or raw `update-ref` of `main` is rejected by the ref guard; writes to tests are denied; a stale or failing commit is refused; a crash before or after the ref CAS is recovered, and recovery is idempotent; a new caller that matches another agent's earlier search (a phantom) triggers a repair | `make example` | the same run: modes `bypass` 8/8, `recovery` 5/5, `phantom` 4/4 | |
 | §5.1 (stress cases) | Successive invalidation (B repairs twice in 11 calls; commit-time repair 13, OCC 15), a known-bad repair, and a crash after the ref CAS: bad patches are rejected and `main` does not move; commits return `PAUSED` until `python3 -m rtxn.recover` runs; recovery is idempotent | `make stress` | 37 `[ok]` lines; `results/stress.csv` unchanged (`git diff --exit-code results/stress.csv`) | 13 s |

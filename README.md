@@ -128,6 +128,7 @@ Four models (`Claude Haiku 4.5`, `Claude Opus 5.5`, `Gemini 4 Carbon`, `GPT-6.2 
 
 | Suite | Scale | Headline Finding |
 |---|---|---|
+| **TLA+ / TLC Verification** | `49,255` (2-agent) & `1,615,159` (3-agent) states | **`0`** violations of `SnapshotConsistency`, `CommitConsistency`, `ConflictDetection`, and `NotificationIntegrity` across delayed notices, validate–commit races, repeated repair conflicts, and mid-CAS crashes (vs. 6–8 step counterexamples in baseline Git; [`formal/`](formal/README.md)). |
 | **CooperBench Replay** | `199` features (`652` pairs + `374` groups, `24,624` + `3,912` runs) | Lowest safe makespan (**`0.83 → 0.62×`** serial vs. `0.93 → 0.69×` CTR, `1.16 → 1.11×` OCC, `0.88×` worktree CoAgent with `2.2` idle turns); beats cold OCC until **`2.6–3.3`** repair calls/conflict. |
 | **AsynCodeBench Cross-File** | `40` disjoint contracts × `5` seeds (`200` runs/method) | **`0 / 103`** in-flight stale outputs (vs. `103 / 103` Git/MQ, `51 / 157` CoAgent, `5 / 137` STORM); `NOTE` view pinning flags **`97 / 97`** post-commit stale runs. |
 | **Crash & Forgery Tests** | `2,052` mid-publish kills + `27` metadata attacks | **`0 / 3,404`** lost notifications with pre-CAS intents (`307 / 3,548` lost without); blocks **`9 / 13`** forgery attacks (vs. `1 / 7` STORM, `2 / 7` Claim Plane). |
