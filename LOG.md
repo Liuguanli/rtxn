@@ -12,6 +12,25 @@ Result:   numbers and verdict; links to logs/runs/... and the report
 Next:     follow-up or open question
 ```
 
+## 2026-12-10 17:18  Tag v0.3.4: unified TLA+ / TLC verification across all Table 1 baselines
+
+What: Annotated tag `v0.3.4` on `7e9a42f` (clean tree). Extends `formal/AgentConcurrency.tla`
+and `formal/check.py` to all 10 modes and 15 `TLC` configurations covering every row of
+Table 1 plus the 2PC intent ablation. Committed after the tag since a file cannot contain
+its own hash.
+
+Why: `ARTIFACT.md` and `VLDB.tex` (§3.3 Contract) report `v0.3.4`'s unified multi-baseline
+`TLA+`/`TLC` results.
+
+Result: commit `7e9a42f3aa5a17c798524c45e9a12c408a718f11`, tree
+`d004d2be7192f7a74f3b4634c32e30805cc69250`, tag object
+`e6bb63397dabf32aacca7f0c737dd56d2bb20c5b`. Source archive:
+`git archive --format=tar --prefix=rtxn-v0.3.4/ v0.3.4 | shasum -a 256` gives
+`72930e9412e93882f0921bc2db2f6234b40f3a6b2863b76efd031b66e5a36d11` (184,811,520 bytes,
+Git 2.54.0). `ruff`, `mypy --strict`, `tests.test_formal` (8/8), and `make verify` pass.
+
+Next: push `main` and `v0.3.4` to `origin`.
+
 ## 2026-12-10 17:15  Extend TLA+ / TLC formal verification to all Table 1 baselines and 2PC ablation (Copilot, assisting the author)
 
 What: Extends `formal/AgentConcurrency.tla`, `formal/check.py`, `formal/README.md`, and
