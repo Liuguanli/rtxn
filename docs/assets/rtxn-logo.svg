@@ -1,42 +1,49 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" fill="none">
   <defs>
-    <linearGradient id="bg" x1="48" y1="32" x2="464" y2="480" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#0B132B"/>
-      <stop offset="100%" stop-color="#132242"/>
+    <clipPath id="rtxnLeft"><path d="M 275.09 293.48 A 7.00 7.00 0 0 1 275.09 283.58 L 292.06 266.61 A 15.00 15.00 0 0 0 292.06 245.39 L 200.85 154.18 A 16.00 16.00 0 0 0 178.22 154.18 L 87.71 244.69 A 16.00 16.00 0 0 0 87.71 267.31 L 181.75 361.36 A 11.00 11.00 0 0 0 197.31 361.36 L 203.67 354.99 A 7.00 7.00 0 0 1 213.57 354.99 L 236.91 378.33 A 7.00 7.00 0 0 1 236.91 388.23 L 214.65 410.49 A 35.52 35.52 0 0 1 164.42 410.49 L 35.38 281.46 A 36.00 36.00 0 0 1 35.38 230.54 L 164.08 101.85 A 36.00 36.00 0 0 1 214.99 101.85 L 343.68 230.54 A 36.00 36.00 0 0 1 343.68 281.46 L 308.33 316.81 A 7.00 7.00 0 0 1 298.43 316.81 Z"/></clipPath>
+    <clipPath id="rtxnRight"><path d="M 236.91 218.52 A 7.00 7.00 0 0 1 236.91 228.42 L 219.94 245.39 A 15.00 15.00 0 0 0 219.94 266.61 L 311.15 357.82 A 16.00 16.00 0 0 0 333.78 357.82 L 424.29 267.31 A 16.00 16.00 0 0 0 424.29 244.69 L 330.25 150.64 A 11.00 11.00 0 0 0 314.69 150.64 L 308.33 157.01 A 7.00 7.00 0 0 1 298.43 157.01 L 275.09 133.67 A 7.00 7.00 0 0 1 275.09 123.77 L 297.35 101.51 A 35.52 35.52 0 0 1 347.58 101.51 L 476.62 230.54 A 36.00 36.00 0 0 1 476.62 281.46 L 347.92 410.15 A 36.00 36.00 0 0 1 297.01 410.15 L 168.32 281.46 A 36.00 36.00 0 0 1 168.32 230.54 L 203.67 195.19 A 7.00 7.00 0 0 1 213.57 195.19 Z"/></clipPath>
+
+    <!-- Sapphire Ribbon (Session A) -->
+    <linearGradient id="sapphireLower" x1="28" y1="256" x2="292" y2="430" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#2563EB"/>
+      <stop offset="100%" stop-color="#1E3A8A"/>
     </linearGradient>
-    <linearGradient id="arcFwd" x1="118" y1="256" x2="372" y2="168" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#4CC9F0"/>
-      <stop offset="100%" stop-color="#1D78B5"/>
+    <linearGradient id="sapphireUpperLeft" x1="20" y1="256" x2="210" y2="70" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#60A5FA"/>
     </linearGradient>
-    <linearGradient id="arcRev" x1="394" y1="256" x2="140" y2="344" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#FBBF24"/>
-      <stop offset="100%" stop-color="#D97706"/>
+    <linearGradient id="sapphireOverBridge" x1="202" y1="74" x2="368" y2="256" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#3B82F6"/>
+      <stop offset="100%" stop-color="#1D4ED8"/>
     </linearGradient>
-    <linearGradient id="gateCore" x1="210" y1="210" x2="302" y2="302" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#10B981"/>
+
+    <!-- Emerald-Teal Ribbon (Session B) -->
+    <linearGradient id="tealLower" x1="144" y1="256" x2="484" y2="390" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#14B8A6"/>
+      <stop offset="55%" stop-color="#0D9488"/>
+      <stop offset="100%" stop-color="#115E59"/>
+    </linearGradient>
+    <linearGradient id="tealUpperLeft" x1="144" y1="256" x2="310" y2="74" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#2DD4BF"/>
+      <stop offset="100%" stop-color="#14B8A6"/>
+    </linearGradient>
+    <linearGradient id="tealUpperRight" x1="310" y1="74" x2="492" y2="256" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#5EEAD4"/>
       <stop offset="100%" stop-color="#0D9488"/>
     </linearGradient>
   </defs>
 
-  <!-- Rounded Squircle Badge (transparent outside) -->
-  <rect x="24" y="24" width="464" height="464" rx="108" fill="url(#bg)"/>
-  <rect x="25.5" y="25.5" width="461" height="461" rx="106.5" stroke="#334155" stroke-opacity="0.55" stroke-width="3"/>
-
-  <!-- Upper-Left Forward Agent Orbit (Snapshot -> Commit Gate) -->
-  <path d="M 120 256 A 136 136 0 0 1 366.03 176.06" stroke="url(#arcFwd)" stroke-width="38" stroke-linecap="round"/>
-  <path d="M 373.39 131.56 L 368.38 179.30 L 321.43 169.32" stroke="#38BDF8" stroke-width="34" stroke-linecap="round" stroke-linejoin="round"/>
-  <circle cx="120" cy="256" r="28" fill="#4CC9F0"/>
-  <circle cx="120" cy="256" r="11" fill="#0B132B"/>
-
-  <!-- Lower-Right 180-Degree Symmetric Reactive Diff Orbit (Gate -> Live Callback) -->
-  <g transform="rotate(180 256 256)">
-    <path d="M 120 256 A 136 136 0 0 1 366.03 176.06" stroke="url(#arcRev)" stroke-width="38" stroke-linecap="round"/>
-    <path d="M 373.39 131.56 L 368.38 179.30 L 321.43 169.32" stroke="#FBBF24" stroke-width="34" stroke-linecap="round" stroke-linejoin="round"/>
-    <circle cx="120" cy="256" r="28" fill="#FBBF24"/>
-    <circle cx="120" cy="256" r="11" fill="#0B132B"/>
+  <!-- Left Interlocking Diamond (Passes OVER at Top, Tucks UNDER at Bottom) -->
+  <g clip-path="url(#rtxnLeft)">
+    <rect x="0" y="0" width="512" height="512" fill="url(#sapphireLower)"/>
+    <polygon points="-7.04,256.00 189.53,59.42 189.53,142.86 76.39,256.00" fill="url(#sapphireUpperLeft)"/>
+    <polygon points="189.53,59.42 386.11,256.00 302.67,256.00 189.53,142.86" fill="url(#sapphireOverBridge)"/>
   </g>
 
-  <!-- Central Atomic Commit & Relational Gate Diamond -->
-  <rect x="210" y="210" width="92" height="92" rx="22" transform="rotate(45 256 256)" fill="url(#gateCore)"/>
-  <circle cx="256" cy="256" r="13" fill="#F8FAFC"/>
+  <!-- Right Interlocking Diamond (Tucks UNDER at Top, Passes OVER at Bottom) -->
+  <g clip-path="url(#rtxnRight)">
+    <rect x="0" y="0" width="512" height="512" fill="url(#tealLower)"/>
+    <polygon points="125.89,256.00 322.47,59.42 322.47,142.86 209.33,256.00" fill="url(#tealUpperLeft)"/>
+    <polygon points="322.47,59.42 519.04,256.00 435.61,256.00 322.47,142.86" fill="url(#tealUpperRight)"/>
+  </g>
 </svg>

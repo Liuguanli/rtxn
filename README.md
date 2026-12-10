@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/assets/rtxn-logo.svg" width="96" height="96" alt="rtxn logo">
+<img src="docs/assets/rtxn-logo.svg" width="108" height="108" alt="rtxn logo">
 
 # rtxn
 
