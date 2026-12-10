@@ -735,7 +735,7 @@ Each consumer now writes k files that call the function it read (k = 1 above); t
 | Unbarriered two-agent live runs (`t = 0`, 4 models × 2 methods × 3 reps, 24 runs): rebuild tables from recorded logs (new sessions: `--live`) | vision §4 | `python3 -B -m bench.unbarriered_live --from-log` | 0.05 s | `results/unbarriered_runs.csv`, `unbarriered_summary.csv` |
 | 5-step staleness overhead across 9 programmatic methods + recorded 4-model LLM scans (new scans: `--live-llm`) | vision §4 | `make bench-scan` | 10 s | `results/scan_compare_steps.csv`, `scan_compare_summary.csv` |
 | CooperBench Python AST projection pass + recorded live `py:get_user` projection summaries (new sessions: `--live`) | vision §4, §5.2 | `make bench-projection` | 1.5 s | `results/projection_*.csv` |
-| Formal `TLA+` / `TLC` model checking of Baseline Git vs. Proposed `rtxn` across 2-agent and 3-agent concurrency, delayed notices, validate–commit races, repair conflicts, and mid-CAS crashes (needs Java) | vision §3.3 | `make verify` | 18 s | `results/formal_verification.csv` |
+| Formal `TLA+` / `TLC` model checking across all Table 1 methods (`git`, `mq`, `storm`, `claim`, `coagent`, `occ`, `ctr`, `rtxn_nointent`, and `rtxn` over 2-agent and 3-agent concurrency, delayed notices, races, and mid-CAS crashes; needs Java) | vision §3.3, Table 1 | `make verify` | 28 s | `results/formal_verification.csv` |
 | All of the above except new LLM sessions and new container runs, in a scratch copy, compared with the committed results (needs a PostgreSQL server and the [`eval/`](eval/) checkouts) | | `make repro` | about 4 h with `JOBS=8` | `build/repro/`, verdict in `build/repro/report.md` |
 
 Times are from recorded runs on an Apple M4 (10 cores), with the synthetic workload

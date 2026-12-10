@@ -5,19 +5,28 @@ and `TLC` model-checking suite ([`check.py`](check.py)) answering one bounded qu
 
 > **Does `rtxn`'s concurrency-control protocol prevent concurrent agents from committing modifications derived from inconsistent or outdated file views?**
 
-## 1. Two Models
+## 1. Unified Models (`Table 1` Coverage)
 
-| Model | Config(s) | Concurrency Control Mechanism |
+| Mode | Config(s) | Concurrency Control Mechanism |
 |---|---|---|
-| **Baseline (`Mode = "git"`)** | [`BaselineGitCommit.cfg`](BaselineGitCommit.cfg), [`BaselineGitConflict.cfg`](BaselineGitConflict.cfg) | Isolated Git worktrees + three-way merge checking only modified file bases (`writeBase`) |
-| **Proposed (`Mode = "rtxn"`)** | [`ProposedRtxn.cfg`](ProposedRtxn.cfg), [`ProposedRtxn3Agents.cfg`](ProposedRtxn3Agents.cfg) | MVCC snapshots + OCC `readSet` validation + asynchronous `Notification` + in-session `Repair` + Split-State 2PC `RefCAS` & crash recovery |
+| `git` | [`BaselineGitCommit.cfg`](BaselineGitCommit.cfg), [`BaselineGitConflict.cfg`](BaselineGitConflict.cfg) | Git worktrees + three-way merge checking only modified file bases (`writeBase`) |
+| `mq` | [`BaselineMqCommit.cfg`](BaselineMqCommit.cfg) | Merge queue: serialized rebase + task merge without cross-file `readSet` tracking |
+| `storm` | [`BaselineStormSnapshot.cfg`](BaselineStormSnapshot.cfg), [`BaselineStormCommit.cfg`](BaselineStormCommit.cfg) | Shared single workspace + editor write-time version check, no commit gate |
+| `claim` | [`BaselineClaimCommit.cfg`](BaselineClaimCommit.cfg) | Upfront exclusive file-write claims, missing undeclared cross-file reads |
+| `coagent` | [`BaselineCoAgentSnapshot.cfg`](BaselineCoAgentSnapshot.cfg) | Shared streaming state with immediate uncommitted writes |
+| `coagent_wt` | [`BaselineCoAgentOrder.cfg`](BaselineCoAgentOrder.cfg) | Worktree isolation + predetermined launch serialization order (`rank(A1) < rank(A2)`) |
+| `occ` | [`BaselineOccSafety.cfg`](BaselineOccSafety.cfg), [`BaselineOccNotify.cfg`](BaselineOccNotify.cfg) | MVCC snapshots + backward `readSet` validation + abort/restart (no live notices) |
+| `ctr` | [`BaselineCtrSafety.cfg`](BaselineCtrSafety.cfg), [`BaselineCtrNotify.cfg`](BaselineCtrNotify.cfg) | MVCC snapshots + backward `readSet` validation + commit-time repair (no live notices) |
+| `rtxn_nointent` | [`AblationRtxnNoIntent.cfg`](AblationRtxnNoIntent.cfg) | `rtxn` ablation without durable pre-CAS `publication` intent row under mid-2PC crashes |
+| **`rtxn`** | [`ProposedRtxn.cfg`](ProposedRtxn.cfg), [`ProposedRtxn3Agents.cfg`](ProposedRtxn3Agents.cfg) | **Proposed MVCC + OCC + live `Notification` + `Repair` + Split-State 2PC `RefCAS` & recovery** |
 
-## 2. Verified Safety Invariants
+## 2. Verified Safety & Liveness-Boundary Invariants
 
 1. **`SnapshotConsistency`**: Every file read within an agent's active view comes from a single committed logical snapshot on `main` (`S_k`), preventing dirty reads and torn multi-file views.
 2. **`CommitConsistency`**: No agent can commit modifications when any read dependency (`trueDeps`) or write base (`writeBase`) of its staged edits disagrees with `main` at the commit point.
 3. **`ConflictDetection`**: Whenever a settled commit on `main` invalidates a file in another active agent's read dependencies, the protocol recognizes the stale dependency and blocks publication.
-4. **`NotificationIntegrity`**: Across two-phase intent preparation, `RefCAS`, and mid-publish coordinator crashes (`CoordinatorCrash` / `CoordinatorRecover`), zero owed invalidation notifications are lost.
+4. **`InFlightNotification`**: Every pre-existing active reader whose already-recorded read is invalidated by a settled commit receives a queued live invalidation notice in-flight (prior to attempting commit).
+5. **`NotificationIntegrity`**: Across two-phase intent preparation, `RefCAS`, and mid-publish coordinator crashes (`CoordinatorCrash` / `CoordinatorRecover`), zero owed invalidation notifications are lost.
 
 ## 3. Interleavings Explored Exhaustively by `TLC`
 
@@ -38,16 +47,27 @@ This `TLA+` specification models **file-version lineage and read-dependency cons
 ## 5. Reproducing the `TLC` Results
 
 ```bash
-# Fast reference BFS + quick 2-agent TLC check (~2 s)
+# Fast reference BFS + 14-config 2-agent TLC suite (~6 s)
 python3 -B -m formal.check --tlc --quick
 
-# Full exhaustive TLC suite including 3-agent symmetry + crash space (~17 s) -> results/formal_verification.csv
+# Full 15-config exhaustive TLC suite including 3-agent symmetry + crash space (~28 s) -> results/formal_verification.csv
 make verify
 ```
 
 | Config | Mode | Agents / Files / MaxCommits | Crash Injection | Distinct States (`TLC`) | Search Depth | Result |
 |---|---|:---:|:---:|---:|---:|---|
-| `baseline-git-commit` | `git` | `2 / 2 / 2` | No | `1,258` | `8` | **Counterexample** (`CommitConsistency` violated: `A2` reads `FA@v1`, writes `FB`, and merges after `A1` commits `FA@v2`) |
-| `baseline-git-conflict` | `git` | `2 / 2 / 2` | No | `171` | `6` | **Counterexample** (`ConflictDetection` violated: stale `FA@v1` read goes undetected) |
-| `proposed-rtxn-2a-crash` | `rtxn` | `2 / 2 / 3` | Yes | `49,255` | `19` | **PASS** (`0` violations, `0` deadlocks across `115,205` transitions) |
-| `proposed-rtxn-3a-crash` | `rtxn` | `3 / 2 / 2` (symmetry) | Yes | `1,615,159` | `28` | **PASS** (`0` violations, `0` deadlocks across `5,415,106` transitions) |
+| `baseline-git-commit` | `git` | `2 / 2 / 2` | No | `1,313` | `8` | **Counterexample** (`CommitConsistency`: `A2` reads `FA@v1`, writes `FB`, merges after `A1` commits `FA@v2`) |
+| `baseline-git-conflict` | `git` | `2 / 2 / 2` | No | `171` | `6` | **Counterexample** (`ConflictDetection`: stale `FA@v1` read goes undetected) |
+| `baseline-mq-commit` | `mq` | `2 / 2 / 2` | No | `1,313` | `8` | **Counterexample** (`CommitConsistency`: serialized rebase still misses cross-file stale read) |
+| `baseline-storm-snapshot` | `storm` | `2 / 2 / 2` | No | `26` | `4` | **Counterexample** (`SnapshotConsistency`: shared workspace exposes uncommitted dirty writes) |
+| `baseline-storm-commit` | `storm` | `2 / 2 / 2` | No | `432` | `6` | **Counterexample** (`CommitConsistency`: write-only check lacks commit gate after final edit) |
+| `baseline-claim-commit` | `claim` | `2 / 2 / 2` | No | `1,097` | `8` | **Counterexample** (`CommitConsistency`: disjoint file claims miss undeclared cross-file read) |
+| `baseline-coagent-snapshot` | `coagent` | `2 / 2 / 2` | No | `26` | `4` | **Counterexample** (`SnapshotConsistency`: streaming shared-state writes expose dirty reads) |
+| `baseline-coagent-order` | `coagent_wt` | `2 / 2 / 2` | No | `2,078` | `8` | **Counterexample** (`CommitConsistency`: fixed launch order `A1 < A2` admits stale consumer commit) |
+| `baseline-occ-safety` | `occ` | `2 / 2 / 3` | No | `32,533` | `19` | **PASS** (`SnapshotConsistency`, `CommitConsistency`, `ConflictDetection` hold at commit gate) |
+| `baseline-occ-notify` | `occ` | `2 / 2 / 2` | No | `1,957` | `9` | **Counterexample** (`InFlightNotification`: no live notification while active; aborts at commit) |
+| `baseline-ctr-safety` | `ctr` | `2 / 2 / 3` | No | `32,965` | `19` | **PASS** (`SnapshotConsistency`, `CommitConsistency`, `ConflictDetection` hold at commit gate) |
+| `baseline-ctr-notify` | `ctr` | `2 / 2 / 2` | No | `1,957` | `9` | **Counterexample** (`InFlightNotification`: detects staleness only at commit gate) |
+| `ablation-rtxn-nointent` | `rtxn_nointent` | `2 / 2 / 2` | Yes | `4,363` | `10` | **Counterexample** (`InFlightNotification`: post-CAS crash drops owed notifications without durable intent) |
+| **`proposed-rtxn-2a-crash`** | **`rtxn`** | **`2 / 2 / 3`** | **Yes** | **`49,255`** | **`19`** | **PASS** (all 5 invariants hold, `0` deadlocks across `115,205` transitions) |
+| **`proposed-rtxn-3a-crash`** | **`rtxn`** | **`3 / 2 / 2` (symmetry)** | **Yes** | **`1,615,159`** | **`28`** | **PASS** (all 5 invariants hold, `0` deadlocks across `5,415,106` transitions) |

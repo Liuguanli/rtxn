@@ -2,15 +2,18 @@
 
     python3 -B -m formal.check --tlc --out results/formal_verification.csv
 
-Checks two concurrency-control models over shared repository files:
-  1. Baseline ("git"): Git worktrees + three-way merge
-  2. Proposed ("rtxn"): MVCC + OCC + asynchronous Notification + Repair + Split-State 2PC
-
-Verifies three core properties plus 2PC notification recovery:
-  - SnapshotConsistency
-  - CommitConsistency
-  - ConflictDetection
-  - NotificationIntegrity
+Compares every concurrency-control method in Table 1 inside one unified TLA+ model
+(``formal/AgentConcurrency.tla``):
+  - ``git``:           Git worktrees + three-way merge
+  - ``mq``:            Merge queue (serialized rebase + merge)
+  - ``storm``:         Shared workspace + editor write-time check, no commit gate
+  - ``claim``:         Upfront file-write claims, blind ref update
+  - ``coagent``:       Shared streaming state + launch-order repair
+  - ``coagent_wt``:    Worktrees + predetermined launch serialization order
+  - ``occ``:           MVCC + OCC backward validation + abort/restart
+  - ``ctr``:           MVCC + OCC + commit-time repair (no live notifications)
+  - ``rtxn_nointent``: rtxn ablation without durable pre-CAS 2PC intent row
+  - ``rtxn``:          Proposed MVCC + OCC + Notification + Repair + Split-State 2PC
 
 Scope boundary: verifies file-version and read-dependency consistency, not the
 semantic correctness of agent-generated content.
@@ -30,8 +33,8 @@ import tempfile
 import time
 import urllib.request
 from collections import deque
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
-from typing import Dict, FrozenSet, List, Mapping, Optional, Sequence, Set, Tuple
 
 logger = logging.getLogger("formal.check")
 
@@ -41,13 +44,13 @@ SPEC_FILE = os.path.join(FORMAL_DIR, "AgentConcurrency.tla")
 DEFAULT_OUT = os.path.join(REPO_ROOT, "results", "formal_verification.csv")
 
 TLA2TOOLS_VERSION = "v1.8.0"
-TLA2TOOLS_URL = (
-    f"https://github.com/tlaplus/tlaplus/releases/download/{TLA2TOOLS_VERSION}/tla2tools.jar"
-)
+TLA2TOOLS_URL = f"https://github.com/tlaplus/tlaplus/releases/download/{TLA2TOOLS_VERSION}/tla2tools.jar"
 TLA2TOOLS_SHA256 = "28db9aefb82351b746c3d87cfab58a9c82ae704ebcc9ee7544b79e68462d6f1b"
-DEFAULT_JAR = os.path.join(REPO_ROOT, "build", "tla", f"tla2tools-{TLA2TOOLS_VERSION}.jar")
+DEFAULT_JAR = os.path.join(
+    REPO_ROOT, "build", "tla", f"tla2tools-{TLA2TOOLS_VERSION}.jar"
+)
 
-CSV_FIELDS: Tuple[str, ...] = (
+CSV_FIELDS: tuple[str, ...] = (
     "config",
     "mode",
     "agents",
@@ -77,7 +80,30 @@ class ModelConfig:
     workers: str
 
 
-MODELS: Tuple[ModelConfig, ...] = (
+ALL_MODES: frozenset[str] = frozenset(
+    {
+        "git",
+        "mq",
+        "storm",
+        "claim",
+        "coagent",
+        "coagent_wt",
+        "occ",
+        "ctr",
+        "rtxn_nointent",
+        "rtxn",
+    }
+)
+SHARED_MODES: frozenset[str] = frozenset({"storm", "coagent"})
+READ_TRACKED_MODES: frozenset[str] = frozenset(
+    {"storm", "coagent", "coagent_wt", "occ", "ctr", "rtxn_nointent", "rtxn"}
+)
+TWOPC_MODES: frozenset[str] = frozenset({"occ", "ctr", "rtxn_nointent", "rtxn"})
+LIVE_NOTIFY_MODES: frozenset[str] = frozenset({"rtxn_nointent", "rtxn"})
+REPAIR_MODES: frozenset[str] = frozenset({"coagent_wt", "ctr", "rtxn_nointent", "rtxn"})
+
+
+MODELS: tuple[ModelConfig, ...] = (
     ModelConfig(
         name="baseline-git-commit",
         cfg_file="BaselineGitCommit.cfg",
@@ -100,6 +126,138 @@ MODELS: Tuple[ModelConfig, ...] = (
         crash_enabled=0,
         expected_verdict="COUNTEREXAMPLE",
         expected_violation="ConflictDetection",
+        workers="1",
+    ),
+    ModelConfig(
+        name="baseline-mq-commit",
+        cfg_file="BaselineMqCommit.cfg",
+        mode="mq",
+        agents=2,
+        files=2,
+        max_commits=2,
+        crash_enabled=0,
+        expected_verdict="COUNTEREXAMPLE",
+        expected_violation="CommitConsistency",
+        workers="1",
+    ),
+    ModelConfig(
+        name="baseline-storm-snapshot",
+        cfg_file="BaselineStormSnapshot.cfg",
+        mode="storm",
+        agents=2,
+        files=2,
+        max_commits=2,
+        crash_enabled=0,
+        expected_verdict="COUNTEREXAMPLE",
+        expected_violation="SnapshotConsistency",
+        workers="1",
+    ),
+    ModelConfig(
+        name="baseline-storm-commit",
+        cfg_file="BaselineStormCommit.cfg",
+        mode="storm",
+        agents=2,
+        files=2,
+        max_commits=2,
+        crash_enabled=0,
+        expected_verdict="COUNTEREXAMPLE",
+        expected_violation="CommitConsistency",
+        workers="1",
+    ),
+    ModelConfig(
+        name="baseline-claim-commit",
+        cfg_file="BaselineClaimCommit.cfg",
+        mode="claim",
+        agents=2,
+        files=2,
+        max_commits=2,
+        crash_enabled=0,
+        expected_verdict="COUNTEREXAMPLE",
+        expected_violation="CommitConsistency",
+        workers="1",
+    ),
+    ModelConfig(
+        name="baseline-coagent-snapshot",
+        cfg_file="BaselineCoAgentSnapshot.cfg",
+        mode="coagent",
+        agents=2,
+        files=2,
+        max_commits=2,
+        crash_enabled=0,
+        expected_verdict="COUNTEREXAMPLE",
+        expected_violation="SnapshotConsistency",
+        workers="1",
+    ),
+    ModelConfig(
+        name="baseline-coagent-order",
+        cfg_file="BaselineCoAgentOrder.cfg",
+        mode="coagent_wt",
+        agents=2,
+        files=2,
+        max_commits=2,
+        crash_enabled=0,
+        expected_verdict="COUNTEREXAMPLE",
+        expected_violation="CommitConsistency",
+        workers="1",
+    ),
+    ModelConfig(
+        name="baseline-occ-safety",
+        cfg_file="BaselineOccSafety.cfg",
+        mode="occ",
+        agents=2,
+        files=2,
+        max_commits=3,
+        crash_enabled=0,
+        expected_verdict="PASS",
+        expected_violation="none",
+        workers="auto",
+    ),
+    ModelConfig(
+        name="baseline-occ-notify",
+        cfg_file="BaselineOccNotify.cfg",
+        mode="occ",
+        agents=2,
+        files=2,
+        max_commits=2,
+        crash_enabled=0,
+        expected_verdict="COUNTEREXAMPLE",
+        expected_violation="InFlightNotification",
+        workers="1",
+    ),
+    ModelConfig(
+        name="baseline-ctr-safety",
+        cfg_file="BaselineCtrSafety.cfg",
+        mode="ctr",
+        agents=2,
+        files=2,
+        max_commits=3,
+        crash_enabled=0,
+        expected_verdict="PASS",
+        expected_violation="none",
+        workers="auto",
+    ),
+    ModelConfig(
+        name="baseline-ctr-notify",
+        cfg_file="BaselineCtrNotify.cfg",
+        mode="ctr",
+        agents=2,
+        files=2,
+        max_commits=2,
+        crash_enabled=0,
+        expected_verdict="COUNTEREXAMPLE",
+        expected_violation="InFlightNotification",
+        workers="1",
+    ),
+    ModelConfig(
+        name="ablation-rtxn-nointent",
+        cfg_file="AblationRtxnNoIntent.cfg",
+        mode="rtxn_nointent",
+        agents=2,
+        files=2,
+        max_commits=2,
+        crash_enabled=1,
+        expected_verdict="COUNTEREXAMPLE",
+        expected_violation="InFlightNotification",
         workers="1",
     ),
     ModelConfig(
@@ -137,7 +295,7 @@ class TlcOutcome:
     distinct_states: int
     search_depth: int
     wall_ms: float
-    trace_actions: Tuple[str, ...]
+    trace_actions: tuple[str, ...]
 
 
 # ---------------------------------------------------------------------------
@@ -148,27 +306,30 @@ class TlcOutcome:
 @dataclass(frozen=True)
 class AgentView:
     state: str = "IDLE"
-    ws_snap: Tuple[int, ...] = (1, 1)
-    view_reads: Tuple[int, ...] = (0, 0)
-    read_set: Tuple[int, ...] = (0, 0)
-    write_base: Tuple[int, ...] = (0, 0)
-    true_deps: Tuple[int, ...] = (0, 0)
+    ws_snap: tuple[int, ...] = (1, 1)
+    view_reads: tuple[int, ...] = (0, 0)
+    read_set: tuple[int, ...] = (0, 0)
+    write_base: tuple[int, ...] = (0, 0)
+    true_deps: tuple[int, ...] = (0, 0)
     stale_edit: bool = False
     refreshed: bool = False
+    launch_rank: int = 0
 
 
 @dataclass(frozen=True)
 class ProtocolState:
-    main_snap: Tuple[int, ...]
+    main_snap: tuple[int, ...]
+    shared_snap: tuple[int, ...]
     commit_seq: int
-    snap_history: Tuple[Tuple[int, ...], ...]
-    agents: Tuple[AgentView, ...]
-    notif_pending: FrozenSet[Tuple[int, int]] = frozenset()
-    notif_owed: FrozenSet[Tuple[int, int]] = frozenset()
-    notified_since_refresh: FrozenSet[Tuple[int, int]] = frozenset()
+    snap_history: tuple[tuple[int, ...], ...]
+    agents: tuple[AgentView, ...]
+    writer_rank: tuple[int, ...] = (0, 0)
+    notif_pending: frozenset[tuple[int, int]] = frozenset()
+    notif_owed: frozenset[tuple[int, int]] = frozenset()
+    notified_since_refresh: frozenset[tuple[int, int]] = frozenset()
     intent_phase: str = "NONE"
     intent_agent: int = -1
-    intent_snap: Tuple[int, ...] = (1, 1)
+    intent_snap: tuple[int, ...] = (1, 1)
     crashed: bool = False
     stale_commit: bool = False
 
@@ -176,8 +337,8 @@ class ProtocolState:
 @dataclass(frozen=True)
 class BfsResult:
     distinct_states: int
-    violated_invariant: Optional[str]
-    trace: Tuple[str, ...]
+    violated_invariant: str | None
+    trace: tuple[str, ...]
 
 
 def initial_state(num_agents: int = 2, num_files: int = 2) -> ProtocolState:
@@ -192,20 +353,22 @@ def initial_state(num_agents: int = 2, num_files: int = 2) -> ProtocolState:
     )
     return ProtocolState(
         main_snap=init_snap,
+        shared_snap=init_snap,
         commit_seq=0,
         snap_history=(init_snap,),
         agents=tuple(ag for _ in range(num_agents)),
+        writer_rank=zeros,
         intent_snap=init_snap,
     )
 
 
-def _set_tuple(items: Tuple[int, ...], idx: int, val: int) -> Tuple[int, ...]:
+def _set_tuple(items: tuple[int, ...], idx: int, val: int) -> tuple[int, ...]:
     return tuple(val if i == idx else x for i, x in enumerate(items))
 
 
 def _set_agent(
-    agents: Tuple[AgentView, ...], idx: int, updated: AgentView
-) -> Tuple[AgentView, ...]:
+    agents: tuple[AgentView, ...], idx: int, updated: AgentView
+) -> tuple[AgentView, ...]:
     return tuple(updated if i == idx else x for i, x in enumerate(agents))
 
 
@@ -213,18 +376,33 @@ def _has_writes(ag: AgentView) -> bool:
     return any(v != 0 for v in ag.write_base)
 
 
-def _write_bases_match(ag: AgentView, main_snap: Tuple[int, ...]) -> bool:
+def _write_bases_match(ag: AgentView, main_snap: tuple[int, ...]) -> bool:
     return all(b == 0 or b == m for b, m in zip(ag.write_base, main_snap))
 
 
-def _read_set_matches(ag: AgentView, main_snap: Tuple[int, ...]) -> bool:
+def _read_set_matches(ag: AgentView, main_snap: tuple[int, ...]) -> bool:
     return all(r == 0 or r == m for r, m in zip(ag.read_set, main_snap))
+
+
+def _coagent_reads_match_order(st: ProtocolState, ag: AgentView) -> bool:
+    return all(
+        r == 0 or r == cur or wr > ag.launch_rank
+        for r, cur, wr in zip(ag.read_set, st.main_snap, st.writer_rank)
+    )
 
 
 def _gate_admits(st: ProtocolState, idx: int, mode: str) -> bool:
     ag = st.agents[idx]
-    if mode == "git":
+    if mode in ("git", "mq", "claim"):
         return _write_bases_match(ag, st.main_snap)
+    if mode in SHARED_MODES:
+        return True
+    if mode == "coagent_wt":
+        return (
+            not ag.stale_edit
+            and _coagent_reads_match_order(st, ag)
+            and _write_bases_match(ag, st.main_snap)
+        )
     has_undelivered = any(a == idx for a, _ in st.notif_pending)
     return (
         st.intent_phase == "NONE"
@@ -236,40 +414,95 @@ def _gate_admits(st: ProtocolState, idx: int, mode: str) -> bool:
     )
 
 
-def _has_ground_truth_stale(ag: AgentView, main_snap: Tuple[int, ...]) -> bool:
+def _has_ground_truth_stale(ag: AgentView, main_snap: tuple[int, ...]) -> bool:
     for dep, wb, cur in zip(ag.true_deps, ag.write_base, main_snap):
         if (dep != 0 and dep != cur) or (wb != 0 and wb != cur):
             return True
     return False
 
 
+def _invalidated_readers(
+    st: ProtocolState, writer_idx: int, next_snap: tuple[int, ...]
+) -> frozenset[tuple[int, int]]:
+    return frozenset(
+        (b_idx, f_idx)
+        for b_idx, b_ag in enumerate(st.agents)
+        if b_idx != writer_idx and b_ag.state in ("ACTIVE", "VALIDATED", "REPAIR")
+        for f_idx, nxt in enumerate(next_snap)
+        if b_ag.view_reads[f_idx] != 0 and b_ag.view_reads[f_idx] != nxt
+    )
+
+
 def _validate_mode(mode: str) -> None:
-    if mode not in ("git", "rtxn"):
+    if mode not in ALL_MODES:
         raise ValueError(f"Unsupported mode: {mode!r}")
 
 
-def _is_terminated(st: ProtocolState, max_commits: int) -> bool:
-    return (
-        st.intent_phase == "NONE"
-        and not st.crashed
-        and (
-            st.commit_seq == max_commits
-            or all(ag.state in ("COMMITTED", "ABORTED") for ag in st.agents)
+def _is_terminated(st: ProtocolState, mode: str, max_commits: int) -> bool:
+    if st.intent_phase != "NONE" or st.crashed:
+        return False
+    if st.commit_seq == max_commits:
+        return True
+    if all(ag.state in ("COMMITTED", "ABORTED") for ag in st.agents):
+        return True
+    if mode == "claim":
+        num_files = len(st.main_snap)
+        return all(
+            ag.state in ("COMMITTED", "ABORTED")
+            or (
+                not _has_writes(ag)
+                and all(
+                    any(
+                        b_idx != a_idx
+                        and b_ag.state in ("ACTIVE", "VALIDATED", "REPAIR")
+                        and b_ag.write_base[f_idx] != 0
+                        for b_idx, b_ag in enumerate(st.agents)
+                    )
+                    for f_idx in range(num_files)
+                )
+            )
+            for a_idx, ag in enumerate(st.agents)
         )
+    return False
+
+
+def _protocol_detects_conflict(
+    st: ProtocolState, idx: int, f_idx: int, mode: str
+) -> bool:
+    ag = st.agents[idx]
+    cur = st.main_snap[f_idx]
+    wb = ag.write_base[f_idx]
+    rs = ag.read_set[f_idx]
+    if mode in ("git", "mq", "claim"):
+        return wb != 0 and wb != cur
+    if mode in SHARED_MODES:
+        return False
+    if mode == "coagent_wt":
+        ord_stale = rs != 0 and rs != cur and st.writer_rank[f_idx] <= ag.launch_rank
+        return (
+            ord_stale or (wb != 0 and wb != cur) or ag.stale_edit
+        ) and not _gate_admits(st, idx, mode)
+    return ((rs != 0 and rs != cur) or (wb != 0 and wb != cur) or ag.stale_edit) and (
+        not _gate_admits(st, idx, mode)
     )
 
 
 def check_invariants(
-    st: ProtocolState, mode: str, check_conflict: bool = True
-) -> Optional[str]:
+    st: ProtocolState,
+    mode: str,
+    check_snapshot: bool = True,
+    check_conflict: bool = True,
+    check_inflight_notify: bool = False,
+) -> str | None:
     _validate_mode(mode)
-    for ag in st.agents:
-        if ag.state in ("ACTIVE", "VALIDATED", "REPAIR"):
-            if ag.ws_snap not in st.snap_history:
-                return "SnapshotConsistency"
-            for vr, ws in zip(ag.view_reads, ag.ws_snap):
-                if vr != 0 and vr != ws:
+    if check_snapshot:
+        for ag in st.agents:
+            if ag.state in ("ACTIVE", "VALIDATED", "REPAIR"):
+                if ag.ws_snap not in st.snap_history:
                     return "SnapshotConsistency"
+                for vr, ws in zip(ag.view_reads, ag.ws_snap):
+                    if vr != 0 and vr != ws:
+                        return "SnapshotConsistency"
     if st.stale_commit:
         return "CommitConsistency"
     if check_conflict and st.intent_phase == "NONE" and not st.crashed:
@@ -279,28 +512,25 @@ def check_invariants(
             for f_idx, cur in enumerate(st.main_snap):
                 vr = ag.view_reads[f_idx]
                 td = ag.true_deps[f_idx]
-                if (vr != 0 and vr != cur) or (td != 0 and td != cur):
-                    if mode == "git":
-                        wb = ag.write_base[f_idx]
-                        detected = wb != 0 and wb != cur
-                    else:
-                        rs = ag.read_set[f_idx]
-                        wb = ag.write_base[f_idx]
-                        detected = (
-                            ((rs != 0 and rs != cur) or (wb != 0 and wb != cur) or ag.stale_edit)
-                            and not _gate_admits(st, idx, mode)
-                        )
-                    if not detected:
-                        return "ConflictDetection"
-    if mode == "rtxn" and st.intent_phase == "NONE" and not st.crashed:
-        if st.notif_owed:
+                if ((vr != 0 and vr != cur) or (td != 0 and td != cur)) and (
+                    not _protocol_detects_conflict(st, idx, f_idx, mode)
+                ):
+                    return "ConflictDetection"
+    if st.intent_phase == "NONE" and not st.crashed:
+        if mode in LIVE_NOTIFY_MODES and st.notif_owed:
             return "NotificationIntegrity"
-        for a_idx, f_idx in st.notified_since_refresh:
-            if (
-                st.agents[a_idx].state in ("ACTIVE", "VALIDATED")
-                and (a_idx, f_idx) not in st.notif_pending
-            ):
-                return "NotificationIntegrity"
+        if check_inflight_notify or mode in LIVE_NOTIFY_MODES:
+            inv_name = (
+                "InFlightNotification"
+                if check_inflight_notify
+                else "NotificationIntegrity"
+            )
+            for a_idx, f_idx in st.notified_since_refresh:
+                if (
+                    st.agents[a_idx].state in ("ACTIVE", "VALIDATED")
+                    and (a_idx, f_idx) not in st.notif_pending
+                ):
+                    return inv_name
     return None
 
 
@@ -310,11 +540,12 @@ def _agent_transitions(
     mode: str,
     max_commits: int,
     allow_unreread_semantic_drift: bool,
-) -> List[Tuple[str, ProtocolState]]:
-    out: List[Tuple[str, ProtocolState]] = []
+) -> list[tuple[str, ProtocolState]]:
+    out: list[tuple[str, ProtocolState]] = []
     ag = st.agents[idx]
     num_files = len(st.main_snap)
     zeros = tuple(0 for _ in range(num_files))
+    dirty_ver = max_commits + 2
 
     if (
         ag.state == "IDLE"
@@ -322,6 +553,11 @@ def _agent_transitions(
         and st.intent_phase == "NONE"
         and not st.crashed
     ):
+        rank = (
+            1 + sum(1 for other in st.agents if other.launch_rank != 0)
+            if mode == "coagent_wt"
+            else 0
+        )
         upd = AgentView(
             state="ACTIVE",
             ws_snap=st.main_snap,
@@ -329,15 +565,24 @@ def _agent_transitions(
             read_set=zeros,
             write_base=zeros,
             true_deps=zeros,
+            launch_rank=rank,
         )
-        out.append((f"Begin(A{idx + 1})", replace(st, agents=_set_agent(st.agents, idx, upd))))
+        out.append(
+            (f"Begin(A{idx + 1})", replace(st, agents=_set_agent(st.agents, idx, upd)))
+        )
 
     if ag.state in ("ACTIVE", "REPAIR"):
         for f_idx in range(num_files):
             if ag.view_reads[f_idx] == 0:
-                ver = ag.ws_snap[f_idx]
+                ver = (
+                    st.shared_snap[f_idx] if mode in SHARED_MODES else ag.ws_snap[f_idx]
+                )
                 vr = _set_tuple(ag.view_reads, f_idx, ver)
-                rs = _set_tuple(ag.read_set, f_idx, ver) if mode == "rtxn" else ag.read_set
+                rs = (
+                    _set_tuple(ag.read_set, f_idx, ver)
+                    if mode in READ_TRACKED_MODES
+                    else ag.read_set
+                )
                 upd = replace(ag, view_reads=vr, read_set=rs)
                 out.append(
                     (
@@ -346,31 +591,76 @@ def _agent_transitions(
                     )
                 )
 
+    if (
+        mode == "storm"
+        and ag.state == "ACTIVE"
+        and any(r != 0 and r != cur for r, cur in zip(ag.read_set, st.shared_snap))
+    ):
+        upd = replace(ag, state="ABORTED")
+        out.append(
+            (
+                f"StormRejectWrite(A{idx + 1})",
+                replace(st, agents=_set_agent(st.agents, idx, upd)),
+            )
+        )
+
     if ag.state == "ACTIVE":
-        for f_idx in range(num_files):
-            if ag.write_base[f_idx] == 0:
-                wb = _set_tuple(ag.write_base, f_idx, ag.ws_snap[f_idx])
+        storm_ok = mode != "storm" or all(
+            r == 0 or r == cur for r, cur in zip(ag.read_set, st.shared_snap)
+        )
+        if storm_ok:
+            for f_idx in range(num_files):
+                if ag.write_base[f_idx] != 0:
+                    continue
+                if mode == "claim" and any(
+                    b_idx != idx
+                    and b_ag.state in ("ACTIVE", "VALIDATED", "REPAIR")
+                    and b_ag.write_base[f_idx] != 0
+                    for b_idx, b_ag in enumerate(st.agents)
+                ):
+                    continue
+                base_ver = (
+                    st.main_snap[f_idx] if mode in SHARED_MODES else ag.ws_snap[f_idx]
+                )
+                wb = _set_tuple(ag.write_base, f_idx, base_ver)
                 td = tuple(
-                    vr if vr != 0 else old for vr, old in zip(ag.view_reads, ag.true_deps)
+                    vr if vr != 0 else old
+                    for vr, old in zip(ag.view_reads, ag.true_deps)
+                )
+                sh_next = (
+                    _set_tuple(st.shared_snap, f_idx, dirty_ver)
+                    if mode in SHARED_MODES
+                    else st.shared_snap
                 )
                 upd = replace(ag, write_base=wb, true_deps=td)
                 out.append(
                     (
                         f"WriteFile(A{idx + 1},F{f_idx + 1})",
-                        replace(st, agents=_set_agent(st.agents, idx, upd)),
+                        replace(
+                            st,
+                            shared_snap=sh_next,
+                            agents=_set_agent(st.agents, idx, upd),
+                        ),
                     )
                 )
 
     if ag.state == "ACTIVE" and _has_writes(ag):
-        can_val = (
-            _write_bases_match(ag, st.main_snap)
-            if mode == "git"
-            else (
+        if mode in ("git", "mq", "claim"):
+            can_val = _write_bases_match(ag, st.main_snap)
+        elif mode in SHARED_MODES:
+            can_val = True
+        elif mode == "coagent_wt":
+            can_val = (
+                not ag.stale_edit
+                and _coagent_reads_match_order(st, ag)
+                and _write_bases_match(ag, st.main_snap)
+            )
+        else:
+            can_val = (
                 not ag.stale_edit
                 and _read_set_matches(ag, st.main_snap)
                 and _write_bases_match(ag, st.main_snap)
             )
-        )
         if can_val:
             upd = replace(ag, state="VALIDATED")
             out.append(
@@ -380,93 +670,123 @@ def _agent_transitions(
                 )
             )
 
-    if mode == "rtxn":
-        out.extend(
-            _rtxn_repair_transitions(st, idx, allow_unreread_semantic_drift)
-        )
-    else:
-        out.extend(_git_commit_transitions(st, idx, max_commits))
+    if mode in (TWOPC_MODES | {"coagent_wt"}):
+        out.extend(_repair_transitions(st, idx, mode, allow_unreread_semantic_drift))
+    if mode not in TWOPC_MODES:
+        out.extend(_baseline_commit_transitions(st, idx, mode, max_commits))
     return out
 
 
-def _git_commit_transitions(
-    st: ProtocolState, idx: int, max_commits: int
-) -> List[Tuple[str, ProtocolState]]:
-    out: List[Tuple[str, ProtocolState]] = []
+def _baseline_commit_transitions(
+    st: ProtocolState, idx: int, mode: str, max_commits: int
+) -> list[tuple[str, ProtocolState]]:
+    out: list[tuple[str, ProtocolState]] = []
     ag = st.agents[idx]
     if ag.state not in ("ACTIVE", "VALIDATED") or not _has_writes(ag):
         return out
-    if _write_bases_match(ag, st.main_snap) and st.commit_seq < max_commits:
+    if _gate_admits(st, idx, mode) and st.commit_seq < max_commits:
         new_ver = st.commit_seq + 2
         next_snap = tuple(
             new_ver if wb != 0 else cur for wb, cur in zip(ag.write_base, st.main_snap)
+        )
+        sh_next = (
+            tuple(
+                new_ver if wb != 0 else cur
+                for wb, cur in zip(ag.write_base, st.shared_snap)
+            )
+            if mode in SHARED_MODES
+            else st.shared_snap
+        )
+        wr_next = (
+            tuple(
+                ag.launch_rank if wb != 0 else wr
+                for wb, wr in zip(ag.write_base, st.writer_rank)
+            )
+            if mode == "coagent_wt"
+            else st.writer_rank
+        )
+        owed = _invalidated_readers(st, idx, next_snap)
+        ns_next = (
+            frozenset(item for item in st.notified_since_refresh if item[0] != idx)
+            | owed
         )
         bad = _has_ground_truth_stale(ag, st.main_snap)
         upd = replace(ag, state="COMMITTED")
         out.append(
             (
-                f"GitMergeCommit(A{idx + 1})",
+                f"BaselineCommit(A{idx + 1})",
                 replace(
                     st,
                     main_snap=next_snap,
+                    shared_snap=sh_next,
+                    writer_rank=wr_next,
                     commit_seq=st.commit_seq + 1,
                     snap_history=(*st.snap_history, next_snap),
                     agents=_set_agent(st.agents, idx, upd),
+                    notified_since_refresh=ns_next,
                     stale_commit=st.stale_commit or bad,
                 ),
             )
         )
-    elif not _write_bases_match(ag, st.main_snap):
+    if mode in ("git", "mq", "claim") and not _write_bases_match(ag, st.main_snap):
         upd = replace(ag, state="ABORTED")
         out.append(
             (
-                f"GitMergeConflictAbort(A{idx + 1})",
+                f"BaselineConflictAbort(A{idx + 1})",
                 replace(st, agents=_set_agent(st.agents, idx, upd)),
             )
         )
     return out
 
 
-def _rtxn_repair_transitions(
-    st: ProtocolState, idx: int, allow_unreread_semantic_drift: bool
-) -> List[Tuple[str, ProtocolState]]:
-    out: List[Tuple[str, ProtocolState]] = []
+def _repair_transitions(
+    st: ProtocolState, idx: int, mode: str, allow_unreread_semantic_drift: bool
+) -> list[tuple[str, ProtocolState]]:
+    out: list[tuple[str, ProtocolState]] = []
     ag = st.agents[idx]
     num_files = len(st.main_snap)
     zeros = tuple(0 for _ in range(num_files))
 
-    for f_idx in range(num_files):
-        if (idx, f_idx) in st.notif_pending and ag.state in ("ACTIVE", "VALIDATED", "REPAIR"):
-            upd = replace(ag, state="REPAIR", refreshed=False)
-            out.append(
-                (
-                    f"DeliverNotification(A{idx + 1},F{f_idx + 1})",
-                    replace(
-                        st,
-                        agents=_set_agent(st.agents, idx, upd),
-                        notif_pending=st.notif_pending - {(idx, f_idx)},
-                    ),
+    if mode in LIVE_NOTIFY_MODES:
+        for f_idx in range(num_files):
+            if (idx, f_idx) in st.notif_pending and ag.state in (
+                "ACTIVE",
+                "VALIDATED",
+                "REPAIR",
+            ):
+                upd = replace(ag, state="REPAIR", refreshed=False)
+                out.append(
+                    (
+                        f"DeliverNotification(A{idx + 1},F{f_idx + 1})",
+                        replace(
+                            st,
+                            agents=_set_agent(st.agents, idx, upd),
+                            notif_pending=st.notif_pending - {(idx, f_idx)},
+                        ),
+                    )
                 )
-            )
 
     if (
         st.intent_phase == "NONE"
         and not st.crashed
         and ag.state in ("ACTIVE", "VALIDATED")
         and _has_writes(ag)
-        and not _gate_admits(st, idx, "rtxn")
+        and not _gate_admits(st, idx, mode)
     ):
         upd = replace(ag, state="REPAIR", refreshed=False)
         cleared = frozenset(item for item in st.notif_pending if item[0] != idx)
         out.append(
             (
                 f"RejectStaleAtGate(A{idx + 1})",
-                replace(st, agents=_set_agent(st.agents, idx, upd), notif_pending=cleared),
+                replace(
+                    st, agents=_set_agent(st.agents, idx, upd), notif_pending=cleared
+                ),
             )
         )
 
     if (
-        st.intent_phase == "NONE"
+        mode in REPAIR_MODES
+        and st.intent_phase == "NONE"
         and not st.crashed
         and ag.state == "REPAIR"
         and ag.ws_snap != st.main_snap
@@ -488,7 +808,9 @@ def _rtxn_repair_transitions(
             refreshed=True,
         )
         np_clean = frozenset(item for item in st.notif_pending if item[0] != idx)
-        ns_clean = frozenset(item for item in st.notified_since_refresh if item[0] != idx)
+        ns_clean = frozenset(
+            item for item in st.notified_since_refresh if item[0] != idx
+        )
         out.append(
             (
                 f"RefreshSnapshot(A{idx + 1})",
@@ -501,7 +823,12 @@ def _rtxn_repair_transitions(
             )
         )
 
-    if ag.state == "REPAIR" and ag.refreshed and _has_writes(ag):
+    if (
+        mode in REPAIR_MODES
+        and ag.state == "REPAIR"
+        and ag.refreshed
+        and _has_writes(ag)
+    ):
         reread_ok = all(
             td == 0 or vr == ws
             for td, vr, ws in zip(ag.true_deps, ag.view_reads, ag.ws_snap)
@@ -518,7 +845,10 @@ def _rtxn_repair_transitions(
                 state="ACTIVE",
             )
             out.append(
-                (f"RepairWrite(A{idx + 1})", replace(st, agents=_set_agent(st.agents, idx, upd)))
+                (
+                    f"RepairWrite(A{idx + 1})",
+                    replace(st, agents=_set_agent(st.agents, idx, upd)),
+                )
             )
 
     if st.intent_phase == "NONE" and not st.crashed and ag.state == "REPAIR":
@@ -529,9 +859,12 @@ def _rtxn_repair_transitions(
             read_set=zeros,
             write_base=zeros,
             true_deps=zeros,
+            launch_rank=ag.launch_rank,
         )
         np_clean = frozenset(item for item in st.notif_pending if item[0] != idx)
-        ns_clean = frozenset(item for item in st.notified_since_refresh if item[0] != idx)
+        ns_clean = frozenset(
+            item for item in st.notified_since_refresh if item[0] != idx
+        )
         out.append(
             (
                 f"AbortRestart(A{idx + 1})",
@@ -547,26 +880,21 @@ def _rtxn_repair_transitions(
 
 
 def _coordinator_transitions(
-    st: ProtocolState, max_commits: int, enable_crash: bool
-) -> List[Tuple[str, ProtocolState]]:
-    out: List[Tuple[str, ProtocolState]] = []
+    st: ProtocolState, mode: str, max_commits: int, enable_crash: bool
+) -> list[tuple[str, ProtocolState]]:
+    out: list[tuple[str, ProtocolState]] = []
     for idx, ag in enumerate(st.agents):
         if (
             st.commit_seq < max_commits
             and ag.state == "VALIDATED"
-            and _gate_admits(st, idx, "rtxn")
+            and _gate_admits(st, idx, mode)
         ):
             new_ver = st.commit_seq + 2
             next_snap = tuple(
-                new_ver if wb != 0 else cur for wb, cur in zip(ag.write_base, st.main_snap)
+                new_ver if wb != 0 else cur
+                for wb, cur in zip(ag.write_base, st.main_snap)
             )
-            owed = frozenset(
-                (b_idx, f_idx)
-                for b_idx, b_ag in enumerate(st.agents)
-                if b_idx != idx and b_ag.state in ("ACTIVE", "VALIDATED", "REPAIR")
-                for f_idx, nxt in enumerate(next_snap)
-                if b_ag.read_set[f_idx] != 0 and b_ag.read_set[f_idx] != nxt
-            )
+            owed = _invalidated_readers(st, idx, next_snap)
             out.append(
                 (
                     f"PrepareIntent(A{idx + 1})",
@@ -600,9 +928,8 @@ def _coordinator_transitions(
     if not st.crashed and st.intent_phase == "CAS_DONE":
         a_idx = st.intent_agent
         upd = replace(st.agents[a_idx], state="COMMITTED")
-        np_next = (
-            frozenset(item for item in st.notif_pending if item[0] != a_idx) | st.notif_owed
-        )
+        np_base = frozenset(item for item in st.notif_pending if item[0] != a_idx)
+        np_next = (np_base | st.notif_owed) if mode in LIVE_NOTIFY_MODES else np_base
         ns_next = (
             frozenset(item for item in st.notified_since_refresh if item[0] != a_idx)
             | st.notif_owed
@@ -648,12 +975,12 @@ def _coordinator_transitions(
             )
         else:
             upd = replace(st.agents[a_idx], state="COMMITTED")
-            np_next = (
-                frozenset(item for item in st.notif_pending if item[0] != a_idx)
-                | st.notif_owed
-            )
+            np_base = frozenset(item for item in st.notif_pending if item[0] != a_idx)
+            np_next = (np_base | st.notif_owed) if mode == "rtxn" else np_base
             ns_next = (
-                frozenset(item for item in st.notified_since_refresh if item[0] != a_idx)
+                frozenset(
+                    item for item in st.notified_since_refresh if item[0] != a_idx
+                )
                 | st.notif_owed
             )
             out.append(
@@ -681,15 +1008,17 @@ def next_states(
     max_commits: int,
     enable_crash: bool = False,
     allow_unreread_semantic_drift: bool = False,
-) -> List[Tuple[str, ProtocolState]]:
+) -> list[tuple[str, ProtocolState]]:
     _validate_mode(mode)
-    steps: List[Tuple[str, ProtocolState]] = []
+    steps: list[tuple[str, ProtocolState]] = []
     for idx in range(len(st.agents)):
         steps.extend(
-            _agent_transitions(st, idx, mode, max_commits, allow_unreread_semantic_drift)
+            _agent_transitions(
+                st, idx, mode, max_commits, allow_unreread_semantic_drift
+            )
         )
-    if mode == "rtxn":
-        steps.extend(_coordinator_transitions(st, max_commits, enable_crash))
+    if mode in TWOPC_MODES:
+        steps.extend(_coordinator_transitions(st, mode, max_commits, enable_crash))
     return steps
 
 
@@ -699,22 +1028,30 @@ def explore_reference_model(
     num_files: int = 2,
     max_commits: int = 2,
     enable_crash: bool = False,
+    check_snapshot: bool = True,
     check_conflict: bool = True,
+    check_inflight_notify: bool = False,
     allow_unreread_semantic_drift: bool = False,
 ) -> BfsResult:
     _validate_mode(mode)
     start = initial_state(num_agents=num_agents, num_files=num_files)
-    first_err = check_invariants(start, mode, check_conflict=check_conflict)
+    first_err = check_invariants(
+        start,
+        mode,
+        check_snapshot=check_snapshot,
+        check_conflict=check_conflict,
+        check_inflight_notify=check_inflight_notify,
+    )
     if first_err is not None:
         return BfsResult(distinct_states=1, violated_invariant=first_err, trace=())
 
-    visited: Set[ProtocolState] = {start}
-    parent: Dict[ProtocolState, Tuple[Optional[ProtocolState], str]] = {start: (None, "")}
+    visited: set[ProtocolState] = {start}
+    parent: dict[ProtocolState, tuple[ProtocolState | None, str]] = {start: (None, "")}
     queue: deque[ProtocolState] = deque([start])
 
-    def _reconstruct(target: ProtocolState) -> Tuple[str, ...]:
-        path: List[str] = []
-        node: Optional[ProtocolState] = target
+    def _reconstruct(target: ProtocolState) -> tuple[str, ...]:
+        path: list[str] = []
+        node: ProtocolState | None = target
         while node is not None:
             prev, act = parent[node]
             if act:
@@ -732,7 +1069,7 @@ def explore_reference_model(
             enable_crash=enable_crash,
             allow_unreread_semantic_drift=allow_unreread_semantic_drift,
         )
-        if not outgoing and not _is_terminated(cur, max_commits):
+        if not outgoing and not _is_terminated(cur, mode, max_commits):
             return BfsResult(
                 distinct_states=len(visited),
                 violated_invariant="Deadlock",
@@ -743,7 +1080,13 @@ def explore_reference_model(
                 continue
             visited.add(nxt)
             parent[nxt] = (cur, action)
-            err = check_invariants(nxt, mode, check_conflict=check_conflict)
+            err = check_invariants(
+                nxt,
+                mode,
+                check_snapshot=check_snapshot,
+                check_conflict=check_conflict,
+                check_inflight_notify=check_inflight_notify,
+            )
             if err is not None:
                 return BfsResult(
                     distinct_states=len(visited),
@@ -760,8 +1103,8 @@ def explore_reference_model(
 # ---------------------------------------------------------------------------
 
 
-def find_java() -> Optional[str]:
-    candidates: List[str] = []
+def find_java() -> str | None:
+    candidates: list[str] = []
     java_home = os.environ.get("JAVA_HOME")
     if java_home:
         candidates.append(os.path.join(java_home, "bin", "java"))
@@ -782,8 +1125,7 @@ def find_java() -> Optional[str]:
             continue
         proc = subprocess.run(
             [exe, "-version"],
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
+            capture_output=True,
             check=False,
         )
         if proc.returncode == 0:
@@ -811,9 +1153,13 @@ def _verify_jar_sha256(path: str) -> None:
 
 
 def ensure_tla2tools_jar(
-    jar_path: Optional[str] = None, download: bool = False
-) -> Optional[str]:
-    raw = jar_path if jar_path is not None else (os.environ.get("TLA2TOOLS_JAR") or DEFAULT_JAR)
+    jar_path: str | None = None, download: bool = False
+) -> str | None:
+    raw = (
+        jar_path
+        if jar_path is not None
+        else (os.environ.get("TLA2TOOLS_JAR") or DEFAULT_JAR)
+    )
     target = os.path.abspath(raw)
     if os.path.exists(target):
         _verify_jar_sha256(target)
@@ -824,9 +1170,10 @@ def ensure_tla2tools_jar(
     tmp_path = f"{target}.tmp.{os.getpid()}"
     logger.info("Downloading official TLA+ tools %s -> %s", TLA2TOOLS_URL, target)
     try:
-        with urllib.request.urlopen(TLA2TOOLS_URL, timeout=60) as resp, open(
-            tmp_path, "wb"
-        ) as out_h:
+        with (
+            urllib.request.urlopen(TLA2TOOLS_URL, timeout=60) as resp,
+            open(tmp_path, "wb") as out_h,
+        ):
             shutil.copyfileobj(resp, out_h)
         _verify_jar_sha256(tmp_path)
         os.replace(tmp_path, target)
@@ -849,6 +1196,7 @@ def run_tlc_config(java_exe: str, jar_path: str, cfg: ModelConfig) -> TlcOutcome
     try:
         argv = [
             java_exe,
+            f"-Djava.io.tmpdir={meta_dir}",
             "-XX:+UseParallelGC",
             "-cp",
             abs_jar,
@@ -887,7 +1235,10 @@ def run_tlc_config(java_exe: str, jar_path: str, cfg: ModelConfig) -> TlcOutcome
         distinct = int(states_matches[-1][1]) if states_matches else 0
         depth = int(depth_match.group(1)) if depth_match else 0
 
-        if "Model checking completed. No error has been found." in output and proc.returncode == 0:
+        if (
+            "Model checking completed. No error has been found." in output
+            and proc.returncode == 0
+        ):
             verdict = "PASS"
             violated = "none"
         elif inv_match is not None:
@@ -930,21 +1281,23 @@ def run_tlc_config(java_exe: str, jar_path: str, cfg: ModelConfig) -> TlcOutcome
 def run_tlc_suite(
     quick: bool = False,
     download_jar: bool = True,
-    out_csv: Optional[str] = None,
-) -> List[TlcOutcome]:
+    out_csv: str | None = None,
+) -> list[TlcOutcome]:
     java_exe = find_java()
     if java_exe is None:
         raise RuntimeError("No Java runtime found for TLA+ TLC execution")
     jar_path = ensure_tla2tools_jar(download=download_jar)
     if jar_path is None:
-        raise RuntimeError(f"Missing {DEFAULT_JAR}; pass download_jar=True or set TLA2TOOLS_JAR")
+        raise RuntimeError(
+            f"Missing {DEFAULT_JAR}; pass download_jar=True or set TLA2TOOLS_JAR"
+        )
 
-    selected = MODELS[:3] if quick else MODELS
+    selected = MODELS[:-1] if quick else MODELS
     outcomes = [run_tlc_config(java_exe, jar_path, cfg) for cfg in selected]
 
     if out_csv:
         os.makedirs(os.path.dirname(os.path.abspath(out_csv)), exist_ok=True)
-        rows: List[Mapping[str, object]] = []
+        rows: list[Mapping[str, object]] = []
         for cfg, res in zip(selected, outcomes):
             rows.append(
                 {
@@ -970,36 +1323,51 @@ def run_tlc_suite(
 
 
 def run_reference_suite() -> None:
-    git_commit = explore_reference_model(
-        mode="git", num_agents=2, num_files=2, max_commits=2, check_conflict=False
+    expected_checks = (
+        ("git", False, True, False, False, "CommitConsistency"),
+        ("git", False, True, True, False, "ConflictDetection"),
+        ("mq", False, True, False, False, "CommitConsistency"),
+        ("storm", False, True, False, False, "SnapshotConsistency"),
+        ("storm", False, False, False, False, "CommitConsistency"),
+        ("claim", False, True, False, False, "CommitConsistency"),
+        ("coagent", False, True, False, False, "SnapshotConsistency"),
+        ("coagent_wt", False, True, False, False, "CommitConsistency"),
+        ("occ", False, True, True, False, None),
+        ("occ", False, True, True, True, "InFlightNotification"),
+        ("ctr", False, True, True, False, None),
+        ("ctr", False, True, True, True, "InFlightNotification"),
+        ("rtxn_nointent", True, True, True, True, "InFlightNotification"),
+        ("rtxn", True, True, True, True, None),
     )
-    if git_commit.violated_invariant != "CommitConsistency":
-        raise AssertionError(f"Expected CommitConsistency violation in git, got {git_commit}")
-
-    git_conflict = explore_reference_model(
-        mode="git", num_agents=2, num_files=2, max_commits=2, check_conflict=True
-    )
-    if git_conflict.violated_invariant != "ConflictDetection":
-        raise AssertionError(f"Expected ConflictDetection violation in git, got {git_conflict}")
-
-    rtxn_ok = explore_reference_model(
-        mode="rtxn", num_agents=2, num_files=2, max_commits=3, enable_crash=True
-    )
-    if rtxn_ok.violated_invariant is not None:
-        raise AssertionError(f"Unexpected violation in rtxn reference BFS: {rtxn_ok}")
+    rtxn_states = 0
+    for mode, crash, snap_chk, conf_chk, inf_chk, expected in expected_checks:
+        commits = 3 if (expected is None and mode in ("occ", "ctr", "rtxn")) else 2
+        res = explore_reference_model(
+            mode=mode,
+            num_agents=2,
+            num_files=2,
+            max_commits=commits,
+            enable_crash=crash,
+            check_snapshot=snap_chk,
+            check_conflict=conf_chk,
+            check_inflight_notify=inf_chk,
+        )
+        if res.violated_invariant != expected:
+            raise AssertionError(
+                f"Mode {mode!r}: expected {expected!r}, got {res.violated_invariant!r} ({res})"
+            )
+        if mode == "rtxn":
+            rtxn_states = res.distinct_states
 
     logger.info(
-        "Reference BFS verified: git CommitConsistency=%s (%d states), "
-        "git ConflictDetection=%s (%d states), rtxn PASS (%d distinct states, 0 violations)",
-        git_commit.violated_invariant,
-        git_commit.distinct_states,
-        git_conflict.violated_invariant,
-        git_conflict.distinct_states,
-        rtxn_ok.distinct_states,
+        "Reference BFS verified across all 10 modes (14 checks): "
+        "every baseline/ablation fails its unguarded invariant, "
+        "rtxn PASS (%d distinct states, 0 violations)",
+        rtxn_states,
     )
 
 
-def main(argv: Optional[Sequence[str]] = None) -> int:
+def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--tlc",
@@ -1016,13 +1384,19 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         action="store_true",
         help="Do not download tla2tools.jar if absent from build/tla/",
     )
-    parser.add_argument("--out", default=None, help="Optional output CSV path for TLC results")
+    parser.add_argument(
+        "--out", default=None, help="Optional output CSV path for TLC results"
+    )
     args = parser.parse_args(argv)
 
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    logging.basicConfig(
+        level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s"
+    )
     run_reference_suite()
     if args.tlc:
-        out_path = args.out if args.out is not None else (None if args.quick else DEFAULT_OUT)
+        out_path = (
+            args.out if args.out is not None else (None if args.quick else DEFAULT_OUT)
+        )
         run_tlc_suite(
             quick=args.quick,
             download_jar=not args.no_download,

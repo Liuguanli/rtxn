@@ -12,6 +12,30 @@ Result:   numbers and verdict; links to logs/runs/... and the report
 Next:     follow-up or open question
 ```
 
+## 2026-12-10 17:15  Extend TLA+ / TLC formal verification to all Table 1 baselines and 2PC ablation (Copilot, assisting the author)
+
+What: Extends `formal/AgentConcurrency.tla`, `formal/check.py`, `formal/README.md`, and
+`tests/test_formal.py` from 2 modes / 4 configs to all 10 concurrency-control modes and 15
+`TLC` configurations covering every row of Table 1 (`git`, `mq`, `storm`, `claim`,
+`coagent`, `coagent_wt`, `occ`, `ctr`, `rtxn_nointent`, and `rtxn`), regenerating
+`results/formal_verification.csv` via `make verify`.
+
+Why: Machine-checks every baseline in Table 1 inside one unified `TLA+` state space against
+five properties (`SnapshotConsistency`, `CommitConsistency`, `ConflictDetection`,
+`InFlightNotification`, and `NotificationIntegrity`).
+
+Result: `TLC v1.8.0` and the Python reference BFS agree to the exact distinct-state count
+across all 10 modes (`occ = 32,533`, `ctr = 32,965`, `rtxn = 49,255` on 2A/3-commit, plus
+`rtxn 3A symmetry = 1,615,159`). `TLC` finds minimal counterexamples for `git` (`Commit` &
+`Conflict`), `mq` (`Commit`), `storm` (`Snapshot` depth 4 & `Commit` depth 6), `claim`
+(`Commit` depth 8), `coagent` (`Snapshot` depth 4), `coagent_wt` (`Commit` depth 8), `occ`
+and `ctr` (`InFlightNotification` depth 9, while passing commit-time safety), and
+`rtxn_nointent` (`InFlightNotification` depth 10 after post-CAS crash), while **`rtxn` is
+the unique mode satisfying all five invariants (`0` violations, `0` deadlocks)**.
+
+Next: tag `v0.3.4`, record its commit and source archive SHA-256 above, and push `main` and
+`v0.3.4`.
+
 ## 2026-12-10 13:55  Tag v0.3.3: TLA+ / TLC formal verification release
 
 What: Annotated tag `v0.3.3` on `114402a` (clean tree). Adds `formal/AgentConcurrency.tla`,

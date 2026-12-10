@@ -48,6 +48,49 @@ class TestFormalVerification(unittest.TestCase):
         )
         self.assertEqual(git_cd.violated_invariant, "ConflictDetection")
 
+    def test_all_table1_baselines_and_ablation(self) -> None:
+        """Every Table 1 baseline/ablation matches its exact safety/liveness profile."""
+        # Merge queue: snapshot ok, cross-file CommitConsistency violated
+        mq = check.explore_reference_model(mode="mq", check_conflict=False)
+        self.assertEqual(mq.violated_invariant, "CommitConsistency")
+
+        # STORM: shared workspace violates SnapshotConsistency; even ignoring that, no gate violates CommitConsistency
+        storm_snap = check.explore_reference_model(mode="storm", check_conflict=False)
+        self.assertEqual(storm_snap.violated_invariant, "SnapshotConsistency")
+        storm_com = check.explore_reference_model(
+            mode="storm", check_snapshot=False, check_conflict=False
+        )
+        self.assertEqual(storm_com.violated_invariant, "CommitConsistency")
+
+        # Claim Plane: disjoint file claims miss undeclared cross-file reads
+        claim = check.explore_reference_model(mode="claim", check_conflict=False)
+        self.assertEqual(claim.violated_invariant, "CommitConsistency")
+
+        # CoAgent: streaming violates SnapshotConsistency; gated launch-order violates P1 CommitConsistency
+        ca_snap = check.explore_reference_model(mode="coagent", check_conflict=False)
+        self.assertEqual(ca_snap.violated_invariant, "SnapshotConsistency")
+        ca_ord = check.explore_reference_model(mode="coagent_wt", check_conflict=False)
+        self.assertEqual(ca_ord.violated_invariant, "CommitConsistency")
+
+        # OCC & CTR: pass Snapshot/Commit/Conflict safety (matching TLC 32533 / 32965 states), fail InFlightNotification
+        occ_ok = check.explore_reference_model(mode="occ", max_commits=3)
+        self.assertIsNone(occ_ok.violated_invariant)
+        self.assertEqual(occ_ok.distinct_states, 32533)
+        occ_nf = check.explore_reference_model(mode="occ", check_inflight_notify=True)
+        self.assertEqual(occ_nf.violated_invariant, "InFlightNotification")
+
+        ctr_ok = check.explore_reference_model(mode="ctr", max_commits=3)
+        self.assertIsNone(ctr_ok.violated_invariant)
+        self.assertEqual(ctr_ok.distinct_states, 32965)
+        ctr_nf = check.explore_reference_model(mode="ctr", check_inflight_notify=True)
+        self.assertEqual(ctr_nf.violated_invariant, "InFlightNotification")
+
+        # 2PC ablation without pre-CAS intent row: loses post-CAS notifications on crash
+        no_int = check.explore_reference_model(
+            mode="rtxn_nointent", enable_crash=True, check_inflight_notify=True
+        )
+        self.assertEqual(no_int.violated_invariant, "InFlightNotification")
+
     def test_proposed_rtxn_exhaustive_with_delayed_notify_and_crashes(self) -> None:
         """Proposed rtxn satisfies all invariants under delayed notices, races, and crashes."""
         rtxn_res = check.explore_reference_model(
@@ -57,6 +100,7 @@ class TestFormalVerification(unittest.TestCase):
             max_commits=3,
             enable_crash=True,
             check_conflict=True,
+            check_inflight_notify=True,
         )
         self.assertIsNone(rtxn_res.violated_invariant)
         self.assertEqual(rtxn_res.distinct_states, 49255)
@@ -81,7 +125,9 @@ class TestFormalVerification(unittest.TestCase):
         base = check.initial_state()
         bad_snap_ag = replace(base.agents[0], state="ACTIVE", ws_snap=(9, 9))
         bad_snap = replace(base, agents=(bad_snap_ag, base.agents[1]))
-        self.assertEqual(check.check_invariants(bad_snap, "rtxn"), "SnapshotConsistency")
+        self.assertEqual(
+            check.check_invariants(bad_snap, "rtxn"), "SnapshotConsistency"
+        )
 
         bad_vr_ag = replace(base.agents[0], state="ACTIVE", view_reads=(2, 0))
         bad_vr = replace(base, agents=(bad_vr_ag, base.agents[1]))
@@ -94,13 +140,17 @@ class TestFormalVerification(unittest.TestCase):
             notified_since_refresh=frozenset({(0, 0)}),
             notif_pending=frozenset(),
         )
-        self.assertEqual(check.check_invariants(lost_notif, "rtxn"), "NotificationIntegrity")
+        self.assertEqual(
+            check.check_invariants(lost_notif, "rtxn"), "NotificationIntegrity"
+        )
 
     def test_jar_sha256_verification_rejects_tampered_file(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             bad_jar = os.path.join(tmp, "bad.jar")
             missing_jar = os.path.join(tmp, "missing.jar")
-            self.assertIsNone(check.ensure_tla2tools_jar(jar_path=missing_jar, download=False))
+            self.assertIsNone(
+                check.ensure_tla2tools_jar(jar_path=missing_jar, download=False)
+            )
             with open(bad_jar, "wb") as handle:
                 handle.write(b"not-a-valid-tla2tools-jar")
             with self.assertRaises(ValueError):
@@ -115,18 +165,59 @@ class TestFormalVerification(unittest.TestCase):
             self.skipTest("Java or cached tla2tools.jar unavailable for offline test")
         with tempfile.TemporaryDirectory() as tmp:
             csv_path = os.path.join(tmp, "formal_quick.csv")
-            outcomes = check.run_tlc_suite(quick=True, download_jar=False, out_csv=csv_path)
-            self.assertEqual(len(outcomes), 3)
-            self.assertEqual(outcomes[0].actual_verdict, "COUNTEREXAMPLE")
-            self.assertEqual(outcomes[0].violated_invariant, "CommitConsistency")
-            self.assertEqual(outcomes[1].actual_verdict, "COUNTEREXAMPLE")
-            self.assertEqual(outcomes[1].violated_invariant, "ConflictDetection")
-            self.assertEqual(outcomes[2].actual_verdict, "PASS")
-            self.assertEqual(outcomes[2].distinct_states, 49255)
+            outcomes = check.run_tlc_suite(
+                quick=True, download_jar=False, out_csv=csv_path
+            )
+            self.assertEqual(len(outcomes), 14)
+            by_name = {o.config: o for o in outcomes}
+            self.assertEqual(
+                by_name["baseline-git-commit"].violated_invariant, "CommitConsistency"
+            )
+            self.assertEqual(
+                by_name["baseline-mq-commit"].violated_invariant, "CommitConsistency"
+            )
+            self.assertEqual(
+                by_name["baseline-storm-snapshot"].violated_invariant,
+                "SnapshotConsistency",
+            )
+            self.assertEqual(
+                by_name["baseline-storm-commit"].violated_invariant, "CommitConsistency"
+            )
+            self.assertEqual(
+                by_name["baseline-claim-commit"].violated_invariant, "CommitConsistency"
+            )
+            self.assertEqual(
+                by_name["baseline-coagent-snapshot"].violated_invariant,
+                "SnapshotConsistency",
+            )
+            self.assertEqual(
+                by_name["baseline-coagent-order"].violated_invariant,
+                "CommitConsistency",
+            )
+            self.assertEqual(by_name["baseline-occ-safety"].actual_verdict, "PASS")
+            self.assertEqual(
+                by_name["baseline-occ-notify"].violated_invariant,
+                "InFlightNotification",
+            )
+            self.assertEqual(by_name["baseline-ctr-safety"].actual_verdict, "PASS")
+            self.assertEqual(
+                by_name["baseline-ctr-notify"].violated_invariant,
+                "InFlightNotification",
+            )
+            self.assertEqual(
+                by_name["ablation-rtxn-nointent"].violated_invariant,
+                "InFlightNotification",
+            )
+            self.assertEqual(by_name["proposed-rtxn-2a-crash"].actual_verdict, "PASS")
+            self.assertEqual(by_name["proposed-rtxn-2a-crash"].distinct_states, 49255)
             with open(csv_path, encoding="utf-8") as handle:
                 rows = list(csv.DictReader(handle))
-            self.assertEqual(len(rows), 3)
-        leaked = [name for name in os.listdir(check.FORMAL_DIR) if "_TTrace_" in name]
+            self.assertEqual(len(rows), 14)
+        leaked = [
+            name
+            for name in os.listdir(check.FORMAL_DIR)
+            if "_TTrace_" in name or name == "states"
+        ]
         self.assertEqual(leaked, [])
 
 
