@@ -266,14 +266,14 @@ Evidence: `results/unbarriered_runs.csv` and `results/unbarriered_summary.csv`; 
 each) and per-step active LLM staleness scans across all four models (3 reps × 5 steps = 60
 Copilot CLI sessions):
 
-* `rtxn` checks take `0.30–0.40 s` total across 5 steps (`66–81 ms`/step median) and `0` AI
+* `rtxn` checks take `0.30–0.40 s` total across 5 steps (`19.7–21.5 ms`/step median) and `0` AI
   credits, catching A's concurrent CSV update in-flight at Step 4 in `5/5` runs on both
   SQLite and PostgreSQL (`0/15` pre-change false alarms).
 * Baselines without cross-file read sets (`git`, `mq`, `storm`, `claim`, `coagent`) take
   `0.12–148 ms` total and miss `5/5` stale updates; `occ` and `ctr` take `70–321 ms` and catch
   staleness only at commit (Step 5).
-* Per-step LLM conflict scans take `72–330 s` total (`14.4–65.5 s`/step) and cost `14.6–73.1`
-  AI credits (`41k–155k` tokens) per 5-step session.
+* Per-step LLM conflict scans take `72–330 s` total (`14.2–55.7 s`/step) and cost `15.0–73.1`
+  AI credits (`263k–444k` tokens) per 5-step session.
 
 Evidence: `results/scan_compare_steps.csv` and `results/scan_compare_summary.csv`; raw logs in
 `logs/scan_compare/<model>/rep*-step*/`. Rebuild with `make bench-scan`.
@@ -281,15 +281,16 @@ Evidence: `results/scan_compare_steps.csv` and `results/scan_compare_summary.csv
 ### Sub-file AST and CSV projections (`π_i`)
 
 `rtxn/projections.py` and `bench.projection_eval` evaluate deterministic sub-file projections
-(`py:<symbol>` AST symbol closures and `csv:<key>` row slices):
+(`py:<symbol>` canonical AST symbol closures rendered via `ast.unparse` with comments stripped,
+and `csv:<key>` row slices):
 
 * Across CooperBench's 560 same-file Python feature pairs (`145` clean-merging), symmetric AST
-  projection evaluation takes `0.9 ms` median and spares `11.7%` (`17/145`) of clean-merging
-  same-file pairs whose edited symbol closures are disjoint.
-* In live Copilot CLI runs on `pilot.tasks` (`claude-haiku-4.5`, 3 reps each on `unrelated`
-  and `dep`), `projection="py:get_user"` cuts unrelated-edit false notifications from `3/3` to
-  `0/3` and consumer token usage from `37.6k` (whole-file `read_set`) to `20.3k` tokens while
-  catching `3/3` true signature changes (`6/6` correct).
+  projection evaluation takes `1.0 ms` median (`0.953 ms`) and spares `11.7%` (`17/145`) of
+  clean-merging same-file pairs whose edited symbol closures are disjoint.
+* In live Copilot CLI runs via the MCP slice gateway on `pilot.tasks` (`claude-haiku-4.5`, 3
+  reps each on `unrelated` and `dep`), `projection="py:get_user"` cuts unrelated-edit false
+  notifications from `3/3` to `0/3` and consumer token usage from `37.6k` (whole-file
+  `read_set`) to `20.3k` tokens while catching `3/3` true signature changes (`6/6` correct).
 
 Evidence: `results/projection_cooperbench.csv`, `results/projection_live_runs.csv`, and
 `results/projection_summary.csv`; raw logs in `logs/projection_pilot/<run>/`. Rebuild with
@@ -752,7 +753,7 @@ results; run `make figures` afterwards to regenerate the figures and the
 and overwrites them), as do `pilot.fig1`, `pilot.cooper`, and `pilot.native` for
 their own logs; LLM sessions are not deterministic, so new sessions do not
 repeat the recorded counts. `make repro` leaves the committed files alone. It copies
-the code (`rtxn/`, `bench/`, `example/`, `agent/`, `pilot/`), the recorded LLM
+the code (`rtxn/`, `bench/`, `example/`, `agent/`, `pilot/`, `formal/`), the recorded LLM
 sessions, the recorded CooperBench container runs (`logs/cooperbench_gold/`), and the
 replay's cached CooperBench files (`logs/realbench_base/`) to `build/repro/`, re-runs
 everything there except new pilot sessions and container runs, and compares the new
@@ -768,10 +769,10 @@ on speed or on when a crash trial kills a process.
 
 Last full reproduction of the scripted benchmarks: 2026-11-17 at `01251c5` (tagged `v0.2.4`
 at `19947ad`), **PASS** across all 52 CSV files with 0 mismatched count cells (about 3.5 hours
-with `JOBS=8`). Tag `v0.3.0` adds the Vision paper's live runs (`fig1`, `notes`, `cooper`,
-`unbarriered`), `bench-xfile`, `bench-scan`, and `bench-projection`, all wired into
-`make repro` via `--from-log` / summary regenerators and verified against `results/` with 0
-mismatched count cells. See [`LOG.md`](LOG.md).
+with `JOBS=8`). Tag `v0.3.5` includes the Vision paper's live runs (`fig1`, `notes`, `cooper`,
+`unbarriered`), `bench-xfile`, `bench-scan`, `bench-projection`, and the 19-config `TLA+`/`TLC`
+formal verification (`make verify`), all wired into `make repro` and verified against
+`results/` with 0 mismatched count cells. See [`LOG.md`](LOG.md).
 
 ## Logs and provenance
 

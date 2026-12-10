@@ -36,7 +36,16 @@ FRESH_NOTE = (
 
 def _write_checks(path: str) -> str:
     os.makedirs(path, exist_ok=True)
-    for task in ("note_task", "rerun", "unrelated", "eval", "fix_note"):
+    for task in (
+        "note_task",
+        "rerun",
+        "unrelated",
+        "eval",
+        "fix_note",
+        "bump_btree",
+        "new_gemini_note",
+        "edit_readme",
+    ):
         with open(os.path.join(path, f"task_{task}.py"), "w", encoding="utf-8") as handle:
             handle.write("import unittest\nclass T(unittest.TestCase):\n"
                          "    def test_ok(self):\n        self.assertTrue(True)\n")
@@ -150,7 +159,7 @@ class TestNotes(unittest.TestCase):
             self.assertEqual(c.commit().status, "PUBLISHED")
             self.assertEqual(notes.stale_notes(env), [])
 
-            # Deleting a tracked note in a published tree removes its holder via sync_published_notes.
+            # Deleting a tracked note in a published tree removes its holder.
             old_head = env.repo.resolve(MAIN_REF)
             no_note_blobs = {p: oid for p, oid in env.repo.tree_map(old_head).items()
                              if p != "AGENTS.md"}
@@ -239,13 +248,165 @@ class TestNotes(unittest.TestCase):
             self.assertEqual(len(flagged), 1)
             self.assertEqual([x.target for x in flagged[0].deltas], ["results.csv"])
 
-            # Once Session C actually rereads results.csv and updates AGENTS.md, the flag clears.
-            c = Session(env, coord, "C")
-            c.begin("fix_note")
-            c.read("results.csv")
-            c.write("AGENTS.md", FRESH_NOTE + "\n- Style: follow PEP 8.\n")
-            self.assertEqual(c.commit().status, "PUBLISHED")
+            # Even if Session D2 read results.csv BEFORE A's update and then called refresh()
+            # without rereading results.csv before editing AGENTS.md (or failed an edit after
+            # rereading), the stale warning stays!
+            a2 = Session(env, coord, "A")
+            d2 = Session(env, coord, "D")
+            a2.begin("rerun")
+            d2.begin("unrelated")
+            d2.read("results.csv")
+            d2.write("AGENTS.md", FRESH_NOTE + "\n- Style: follow PEP 8 and ruff.\n")
+            a2.write("results.csv", "index,us_per_query\nbtree,110\nours,100\n")
+            self.assertEqual(a2.commit().status, "PUBLISHED")
+            self.assertEqual(len(notes.stale_notes(env)), 1)
+            d2.refresh()
+            d2.read("results.csv")
+            with self.assertRaises(ValueError):
+                d2.edit("AGENTS.md", "nonexistent-anchor", "replacement")
+            self.assertEqual(d2.commit().status, "PUBLISHED")
+            self.assertEqual(len(notes.stale_notes(env)), 1)
+
+            # Rereading whole-file results.csv AFTER refresh() and BEFORE write clears flag.
+            a3 = Session(env, coord, "A")
+            c2 = Session(env, coord, "C")
+            a3.begin("rerun")
+            c2.begin("fix_note")
+            c2.read("results.csv")
+            a3.write("results.csv", "index,us_per_query\nbtree,105\nours,100\n")
+            self.assertEqual(a3.commit().status, "PUBLISHED")
+            c2.refresh()
+            c2.search("btree")
+            c2.read("results.csv")
+            c2.write("AGENTS.md", "# Project Notes\n- B-tree 105 us (1.05x).\n")
+            self.assertEqual(c2.commit().status, "PUBLISHED")
             self.assertEqual(notes.stale_notes(env), [])
+
+            # Projection-backed note CLAUDE.md refreshed & reread with spaced col=val clears flag.
+            notes.remove_note(env, "AGENTS.md")
+            p_init = Session(env, coord, "B")
+            p_init.begin("note_task")
+            p_init.read("results.csv", projection="csv:index=btree")
+            p_init.write("CLAUDE.md", "# Claude Notes\n- B-tree 105 us.\n")
+            self.assertEqual(p_init.commit().status, "PUBLISHED")
+
+            a4 = Session(env, coord, "A")
+            c3 = Session(env, coord, "C")
+            a4.begin("rerun")
+            c3.begin("fix_note")
+            c3.read("results.csv", projection="csv: index = btree ")
+            a4.write("results.csv", "index,us_per_query\nbtree,102\nours,100\n")
+            self.assertEqual(a4.commit().status, "PUBLISHED")
+            self.assertEqual([n.path for n in notes.stale_notes(env)], ["CLAUDE.md"])
+            c3.refresh()
+            c3.read("results.csv", projection="CSV : index = btree ")
+            c3.write("CLAUDE.md", "# Claude Notes\n- B-tree 102 us.\n")
+            self.assertEqual(c3.commit().status, "PUBLISHED")
+            self.assertEqual(notes.stale_notes(env), [])
+            notes.remove_note(env, "CLAUDE.md")
+
+            # Brand-new note (GEMINI.md) written before refresh() from invalidated + unconflicted
+            # sources and published without post-refresh reread seeds the stale notification AND
+            # preserves the unconflicted dependency.
+            a5 = Session(env, coord, "A")
+            d1 = Session(env, coord, "D")
+            a5.begin("bump_btree")
+            d1.begin("new_gemini_note")
+            d1.read("results.csv")
+            d1.read("README.md")
+            d1.write("GEMINI.md", "# Gemini Notes\n- B-tree 102 us; see README.\n")
+            a5.write("results.csv", "index,us_per_query\nbtree,99\nours,100\n")
+            self.assertEqual(a5.commit().status, "PUBLISHED")
+            d1.refresh()
+            self.assertEqual(d1.commit().status, "PUBLISHED")
+            stale_by_path = {n.path: [x.target for x in n.deltas] for n in notes.stale_notes(env)}
+            self.assertEqual(stale_by_path.get("GEMINI.md"), ["results.csv"])
+            # Unconflicted README.md read before refresh() remains pinned on note:GEMINI.md!
+            a6 = Session(env, coord, "A")
+            a6.begin("edit_readme")
+            a6.write("README.md", "# Updated README\n")
+            self.assertEqual(a6.commit().status, "PUBLISHED")
+            stale_by_path2 = {
+                n.path: sorted(x.target for x in n.deltas) for n in notes.stale_notes(env)
+            }
+            self.assertEqual(stale_by_path2.get("GEMINI.md"), ["README.md", "results.csv"])
+
+            # Multi-refresh: reread+rewrite after refresh #1 stays fresh across unrelated refresh #2
+            d2 = Session(env, coord, "D")
+            a7 = Session(env, coord, "A")
+            a8 = Session(env, coord, "C")
+            d2.begin("fix_note")
+            a7.begin("bump_btree")
+            a8.begin("unrelated")
+            d2.read("results.csv")
+            d2.read("README.md")
+            a7.write("results.csv", "index,us_per_query\nbtree,95\nours,100\n")
+            self.assertEqual(a7.commit().status, "PUBLISHED")
+            d2.refresh()  # refresh #1 delivers results.csv
+            d2.read("results.csv")
+            d2.write("GEMINI.md", "# Gemini Notes\n- B-tree 95 us; see Updated README.\n")
+            a8.write("users.py", "# unrelated\n")
+            self.assertEqual(a8.commit().status, "PUBLISHED")
+            d2.refresh()  # refresh #2 for unrelated commit must not drop reread of results.csv
+            self.assertEqual(d2.commit().status, "PUBLISHED")
+            self.assertEqual(notes.stale_notes(env), [])
+
+            # Multi-refresh revert on SAME target: reread at S_mid then reverted to S_old
+            # without post-refresh #2 reread MUST still flag stale note!
+            notes.remove_note(env, "GEMINI.md")
+            d3 = Session(env, coord, "D")
+            a9 = Session(env, coord, "A")
+            a10 = Session(env, coord, "C")
+            d3.begin("fix_note")
+            a9.begin("bump_btree")
+            d3.read("results.csv")  # pre-refresh #1 whole-file read at btree=95
+            a9.write("results.csv", "index,us_per_query\nbtree,90\nours,100\n")
+            self.assertEqual(a9.commit().status, "PUBLISHED")
+            d3.refresh()  # refresh #1: btree changed (95->90), ours unchanged
+            d3.read("results.csv", projection="csv:index=btree")
+            d3.write("GEMINI.md", "# Gemini Notes\n- B-tree 90 us, ours 100 us.\n")
+            a10.begin("rerun")
+            a10.write("results.csv", "index,us_per_query\nbtree,95\nours,100\n")
+            self.assertEqual(a10.commit().status, "PUBLISHED")
+            d3.refresh()  # refresh #2: reverted back to 95 without reread!
+            self.assertEqual(d3.commit().status, "PUBLISHED")
+            self.assertEqual([n.path for n in notes.stale_notes(env)], ["GEMINI.md"])
+
+            # Repairing projection-backed note via multi-projection (unchanged csv:ours kept)
+            # + equivalent col0 query (csv:index=btree subsumes csv:btree)
+            notes.remove_note(env, "GEMINI.md")
+            p_gem = Session(env, coord, "B")
+            p_gem.begin("note_task")
+            p_gem.read("results.csv", projection="csv:btree")
+            p_gem.read("results.csv", projection="csv:ours")
+            p_gem.write("GEMINI.md", "# Gemini Notes\n- B-tree 95 us, ours 100 us.\n")
+            self.assertEqual(p_gem.commit().status, "PUBLISHED")
+
+            d4 = Session(env, coord, "D")
+            a11 = Session(env, coord, "A")
+            d4.begin("fix_note")
+            a11.begin("bump_btree")
+            d4.read("results.csv", projection="csv:btree")
+            d4.read("results.csv", projection="csv:ours")
+            a11.write("results.csv", "index,us_per_query\nbtree,88\nours,100\n")
+            self.assertEqual(a11.commit().status, "PUBLISHED")
+            d4.refresh()
+            # Only btree reread via col0=val; unchanged csv:ours stays fresh without reread
+            d4.read("results.csv", projection="csv:index=btree")
+            d4.write("GEMINI.md", "# Gemini Notes\n- B-tree 88 us, ours 100 us.\n")
+            self.assertEqual(d4.commit().status, "PUBLISHED")
+            self.assertEqual(notes.stale_notes(env), [])
+            # Malformed/NUL or padded CSV headers fail closed without crashing subsumption
+            self.assertEqual(
+                notes._subsumed_projection_queries(["csv:btree"], "csv:index=btree", "a\x00b\n"),
+                [],
+            )
+            self.assertEqual(
+                notes._subsumed_projection_queries(
+                    ["csv:btree"], "csv:index=btree", '" index ",index\nbtree,x\n'
+                ),
+                [],
+            )
         finally:
             env.store.close()
 

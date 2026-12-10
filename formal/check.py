@@ -141,6 +141,18 @@ MODELS: tuple[ModelConfig, ...] = (
         workers="1",
     ),
     ModelConfig(
+        name="baseline-mq-tested-safety",
+        cfg_file="BaselineMqTestedSafety.cfg",
+        mode="mq",
+        agents=2,
+        files=2,
+        max_commits=2,
+        crash_enabled=0,
+        expected_verdict="PASS",
+        expected_violation="none",
+        workers="auto",
+    ),
+    ModelConfig(
         name="baseline-storm-snapshot",
         cfg_file="BaselineStormSnapshot.cfg",
         mode="storm",
@@ -261,6 +273,42 @@ MODELS: tuple[ModelConfig, ...] = (
         workers="1",
     ),
     ModelConfig(
+        name="proposed-rtxn-c1-unconditional",
+        cfg_file="ProposedRtxnC1Unconditional.cfg",
+        mode="rtxn",
+        agents=2,
+        files=2,
+        max_commits=3,
+        crash_enabled=1,
+        expected_verdict="PASS",
+        expected_violation="none",
+        workers="auto",
+    ),
+    ModelConfig(
+        name="scope-boundary-c2-untested",
+        cfg_file="ScopeBoundaryC2IgnoreDiff.cfg",
+        mode="rtxn",
+        agents=2,
+        files=2,
+        max_commits=2,
+        crash_enabled=0,
+        expected_verdict="COUNTEREXAMPLE",
+        expected_violation="CommitConsistency",
+        workers="1",
+    ),
+    ModelConfig(
+        name="proposed-rtxn-c2-tested",
+        cfg_file="ProposedRtxnC2Tested.cfg",
+        mode="rtxn",
+        agents=2,
+        files=2,
+        max_commits=3,
+        crash_enabled=1,
+        expected_verdict="PASS",
+        expected_violation="none",
+        workers="auto",
+    ),
+    ModelConfig(
         name="proposed-rtxn-2a-crash",
         cfg_file="ProposedRtxn.cfg",
         mode="rtxn",
@@ -313,6 +361,7 @@ class AgentView:
     true_deps: tuple[int, ...] = (0, 0)
     stale_edit: bool = False
     refreshed: bool = False
+    has_refreshed: bool = False
     launch_rank: int = 0
 
 
@@ -332,6 +381,7 @@ class ProtocolState:
     intent_snap: tuple[int, ...] = (1, 1)
     crashed: bool = False
     stale_commit: bool = False
+    c1_stale_commit: bool = False
 
 
 @dataclass(frozen=True)
@@ -391,7 +441,24 @@ def _coagent_reads_match_order(st: ProtocolState, ag: AgentView) -> bool:
     )
 
 
-def _gate_admits(st: ProtocolState, idx: int, mode: str) -> bool:
+TEST_GATED_MODES: frozenset[str] = frozenset(
+    {"mq", "occ", "ctr", "rtxn_nointent", "rtxn"}
+)
+
+
+def _passes_test_gate(
+    st: ProtocolState, idx: int, mode: str, test_covers_stale_dep: bool
+) -> bool:
+    if mode in TEST_GATED_MODES and test_covers_stale_dep:
+        return not _has_ground_truth_stale(st.agents[idx], st.main_snap)
+    return True
+
+
+def _gate_admits(
+    st: ProtocolState, idx: int, mode: str, test_covers_stale_dep: bool = False
+) -> bool:
+    if not _passes_test_gate(st, idx, mode, test_covers_stale_dep):
+        return False
     ag = st.agents[idx]
     if mode in ("git", "mq", "claim"):
         return _write_bases_match(ag, st.main_snap)
@@ -467,32 +534,49 @@ def _is_terminated(st: ProtocolState, mode: str, max_commits: int) -> bool:
 
 
 def _protocol_detects_conflict(
-    st: ProtocolState, idx: int, f_idx: int, mode: str
+    st: ProtocolState,
+    idx: int,
+    f_idx: int,
+    mode: str,
+    test_covers_stale_dep: bool = False,
 ) -> bool:
     ag = st.agents[idx]
     cur = st.main_snap[f_idx]
     wb = ag.write_base[f_idx]
     rs = ag.read_set[f_idx]
     if mode in ("git", "mq", "claim"):
-        return wb != 0 and wb != cur
+        return (wb != 0 and wb != cur) or (
+            mode == "mq"
+            and test_covers_stale_dep
+            and not _passes_test_gate(st, idx, mode, test_covers_stale_dep)
+        )
     if mode in SHARED_MODES:
         return False
     if mode == "coagent_wt":
         ord_stale = rs != 0 and rs != cur and st.writer_rank[f_idx] <= ag.launch_rank
         return (
             ord_stale or (wb != 0 and wb != cur) or ag.stale_edit
-        ) and not _gate_admits(st, idx, mode)
-    return ((rs != 0 and rs != cur) or (wb != 0 and wb != cur) or ag.stale_edit) and (
-        not _gate_admits(st, idx, mode)
+        ) and not _gate_admits(st, idx, mode, test_covers_stale_dep)
+    test_caught = test_covers_stale_dep and not _passes_test_gate(
+        st, idx, mode, test_covers_stale_dep
     )
+    return (
+        (rs != 0 and rs != cur)
+        or (wb != 0 and wb != cur)
+        or ag.stale_edit
+        or test_caught
+    ) and (not _gate_admits(st, idx, mode, test_covers_stale_dep))
 
 
 def check_invariants(
     st: ProtocolState,
     mode: str,
     check_snapshot: bool = True,
+    check_commit: bool = True,
+    check_c1_only: bool = False,
     check_conflict: bool = True,
     check_inflight_notify: bool = False,
+    test_covers_stale_dep: bool = False,
 ) -> str | None:
     _validate_mode(mode)
     if check_snapshot:
@@ -503,7 +587,10 @@ def check_invariants(
                 for vr, ws in zip(ag.view_reads, ag.ws_snap):
                     if vr != 0 and vr != ws:
                         return "SnapshotConsistency"
-    if st.stale_commit:
+    if check_c1_only:
+        if st.c1_stale_commit:
+            return "C1CommitConsistency"
+    elif check_commit and st.stale_commit:
         return "CommitConsistency"
     if check_conflict and st.intent_phase == "NONE" and not st.crashed:
         for idx, ag in enumerate(st.agents):
@@ -513,7 +600,9 @@ def check_invariants(
                 vr = ag.view_reads[f_idx]
                 td = ag.true_deps[f_idx]
                 if ((vr != 0 and vr != cur) or (td != 0 and td != cur)) and (
-                    not _protocol_detects_conflict(st, idx, f_idx, mode)
+                    not _protocol_detects_conflict(
+                        st, idx, f_idx, mode, test_covers_stale_dep
+                    )
                 ):
                     return "ConflictDetection"
     if st.intent_phase == "NONE" and not st.crashed:
@@ -540,6 +629,7 @@ def _agent_transitions(
     mode: str,
     max_commits: int,
     allow_unreread_semantic_drift: bool,
+    test_covers_stale_dep: bool,
 ) -> list[tuple[str, ProtocolState]]:
     out: list[tuple[str, ProtocolState]] = []
     ag = st.agents[idx]
@@ -645,19 +735,22 @@ def _agent_transitions(
                 )
 
     if ag.state == "ACTIVE" and _has_writes(ag):
+        test_ok = _passes_test_gate(st, idx, mode, test_covers_stale_dep)
         if mode in ("git", "mq", "claim"):
-            can_val = _write_bases_match(ag, st.main_snap)
+            can_val = test_ok and _write_bases_match(ag, st.main_snap)
         elif mode in SHARED_MODES:
-            can_val = True
+            can_val = test_ok
         elif mode == "coagent_wt":
             can_val = (
-                not ag.stale_edit
+                test_ok
+                and not ag.stale_edit
                 and _coagent_reads_match_order(st, ag)
                 and _write_bases_match(ag, st.main_snap)
             )
         else:
             can_val = (
-                not ag.stale_edit
+                test_ok
+                and not ag.stale_edit
                 and _read_set_matches(ag, st.main_snap)
                 and _write_bases_match(ag, st.main_snap)
             )
@@ -670,21 +763,36 @@ def _agent_transitions(
                 )
             )
 
-    if mode in (TWOPC_MODES | {"coagent_wt"}):
-        out.extend(_repair_transitions(st, idx, mode, allow_unreread_semantic_drift))
+    if mode in (TWOPC_MODES | {"coagent_wt", "mq"}):
+        out.extend(
+            _repair_transitions(
+                st, idx, mode, allow_unreread_semantic_drift, test_covers_stale_dep
+            )
+        )
     if mode not in TWOPC_MODES:
-        out.extend(_baseline_commit_transitions(st, idx, mode, max_commits))
+        out.extend(
+            _baseline_commit_transitions(
+                st, idx, mode, max_commits, test_covers_stale_dep
+            )
+        )
     return out
 
 
 def _baseline_commit_transitions(
-    st: ProtocolState, idx: int, mode: str, max_commits: int
+    st: ProtocolState,
+    idx: int,
+    mode: str,
+    max_commits: int,
+    test_covers_stale_dep: bool,
 ) -> list[tuple[str, ProtocolState]]:
     out: list[tuple[str, ProtocolState]] = []
     ag = st.agents[idx]
     if ag.state not in ("ACTIVE", "VALIDATED") or not _has_writes(ag):
         return out
-    if _gate_admits(st, idx, mode) and st.commit_seq < max_commits:
+    if (
+        _gate_admits(st, idx, mode, test_covers_stale_dep)
+        and st.commit_seq < max_commits
+    ):
         new_ver = st.commit_seq + 2
         next_snap = tuple(
             new_ver if wb != 0 else cur for wb, cur in zip(ag.write_base, st.main_snap)
@@ -711,6 +819,7 @@ def _baseline_commit_transitions(
             | owed
         )
         bad = _has_ground_truth_stale(ag, st.main_snap)
+        c1_bad = (not ag.has_refreshed) and bad
         upd = replace(ag, state="COMMITTED")
         out.append(
             (
@@ -725,6 +834,7 @@ def _baseline_commit_transitions(
                     agents=_set_agent(st.agents, idx, upd),
                     notified_since_refresh=ns_next,
                     stale_commit=st.stale_commit or bad,
+                    c1_stale_commit=st.c1_stale_commit or c1_bad,
                 ),
             )
         )
@@ -740,7 +850,11 @@ def _baseline_commit_transitions(
 
 
 def _repair_transitions(
-    st: ProtocolState, idx: int, mode: str, allow_unreread_semantic_drift: bool
+    st: ProtocolState,
+    idx: int,
+    mode: str,
+    allow_unreread_semantic_drift: bool,
+    test_covers_stale_dep: bool,
 ) -> list[tuple[str, ProtocolState]]:
     out: list[tuple[str, ProtocolState]] = []
     ag = st.agents[idx]
@@ -771,9 +885,10 @@ def _repair_transitions(
         and not st.crashed
         and ag.state in ("ACTIVE", "VALIDATED")
         and _has_writes(ag)
-        and not _gate_admits(st, idx, mode)
+        and not _gate_admits(st, idx, mode, test_covers_stale_dep)
     ):
-        upd = replace(ag, state="REPAIR", refreshed=False)
+        next_st = "ABORTED" if mode == "mq" else "REPAIR"
+        upd = replace(ag, state=next_st, refreshed=False)
         cleared = frozenset(item for item in st.notif_pending if item[0] != idx)
         out.append(
             (
@@ -795,17 +910,17 @@ def _repair_transitions(
         dep_changed = any(
             td != 0 and td != cur for td, cur in zip(ag.true_deps, st.main_snap)
         )
-        kept = tuple(
-            cur if (vr != 0 and vr == cur) else 0
-            for vr, cur in zip(ag.view_reads, st.main_snap)
+        rebased = tuple(
+            cur if vr != 0 else 0 for vr, cur in zip(ag.view_reads, st.main_snap)
         )
         upd = replace(
             ag,
             ws_snap=st.main_snap,
-            view_reads=kept,
-            read_set=kept,
+            view_reads=rebased,
+            read_set=rebased,
             stale_edit=ag.stale_edit or dep_changed,
             refreshed=True,
+            has_refreshed=True,
         )
         np_clean = frozenset(item for item in st.notif_pending if item[0] != idx)
         ns_clean = frozenset(
@@ -834,12 +949,10 @@ def _repair_transitions(
             for td, vr, ws in zip(ag.true_deps, ag.view_reads, ag.ws_snap)
         )
         wb_ok = all(wb == 0 or wb == ws for wb, ws in zip(ag.write_base, ag.ws_snap))
-        if (reread_ok or allow_unreread_semantic_drift) and wb_ok:
-            keep_stale = allow_unreread_semantic_drift and not reread_ok
-            new_deps = ag.true_deps if keep_stale else ag.view_reads
+        if reread_ok and wb_ok:
             upd = replace(
                 ag,
-                true_deps=new_deps,
+                true_deps=ag.view_reads,
                 stale_edit=False,
                 refreshed=False,
                 state="ACTIVE",
@@ -850,8 +963,21 @@ def _repair_transitions(
                     replace(st, agents=_set_agent(st.agents, idx, upd)),
                 )
             )
+        if allow_unreread_semantic_drift:
+            upd_ig = replace(ag, stale_edit=False, refreshed=False, state="ACTIVE")
+            out.append(
+                (
+                    f"IgnoreDiffInC2(A{idx + 1})",
+                    replace(st, agents=_set_agent(st.agents, idx, upd_ig)),
+                )
+            )
 
-    if st.intent_phase == "NONE" and not st.crashed and ag.state == "REPAIR":
+    if (
+        mode in (TWOPC_MODES | {"coagent_wt"})
+        and st.intent_phase == "NONE"
+        and not st.crashed
+        and ag.state == "REPAIR"
+    ):
         upd = AgentView(
             state="ACTIVE",
             ws_snap=st.main_snap,
@@ -859,6 +985,7 @@ def _repair_transitions(
             read_set=zeros,
             write_base=zeros,
             true_deps=zeros,
+            has_refreshed=False,
             launch_rank=ag.launch_rank,
         )
         np_clean = frozenset(item for item in st.notif_pending if item[0] != idx)
@@ -880,14 +1007,18 @@ def _repair_transitions(
 
 
 def _coordinator_transitions(
-    st: ProtocolState, mode: str, max_commits: int, enable_crash: bool
+    st: ProtocolState,
+    mode: str,
+    max_commits: int,
+    enable_crash: bool,
+    test_covers_stale_dep: bool,
 ) -> list[tuple[str, ProtocolState]]:
     out: list[tuple[str, ProtocolState]] = []
     for idx, ag in enumerate(st.agents):
         if (
             st.commit_seq < max_commits
             and ag.state == "VALIDATED"
-            and _gate_admits(st, idx, mode)
+            and _gate_admits(st, idx, mode, test_covers_stale_dep)
         ):
             new_ver = st.commit_seq + 2
             next_snap = tuple(
@@ -911,6 +1042,7 @@ def _coordinator_transitions(
     if not st.crashed and st.intent_phase == "PREPARED":
         ag = st.agents[st.intent_agent]
         bad = _has_ground_truth_stale(ag, st.main_snap)
+        c1_bad = (not ag.has_refreshed) and bad
         out.append(
             (
                 "ExecuteRefCAS",
@@ -921,6 +1053,7 @@ def _coordinator_transitions(
                     snap_history=(*st.snap_history, st.intent_snap),
                     intent_phase="CAS_DONE",
                     stale_commit=st.stale_commit or bad,
+                    c1_stale_commit=st.c1_stale_commit or c1_bad,
                 ),
             )
         )
@@ -1008,17 +1141,27 @@ def next_states(
     max_commits: int,
     enable_crash: bool = False,
     allow_unreread_semantic_drift: bool = False,
+    test_covers_stale_dep: bool = False,
 ) -> list[tuple[str, ProtocolState]]:
     _validate_mode(mode)
     steps: list[tuple[str, ProtocolState]] = []
     for idx in range(len(st.agents)):
         steps.extend(
             _agent_transitions(
-                st, idx, mode, max_commits, allow_unreread_semantic_drift
+                st,
+                idx,
+                mode,
+                max_commits,
+                allow_unreread_semantic_drift,
+                test_covers_stale_dep,
             )
         )
     if mode in TWOPC_MODES:
-        steps.extend(_coordinator_transitions(st, mode, max_commits, enable_crash))
+        steps.extend(
+            _coordinator_transitions(
+                st, mode, max_commits, enable_crash, test_covers_stale_dep
+            )
+        )
     return steps
 
 
@@ -1029,9 +1172,11 @@ def explore_reference_model(
     max_commits: int = 2,
     enable_crash: bool = False,
     check_snapshot: bool = True,
+    check_c1_only: bool = False,
     check_conflict: bool = True,
     check_inflight_notify: bool = False,
     allow_unreread_semantic_drift: bool = False,
+    test_covers_stale_dep: bool = False,
 ) -> BfsResult:
     _validate_mode(mode)
     start = initial_state(num_agents=num_agents, num_files=num_files)
@@ -1039,8 +1184,10 @@ def explore_reference_model(
         start,
         mode,
         check_snapshot=check_snapshot,
+        check_c1_only=check_c1_only,
         check_conflict=check_conflict,
         check_inflight_notify=check_inflight_notify,
+        test_covers_stale_dep=test_covers_stale_dep,
     )
     if first_err is not None:
         return BfsResult(distinct_states=1, violated_invariant=first_err, trace=())
@@ -1068,6 +1215,7 @@ def explore_reference_model(
             max_commits=max_commits,
             enable_crash=enable_crash,
             allow_unreread_semantic_drift=allow_unreread_semantic_drift,
+            test_covers_stale_dep=test_covers_stale_dep,
         )
         if not outgoing and not _is_terminated(cur, mode, max_commits):
             return BfsResult(
@@ -1084,8 +1232,10 @@ def explore_reference_model(
                 nxt,
                 mode,
                 check_snapshot=check_snapshot,
+                check_c1_only=check_c1_only,
                 check_conflict=check_conflict,
                 check_inflight_notify=check_inflight_notify,
+                test_covers_stale_dep=test_covers_stale_dep,
             )
             if err is not None:
                 return BfsResult(

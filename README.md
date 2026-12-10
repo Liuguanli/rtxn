@@ -59,7 +59,7 @@ Parallel AI sessions and persistent repository notes (`AGENTS.md`, `CLAUDE.md`) 
 
 ## Key Framework
 
-`rtxn` keeps project data in Git and stores **only version lineage** (`txn`, `read_set`, `predicate_read`, `write_set`, `notification`, `publication`, `event_log`) in SQLite or PostgreSQL:
+`rtxn` keeps project data in Git and stores **only version lineage** (`txn`, `read_set`, `predicate_read`, `projection_read`, `write_set`, `notification`, `publication`, `event_log`) in SQLite or PostgreSQL:
 
 <p align="center">
   <img src="docs/assets/rtxn-protocol-walkthrough.png" width="100%" alt="How rtxn Works: Two parallel sessions, private Git worktrees, shared SQLite/PostgreSQL metadata tables, and aligned SQL notification pipeline">
@@ -86,7 +86,7 @@ Parallel AI sessions and persistent repository notes (`AGENTS.md`, `CLAUDE.md`) 
 
 ```bash
 git clone https://github.com/Liuguanli/rtxn && cd rtxn
-make test      # 98 unit and end-to-end tests (SQLite, Git plumbing, recovery, notes, cross-file)
+make test      # 137 unit and end-to-end tests (SQLite, Git/FS substrates, recovery, notes, projections, TLA+)
 make example   # Two-agent scenario across 6 modes (naive, occ, reactive, bypass, recovery, phantom; 27 checks)
 make stress    # Successive invalidation, bad repair, and mid-CAS crash recovery (37 checks)
 ```
@@ -128,7 +128,7 @@ Four models (`Claude Haiku 4.5`, `Claude Opus 5.5`, `Gemini 4 Carbon`, `GPT-6.2 
 
 | Suite | Scale | Headline Finding |
 |---|---|---|
-| **TLA+ / TLC Verification** | `15` configs (`1.62M` 3-agent states) | **`rtxn` is the unique protocol passing all 5 invariants** (`SnapshotConsistency`, `CommitConsistency`, `ConflictDetection`, `InFlightNotification`, `NotificationIntegrity` across delayed notices, races, and mid-CAS crashes), while `TLC` produces minimal counterexamples for `Git`, `Merge Queue`, `STORM`, `Claim Plane`, `CoAgent`, `OCC`, `CTR`, and `rtxn` without pre-CAS intents ([`formal/`](formal/README.md)). |
+| **TLA+ / TLC Verification** | `19` configs (`1.74M` 3-agent states) | **`rtxn` passes all 5 invariants** (`SnapshotConsistency`, unconditional `C1CommitConsistency`, cooperative/test-gated `CommitConsistency`, `ConflictDetection`, `InFlightNotification`, `NotificationIntegrity`), while `TLC` finds safety counterexamples across write-only/streaming baselines (`git`, untested `mq`, `storm`, `claim`, `coagent`) and live-notice or crash-intent gaps in `occ`, `ctr`, and unlogged 2PC ([`formal/`](formal/README.md)). |
 | **CooperBench Replay** | `199` features (`652` pairs + `374` groups, `24,624` + `3,912` runs) | Lowest safe makespan (**`0.83 → 0.62×`** serial vs. `0.93 → 0.69×` CTR, `1.16 → 1.11×` OCC, `0.88×` worktree CoAgent with `2.2` idle turns); beats cold OCC until **`2.6–3.3`** repair calls/conflict. |
 | **AsynCodeBench Cross-File** | `40` disjoint contracts × `5` seeds (`200` runs/method) | **`0 / 103`** in-flight stale outputs (vs. `103 / 103` Git/MQ, `51 / 157` CoAgent, `5 / 137` STORM); `NOTE` view pinning flags **`97 / 97`** post-commit stale runs. |
 | **Crash & Forgery Tests** | `2,052` mid-publish kills + `27` metadata attacks | **`0 / 3,404`** lost notifications with pre-CAS intents (`307 / 3,548` lost without); blocks **`9 / 13`** forgery attacks (vs. `1 / 7` STORM, `2 / 7` Claim Plane). |
@@ -154,11 +154,11 @@ Beyond single-host Git currency and 1-hop `NOTE` flags, our paper formalizes per
 
 | Research Question | Open Challenge |
 |---|---|
-| **RQ1 · Prefix Recertification** | Rewind context to the causal prefix $h_{t^\star - 1}$ before the first stale read $(o_i, v_i)$ and replay on $v_i'$, lifting `C2` repairs to `C1` currency without relying on unit tests. |
-| **RQ2 · Provenance Composition** | Compose lineage $D_1 \circ D_2$ across multi-hop derived notes, code, and prose with versioned invalidation. |
-| **RQ3 · Maintenance vs. GC** | Balance eager commit-time, lazy read-time, and offline background refresh against MVCC GC watermarks (`refs/rtxn/*`). |
-| **RQ4 · Update Independence** | Exploit decidable instance invariance $\pi_i(v_i) = \pi_i(v_i')$ on SQL/CSV/AST projections (`0` false negatives or alarms) vs. bounded-error entailment on free text. |
-| **RQ5 & Systems Boundary** | Express declarative cross-file invariants $\Sigma$ beyond tests, trace shell/OS file reads via syscall interposition, and parallelize high-$k$ gate checks. |
+| **RQ1 · Prefix Recertification** | Rewind context and worktree to $(h_{t^\star - 1}, W_{t^\star - 1})$ before the first stale read $(o_i, v_i)$ and replay on $v_i'$, lifting `C2` repairs to `C1` currency without relying on unit tests. |
+| **RQ2 · Provenance Composition** | Compose section-keyed lineage $D_2 \circ D_1$ across multi-hop derived notes, code, and prose without cascading false invalidations. |
+| **RQ3 · Maintenance vs. GC** | Balance eager commit-time, lazy read-time, and bounded-staleness leases against MVCC/Git GC watermarks (`refs/rtxn/*`). |
+| **RQ4 · Update Independence** | Exploit decidable slice invariance $\pi_i(v_i) = \pi_i(v_i')$ on canonical SQL/CSV/AST slices (`0` false negatives on observed slices) and local claim predicates $\Sigma_j(c_j, D_j)$ on prose. |
+| **RQ5 & Systems Boundary** | Enforce reader currency contracts on flagged views, trace shell/OS file opens via syscall interposition, and parallelize high-$k$ gate checks. |
 </details>
 
 ## Documentation Hub & Repository Layout
@@ -167,14 +167,16 @@ Beyond single-host Git currency and 1-hop `NOTE` flags, our paper formalizes per
 
 | Guide | Topics Covered |
 |---|---|
-| [`rtxn/README.md`](rtxn/README.md) | Package architecture, 7-table schema, transaction state machine, CLI hook & MCP setup, scope |
+| [`rtxn/README.md`](rtxn/README.md) | Package architecture, 8-table schema, transaction state machine, CLI hook & MCP setup, scope |
+| [`formal/README.md`](formal/README.md) | Unified `TLA+` / `TLC` specification across all Table 1 baselines, C1/C2 boundary, and 2PC recovery |
 | [`EXPERIMENTS.md`](EXPERIMENTS.md) | Live Copilot CLI tables, recorded store walkthrough, generated benchmark plots, reproduction matrix |
 | [`pilot/README.md`](pilot/README.md) | Live hook runners (`fig1`, `notes`, `cooper`, `native`), MCP pilot, barriers, and profile checks |
 | [`ARTIFACT.md`](ARTIFACT.md) · [`LOG.md`](LOG.md) | Reviewer claim-to-command verification guide, environment pins, and chronological run provenance |
 
 ```text
 rtxn/
-├── rtxn/          Core control plane: gateway, hooks, shared, notes, coordinator, store/pgstore, recover, gc
+├── rtxn/          Core control plane: gateway, hooks, shared, notes, projections, substrate, coordinator, store/pgstore, recover, gc
+├── formal/        Unified TLA+ specification (AgentConcurrency.tla), 19 TLC configs, and reference/TLC checker
 ├── pilot/         Live GitHub Copilot CLI harnesses (fig1, notes, cooper, native) & MCP pilot
 ├── bench/         CooperBench, AsynCodeBench (xfile), CoAgent, crash/forgery/scale, and store benchmarks
 ├── example/       Self-contained 6-mode multi-agent demo and 37-assertion stress suite

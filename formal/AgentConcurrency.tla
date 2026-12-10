@@ -20,12 +20,14 @@
 EXTENDS Naturals, Sequences, FiniteSets, TLC
 
 CONSTANTS
-    Agents,         \* Set of concurrent agents, e.g. {A1, A2}
-    Files,          \* Set of repository files, e.g. {FA, FB}
-    NoAgent,        \* Sentinel value outside Agents
-    MaxCommits,     \* Upper bound on published commits, e.g. 3 (versions 1..4)
-    Mode,           \* One of AllModes below
-    EnableCrash     \* BOOLEAN: enable mid-2PC crashes and recovery
+    Agents,                 \* Set of concurrent agents, e.g. {A1, A2}
+    Files,                  \* Set of repository files, e.g. {FA, FB}
+    NoAgent,                \* Sentinel value outside Agents
+    MaxCommits,             \* Upper bound on published commits, e.g. 3 (versions 1..4)
+    Mode,                   \* One of AllModes below
+    EnableCrash,            \* BOOLEAN: enable mid-2PC crashes and recovery
+    TestCoversStaleDep,     \* BOOLEAN: whether combined gate tests catch stale derivations
+    AllowUncooperativeC2    \* BOOLEAN: model gateway.py refresh() when agent ignores diff (R5b)
 
 AllModes == {
     "git", "mq", "storm", "claim", "coagent", "coagent_wt",
@@ -34,6 +36,7 @@ AllModes == {
 SharedModes == {"storm", "coagent"}
 ReadTrackedModes == {"storm", "coagent", "coagent_wt", "occ", "ctr", "rtxn_nointent", "rtxn"}
 TwoPCModes == {"occ", "ctr", "rtxn_nointent", "rtxn"}
+TestGatedModes == {"mq", "occ", "ctr", "rtxn_nointent", "rtxn"}
 LiveNotifyModes == {"rtxn_nointent", "rtxn"}
 RepairModes == {"coagent_wt", "ctr", "rtxn_nointent", "rtxn"}
 
@@ -41,6 +44,8 @@ ASSUME Mode \in AllModes
 ASSUME NoAgent \notin Agents
 ASSUME MaxCommits \in Nat /\ MaxCommits >= 1
 ASSUME EnableCrash \in BOOLEAN
+ASSUME TestCoversStaleDep \in BOOLEAN
+ASSUME AllowUncooperativeC2 \in BOOLEAN
 
 DirtyVer == MaxCommits + 2
 Versions == 1..(MaxCommits + 1)
@@ -61,8 +66,9 @@ VARIABLES
     readSet,                \* [Agents -> [Files -> OptVersions]]: recorded read_set
     writeBase,              \* [Agents -> [Files -> OptVersions]]: base version of modified files
     trueDeps,               \* [Agents -> [Files -> OptVersions]]: ground-truth read deps of edits
-    staleEdit,              \* [Agents -> BOOLEAN]: uncommitted edit awaits re-read + repair
+    staleEdit,              \* [Agents -> BOOLEAN]: uncommitted edit awaits diff repair
     refreshed,              \* [Agents -> BOOLEAN]: agent refreshed worktree after latest notice
+    hasRefreshed,           \* [Agents -> BOOLEAN]: True once agent entered C2 via RefreshSnapshot
     launchRank,             \* [Agents -> Ranks]: launch serialization rank ("coagent_wt")
     writerRank,             \* [Files -> Ranks]: rank of last publisher per file ("coagent_wt")
     notifPending,           \* SUBSET (Agents \X Files): queued asynchronous notifications
@@ -70,13 +76,14 @@ VARIABLES
     notifiedSinceRefresh,   \* SUBSET (Agents \X Files): active readers invalidated since refresh
     intent,                 \* [phase: IntentPhases, agent: Agents \cup {NoAgent}, newSnap: [Files -> Versions]]
     crashed,                \* BOOLEAN: coordinator crashed mid-publication
-    staleCommitHappened     \* BOOLEAN: latch set iff a commit lands with stale read/write deps
+    staleCommitHappened,    \* BOOLEAN: latch set iff any commit lands with stale read/write deps
+    c1StaleCommitHappened   \* BOOLEAN: latch set iff an unrefreshed C1 commit lands stale
 
 vars == <<
     mainSnap, sharedSnap, commitSeq, snapHistory, state, wsSnap, viewReads,
-    readSet, writeBase, trueDeps, staleEdit, refreshed, launchRank, writerRank,
-    notifPending, notifOwed, notifiedSinceRefresh, intent, crashed,
-    staleCommitHappened
+    readSet, writeBase, trueDeps, staleEdit, refreshed, hasRefreshed,
+    launchRank, writerRank, notifPending, notifOwed, notifiedSinceRefresh,
+    intent, crashed, staleCommitHappened, c1StaleCommitHappened
 >>
 
 InitSnap  == [f \in Files |-> 1]
@@ -106,29 +113,34 @@ CoAgentReadsMatchOrder(a) ==
 HasUndeliveredNotif(a) ==
     \E f \in Files : <<a, f>> \in notifPending
 
-\* Admission predicate at the commit gate for each mode
-GateAdmits(a) ==
-    CASE Mode \in {"git", "mq", "claim"} ->
-            WriteBasesMatchMain(a)
-      [] Mode \in {"storm", "coagent"} ->
-            TRUE
-      [] Mode = "coagent_wt" ->
-            /\ ~staleEdit[a]
-            /\ CoAgentReadsMatchOrder(a)
-            /\ WriteBasesMatchMain(a)
-      [] Mode \in TwoPCModes ->
-            /\ intent.phase = "NONE"
-            /\ ~crashed
-            /\ ~staleEdit[a]
-            /\ ~HasUndeliveredNotif(a)
-            /\ ReadSetMatchesMain(a)
-            /\ WriteBasesMatchMain(a)
-
 \* Ground-truth check whether agent a's staged edits depend on an outdated file version
 HasGroundTruthStaleDep(a) ==
     \E f \in Files :
         \/ (trueDeps[a][f] /= 0 /\ trueDeps[a][f] /= mainSnap[f])
         \/ (writeBase[a][f] /= 0 /\ writeBase[a][f] /= mainSnap[f])
+
+\* Combined test gate on merged main (models Merge Queue & rtxn task checks when tests cover dep)
+PassesTestGate(a) ==
+    (Mode \in TestGatedModes /\ TestCoversStaleDep) => ~HasGroundTruthStaleDep(a)
+
+\* Admission predicate at the commit gate for each mode
+GateAdmits(a) ==
+    /\ PassesTestGate(a)
+    /\ CASE Mode \in {"git", "mq", "claim"} ->
+               WriteBasesMatchMain(a)
+         [] Mode \in {"storm", "coagent"} ->
+               TRUE
+         [] Mode = "coagent_wt" ->
+               /\ ~staleEdit[a]
+               /\ CoAgentReadsMatchOrder(a)
+               /\ WriteBasesMatchMain(a)
+         [] Mode \in TwoPCModes ->
+               /\ intent.phase = "NONE"
+               /\ ~crashed
+               /\ ~staleEdit[a]
+               /\ ~HasUndeliveredNotif(a)
+               /\ ReadSetMatchesMain(a)
+               /\ WriteBasesMatchMain(a)
 
 \* Readers whose already-recorded viewReads are invalidated by nextSnap
 InvalidatedReaders(writer, nextSnap) ==
@@ -154,6 +166,7 @@ Init ==
     /\ trueDeps = [a \in Agents |-> ZeroMap]
     /\ staleEdit = [a \in Agents |-> FALSE]
     /\ refreshed = [a \in Agents |-> FALSE]
+    /\ hasRefreshed = [a \in Agents |-> FALSE]
     /\ launchRank = ZeroRanks
     /\ writerRank = ZeroFileRanks
     /\ notifPending = {}
@@ -162,6 +175,7 @@ Init ==
     /\ intent = NoIntent
     /\ crashed = FALSE
     /\ staleCommitHappened = FALSE
+    /\ c1StaleCommitHappened = FALSE
 
 -----------------------------------------------------------------------------
 (* Agent workspace actions *)
@@ -179,6 +193,7 @@ Begin(a) ==
     /\ trueDeps' = [trueDeps EXCEPT ![a] = ZeroMap]
     /\ staleEdit' = [staleEdit EXCEPT ![a] = FALSE]
     /\ refreshed' = [refreshed EXCEPT ![a] = FALSE]
+    /\ hasRefreshed' = [hasRefreshed EXCEPT ![a] = FALSE]
     /\ launchRank' =
         IF Mode = "coagent_wt"
         THEN [launchRank EXCEPT ![a] = 1 + Cardinality({b \in Agents : launchRank[b] /= 0})]
@@ -186,7 +201,7 @@ Begin(a) ==
     /\ UNCHANGED <<
         mainSnap, sharedSnap, commitSeq, snapHistory, writerRank,
         notifPending, notifOwed, notifiedSinceRefresh, intent, crashed,
-        staleCommitHappened
+        staleCommitHappened, c1StaleCommitHappened
        >>
 
 ReadFile(a, f) ==
@@ -199,9 +214,9 @@ ReadFile(a, f) ==
                      ELSE readSet
     /\ UNCHANGED <<
         mainSnap, sharedSnap, commitSeq, snapHistory, state, wsSnap,
-        writeBase, trueDeps, staleEdit, refreshed, launchRank, writerRank,
-        notifPending, notifOwed, notifiedSinceRefresh, intent, crashed,
-        staleCommitHappened
+        writeBase, trueDeps, staleEdit, refreshed, hasRefreshed, launchRank,
+        writerRank, notifPending, notifOwed, notifiedSinceRefresh, intent,
+        crashed, staleCommitHappened, c1StaleCommitHappened
        >>
 
 WriteFile(a, f) ==
@@ -221,8 +236,9 @@ WriteFile(a, f) ==
                         ELSE sharedSnap
     /\ UNCHANGED <<
         mainSnap, commitSeq, snapHistory, state, wsSnap, viewReads, readSet,
-        staleEdit, refreshed, launchRank, writerRank, notifPending, notifOwed,
-        notifiedSinceRefresh, intent, crashed, staleCommitHappened
+        staleEdit, refreshed, hasRefreshed, launchRank, writerRank,
+        notifPending, notifOwed, notifiedSinceRefresh, intent, crashed,
+        staleCommitHappened, c1StaleCommitHappened
        >>
 
 \* STORM rejects an editor write if a previously viewed file changed in the shared workspace
@@ -233,9 +249,9 @@ StormRejectWrite(a) ==
     /\ state' = [state EXCEPT ![a] = "ABORTED"]
     /\ UNCHANGED <<
         mainSnap, sharedSnap, commitSeq, snapHistory, wsSnap, viewReads,
-        readSet, writeBase, trueDeps, staleEdit, refreshed, launchRank,
-        writerRank, notifPending, notifOwed, notifiedSinceRefresh, intent,
-        crashed, staleCommitHappened
+        readSet, writeBase, trueDeps, staleEdit, refreshed, hasRefreshed,
+        launchRank, writerRank, notifPending, notifOwed, notifiedSinceRefresh,
+        intent, crashed, staleCommitHappened, c1StaleCommitHappened
        >>
 
 -----------------------------------------------------------------------------
@@ -244,6 +260,7 @@ StormRejectWrite(a) ==
 ValidateLockFree(a) ==
     /\ state[a] = "ACTIVE"
     /\ HasWrites(a)
+    /\ PassesTestGate(a)
     /\ CASE Mode \in {"git", "mq", "claim"} ->
                 WriteBasesMatchMain(a)
          [] Mode \in SharedModes ->
@@ -259,9 +276,9 @@ ValidateLockFree(a) ==
     /\ state' = [state EXCEPT ![a] = "VALIDATED"]
     /\ UNCHANGED <<
         mainSnap, sharedSnap, commitSeq, snapHistory, wsSnap, viewReads,
-        readSet, writeBase, trueDeps, staleEdit, refreshed, launchRank,
-        writerRank, notifPending, notifOwed, notifiedSinceRefresh, intent,
-        crashed, staleCommitHappened
+        readSet, writeBase, trueDeps, staleEdit, refreshed, hasRefreshed,
+        launchRank, writerRank, notifPending, notifOwed, notifiedSinceRefresh,
+        intent, crashed, staleCommitHappened, c1StaleCommitHappened
        >>
 
 DeliverNotification(a, f) ==
@@ -273,26 +290,29 @@ DeliverNotification(a, f) ==
     /\ refreshed' = [refreshed EXCEPT ![a] = FALSE]
     /\ UNCHANGED <<
         mainSnap, sharedSnap, commitSeq, snapHistory, wsSnap, viewReads,
-        readSet, writeBase, trueDeps, staleEdit, launchRank, writerRank,
-        notifOwed, notifiedSinceRefresh, intent, crashed, staleCommitHappened
+        readSet, writeBase, trueDeps, staleEdit, hasRefreshed, launchRank,
+        writerRank, notifOwed, notifiedSinceRefresh, intent, crashed,
+        staleCommitHappened, c1StaleCommitHappened
        >>
 
 RejectStaleAtGate(a) ==
-    /\ Mode \in (TwoPCModes \cup {"coagent_wt"})
+    /\ Mode \in (TwoPCModes \cup {"coagent_wt", "mq"})
     /\ intent.phase = "NONE"
     /\ ~crashed
     /\ state[a] \in {"ACTIVE", "VALIDATED"}
     /\ HasWrites(a)
     /\ ~GateAdmits(a)
-    /\ state' = [state EXCEPT ![a] = "REPAIR"]
+    /\ state' = [state EXCEPT ![a] = IF Mode = "mq" THEN "ABORTED" ELSE "REPAIR"]
     /\ refreshed' = [refreshed EXCEPT ![a] = FALSE]
     /\ notifPending' = notifPending \ {<<a, f>> : f \in Files}
     /\ UNCHANGED <<
         mainSnap, sharedSnap, commitSeq, snapHistory, wsSnap, viewReads,
-        readSet, writeBase, trueDeps, staleEdit, launchRank, writerRank,
-        notifOwed, notifiedSinceRefresh, intent, crashed, staleCommitHappened
+        readSet, writeBase, trueDeps, staleEdit, hasRefreshed, launchRank,
+        writerRank, notifOwed, notifiedSinceRefresh, intent, crashed,
+        staleCommitHappened, c1StaleCommitHappened
        >>
 
+\* Exact model of rtxn/gateway.py Session.refresh(): delivers diffs and rebases read_set to main
 RefreshSnapshot(a) ==
     /\ Mode \in RepairModes
     /\ intent.phase = "NONE"
@@ -301,24 +321,24 @@ RefreshSnapshot(a) ==
     /\ wsSnap[a] /= mainSnap
     /\ WriteBasesMatchMain(a)
     /\ LET depChanged == \E f \in Files : trueDeps[a][f] /= 0 /\ trueDeps[a][f] /= mainSnap[f]
-           keptReads  == [f \in Files |->
-                            IF viewReads[a][f] /= 0 /\ viewReads[a][f] = mainSnap[f]
-                            THEN mainSnap[f]
-                            ELSE 0]
+           rebasedReads == [f \in Files |->
+                            IF viewReads[a][f] /= 0 THEN mainSnap[f] ELSE 0]
        IN
        /\ wsSnap' = [wsSnap EXCEPT ![a] = mainSnap]
-       /\ viewReads' = [viewReads EXCEPT ![a] = keptReads]
-       /\ readSet' = [readSet EXCEPT ![a] = keptReads]
+       /\ viewReads' = [viewReads EXCEPT ![a] = rebasedReads]
+       /\ readSet' = [readSet EXCEPT ![a] = rebasedReads]
        /\ staleEdit' = [staleEdit EXCEPT ![a] = (staleEdit[a] \/ depChanged)]
        /\ refreshed' = [refreshed EXCEPT ![a] = TRUE]
+       /\ hasRefreshed' = [hasRefreshed EXCEPT ![a] = TRUE]
        /\ notifPending' = notifPending \ {<<a, f>> : f \in Files}
        /\ notifiedSinceRefresh' = notifiedSinceRefresh \ {<<a, f>> : f \in Files}
     /\ UNCHANGED <<
         mainSnap, sharedSnap, commitSeq, snapHistory, state, writeBase,
         trueDeps, launchRank, writerRank, notifOwed, intent, crashed,
-        staleCommitHappened
+        staleCommitHappened, c1StaleCommitHappened
        >>
 
+\* Cooperative C2 repair: agent updates staged edits to match the diffs delivered by refresh()
 RepairWrite(a) ==
     /\ Mode \in RepairModes
     /\ state[a] = "REPAIR"
@@ -332,8 +352,27 @@ RepairWrite(a) ==
     /\ state' = [state EXCEPT ![a] = "ACTIVE"]
     /\ UNCHANGED <<
         mainSnap, sharedSnap, commitSeq, snapHistory, wsSnap, viewReads,
-        readSet, writeBase, launchRank, writerRank, notifPending, notifOwed,
-        notifiedSinceRefresh, intent, crashed, staleCommitHappened
+        readSet, writeBase, hasRefreshed, launchRank, writerRank,
+        notifPending, notifOwed, notifiedSinceRefresh, intent, crashed,
+        staleCommitHappened, c1StaleCommitHappened
+       >>
+
+\* Uncooperative C2 behavior (bench/forge.py R5b): agent calls refresh(), ignores the diff,
+\* and attempts to commit stale edits without updating them (caught iff TestCoversStaleDep).
+IgnoreDiffInC2(a) ==
+    /\ AllowUncooperativeC2
+    /\ Mode \in RepairModes
+    /\ state[a] = "REPAIR"
+    /\ refreshed[a]
+    /\ HasWrites(a)
+    /\ staleEdit' = [staleEdit EXCEPT ![a] = FALSE]
+    /\ refreshed' = [refreshed EXCEPT ![a] = FALSE]
+    /\ state' = [state EXCEPT ![a] = "ACTIVE"]
+    /\ UNCHANGED <<
+        mainSnap, sharedSnap, commitSeq, snapHistory, wsSnap, viewReads,
+        readSet, writeBase, trueDeps, hasRefreshed, launchRank, writerRank,
+        notifPending, notifOwed, notifiedSinceRefresh, intent, crashed,
+        staleCommitHappened, c1StaleCommitHappened
        >>
 
 AbortRestart(a) ==
@@ -349,11 +388,12 @@ AbortRestart(a) ==
     /\ trueDeps' = [trueDeps EXCEPT ![a] = ZeroMap]
     /\ staleEdit' = [staleEdit EXCEPT ![a] = FALSE]
     /\ refreshed' = [refreshed EXCEPT ![a] = FALSE]
+    /\ hasRefreshed' = [hasRefreshed EXCEPT ![a] = FALSE]
     /\ notifPending' = notifPending \ {<<a, f>> : f \in Files}
     /\ notifiedSinceRefresh' = notifiedSinceRefresh \ {<<a, f>> : f \in Files}
     /\ UNCHANGED <<
         mainSnap, sharedSnap, commitSeq, snapHistory, launchRank, writerRank,
-        notifOwed, intent, crashed, staleCommitHappened
+        notifOwed, intent, crashed, staleCommitHappened, c1StaleCommitHappened
        >>
 
 -----------------------------------------------------------------------------
@@ -372,6 +412,8 @@ BaselineCommit(a) ==
            owed     == InvalidatedReaders(a, nextSnap)
        IN
        /\ staleCommitHappened' = (staleCommitHappened \/ badDep)
+       /\ c1StaleCommitHappened' =
+            (c1StaleCommitHappened \/ (~hasRefreshed[a] /\ badDep))
        /\ mainSnap' = nextSnap
        /\ sharedSnap' = IF Mode \in SharedModes
                         THEN [f \in Files |->
@@ -387,7 +429,7 @@ BaselineCommit(a) ==
        /\ notifiedSinceRefresh' = (notifiedSinceRefresh \ {<<a, f>> : f \in Files}) \cup owed
     /\ UNCHANGED <<
         wsSnap, viewReads, readSet, writeBase, trueDeps, staleEdit, refreshed,
-        launchRank, notifPending, notifOwed, intent, crashed
+        hasRefreshed, launchRank, notifPending, notifOwed, intent, crashed
        >>
 
 \* Same-file merge conflict abort in worktree baselines without repair
@@ -399,9 +441,9 @@ BaselineConflictAbort(a) ==
     /\ state' = [state EXCEPT ![a] = "ABORTED"]
     /\ UNCHANGED <<
         mainSnap, sharedSnap, commitSeq, snapHistory, wsSnap, viewReads,
-        readSet, writeBase, trueDeps, staleEdit, refreshed, launchRank,
-        writerRank, notifPending, notifOwed, notifiedSinceRefresh, intent,
-        crashed, staleCommitHappened
+        readSet, writeBase, trueDeps, staleEdit, refreshed, hasRefreshed,
+        launchRank, writerRank, notifPending, notifOwed, notifiedSinceRefresh,
+        intent, crashed, staleCommitHappened, c1StaleCommitHappened
        >>
 
 \* Two-phase commit Step 1: Validate against main and write durable PREPARED intent
@@ -418,9 +460,9 @@ PrepareIntent(a) ==
        /\ notifOwed' = owed
     /\ UNCHANGED <<
         mainSnap, sharedSnap, commitSeq, snapHistory, state, wsSnap, viewReads,
-        readSet, writeBase, trueDeps, staleEdit, refreshed, launchRank,
-        writerRank, notifPending, notifiedSinceRefresh, crashed,
-        staleCommitHappened
+        readSet, writeBase, trueDeps, staleEdit, refreshed, hasRefreshed,
+        launchRank, writerRank, notifPending, notifiedSinceRefresh, crashed,
+        staleCommitHappened, c1StaleCommitHappened
        >>
 
 \* Two-phase commit Step 2: Hook-guarded atomic compare-and-swap advances main
@@ -432,14 +474,16 @@ ExecuteRefCAS ==
            badDep == HasGroundTruthStaleDep(a)
        IN
        /\ staleCommitHappened' = (staleCommitHappened \/ badDep)
+       /\ c1StaleCommitHappened' =
+            (c1StaleCommitHappened \/ (~hasRefreshed[a] /\ badDep))
        /\ mainSnap' = intent.newSnap
        /\ commitSeq' = commitSeq + 1
        /\ snapHistory' = Append(snapHistory, intent.newSnap)
        /\ intent' = [intent EXCEPT !.phase = "CAS_DONE"]
     /\ UNCHANGED <<
         sharedSnap, state, wsSnap, viewReads, readSet, writeBase, trueDeps,
-        staleEdit, refreshed, launchRank, writerRank, notifPending, notifOwed,
-        notifiedSinceRefresh, crashed
+        staleEdit, refreshed, hasRefreshed, launchRank, writerRank,
+        notifPending, notifOwed, notifiedSinceRefresh, crashed
        >>
 
 \* Two-phase commit Step 3: Finalize publication and enqueue live notifications (if supported)
@@ -459,8 +503,9 @@ FinalizePublish ==
        /\ intent' = NoIntent
     /\ UNCHANGED <<
         mainSnap, sharedSnap, commitSeq, snapHistory, wsSnap, viewReads,
-        readSet, writeBase, trueDeps, staleEdit, refreshed, launchRank,
-        writerRank, crashed, staleCommitHappened
+        readSet, writeBase, trueDeps, staleEdit, refreshed, hasRefreshed,
+        launchRank, writerRank, crashed, staleCommitHappened,
+        c1StaleCommitHappened
        >>
 
 \* Optional fault injection: coordinator crashes mid-2PC (before or after RefCAS)
@@ -472,9 +517,9 @@ CoordinatorCrash ==
     /\ crashed' = TRUE
     /\ UNCHANGED <<
         mainSnap, sharedSnap, commitSeq, snapHistory, state, wsSnap, viewReads,
-        readSet, writeBase, trueDeps, staleEdit, refreshed, launchRank,
-        writerRank, notifPending, notifOwed, notifiedSinceRefresh, intent,
-        staleCommitHappened
+        readSet, writeBase, trueDeps, staleEdit, refreshed, hasRefreshed,
+        launchRank, writerRank, notifPending, notifOwed, notifiedSinceRefresh,
+        intent, staleCommitHappened, c1StaleCommitHappened
        >>
 
 \* Crash recovery: with durable intent ("rtxn"), rolls post-CAS notifications forward;
@@ -499,8 +544,8 @@ CoordinatorRecover ==
     /\ crashed' = FALSE
     /\ UNCHANGED <<
         mainSnap, sharedSnap, commitSeq, snapHistory, wsSnap, viewReads,
-        readSet, writeBase, trueDeps, staleEdit, refreshed, launchRank,
-        writerRank, staleCommitHappened
+        readSet, writeBase, trueDeps, staleEdit, refreshed, hasRefreshed,
+        launchRank, writerRank, staleCommitHappened, c1StaleCommitHappened
        >>
 
 \* Stuttering once commit budget is reached or no active work can advance
@@ -526,6 +571,7 @@ Next ==
         \/ RejectStaleAtGate(a)
         \/ RefreshSnapshot(a)
         \/ RepairWrite(a)
+        \/ IgnoreDiffInC2(a)
         \/ AbortRestart(a)
         \/ BaselineCommit(a)
         \/ BaselineConflictAbort(a)
@@ -557,6 +603,7 @@ TypeOK ==
     /\ trueDeps \in [Agents -> [Files -> OptVersions]]
     /\ staleEdit \in [Agents -> BOOLEAN]
     /\ refreshed \in [Agents -> BOOLEAN]
+    /\ hasRefreshed \in [Agents -> BOOLEAN]
     /\ launchRank \in [Agents -> Ranks]
     /\ writerRank \in [Files -> Ranks]
     /\ notifPending \subseteq (Agents \X Files)
@@ -567,6 +614,7 @@ TypeOK ==
     /\ intent.newSnap \in [Files -> Versions]
     /\ crashed \in BOOLEAN
     /\ staleCommitHappened \in BOOLEAN
+    /\ c1StaleCommitHappened \in BOOLEAN
 
 \* Property 1 (Snapshot Consistency):
 \* Every file read in an agent's active view comes from a single committed logical snapshot.
@@ -577,15 +625,22 @@ SnapshotConsistency ==
             /\ \A f \in Files :
                 viewReads[a][f] /= 0 => viewReads[a][f] = wsSnap[a][f]
 
-\* Property 2 (Commit Consistency):
-\* No agent ever commits modifications that depend on an outdated file version or stale base.
+\* Property 2a (Unconditional C1 Commit Consistency):
+\* Unrefreshed first-publisher commits never publish stale read/write dependencies,
+\* even if other C2 agents ignore refresh diffs and no test covers the dependency.
+C1CommitConsistency ==
+    ~c1StaleCommitHappened
+
+\* Property 2b (Full Commit Consistency across C1 and C2):
+\* Holds under cooperative diff repair or covering gate tests; fails in C2 without tests if diff ignored (R5b).
 CommitConsistency ==
     ~staleCommitHappened
 
 \* Protocol-recognized conflict on file f for agent a
 ProtocolDetectsConflict(a, f) ==
     CASE Mode \in {"git", "mq", "claim"} ->
-            writeBase[a][f] /= 0 /\ writeBase[a][f] /= mainSnap[f]
+            (writeBase[a][f] /= 0 /\ writeBase[a][f] /= mainSnap[f])
+            \/ (Mode = "mq" /\ TestCoversStaleDep /\ ~PassesTestGate(a))
       [] Mode \in SharedModes ->
             FALSE
       [] Mode = "coagent_wt" ->
@@ -596,7 +651,8 @@ ProtocolDetectsConflict(a, f) ==
       [] Mode \in TwoPCModes ->
             /\ ((readSet[a][f] /= 0 /\ readSet[a][f] /= mainSnap[f])
                 \/ (writeBase[a][f] /= 0 /\ writeBase[a][f] /= mainSnap[f])
-                \/ staleEdit[a])
+                \/ staleEdit[a]
+                \/ (TestCoversStaleDep /\ ~PassesTestGate(a)))
             /\ ~GateAdmits(a)
 
 \* Property 3 (Conflict Detection):

@@ -12,6 +12,27 @@ Result:   numbers and verdict; links to logs/runs/... and the report
 Next:     follow-up or open question
 ```
 
+## 2026-12-11 03:35  Align TLA+ model, AST projections, note rereads, and docs with Vision paper (Copilot, assisting the author)
+
+What: Updates `formal/AgentConcurrency.tla`, `formal/*.cfg` (19 `TLC` configurations),
+`formal/check.py`, `rtxn/projections.py`, `rtxn/notes.py`, `tests/test_{formal,notes,projections}.py`,
+`scripts/generate_readme_visuals.py`, `docs/assets/*.png`, `README.md`, `formal/README.md`,
+`EXPERIMENTS.md`, `ARTIFACT.md`, and `results/formal_verification.csv`.
+
+Why: Ensures 1-to-1 consistency between the PVLDB Vision manuscript, `AgentConcurrency.tla`,
+and the Python implementation across `Session.refresh()` (`C1` unconditional currency vs.
+`C2` test-gated repair and `R5b` scope boundary), Merge Queue test gating, comment-free
+canonical `ast.unparse` Python slices (`0.8–1.0 ms` median, zero false negatives), and
+post-`refresh()` note reread filtering (`_filter_reread_before_note_write`).
+
+Result: `TLC v1.8.0` and the Python reference BFS agree to the exact distinct-state count
+across all 18 quick configurations plus 3-agent symmetry (`1,740,331` distinct states, `0`
+violations, `0` deadlocks). `make check` (`137` unit tests, smoke, `EXPERIMENTS.md` check,
+example, stress), `ruff`, and `mypy --strict` all pass.
+
+Next: tag `v0.3.5`, record its commit and source archive SHA-256 above, and push `main` and
+`v0.3.5`.
+
 ## 2026-12-10 17:18  Tag v0.3.4: unified TLA+ / TLC verification across all Table 1 baselines
 
 What: Annotated tag `v0.3.4` on `7e9a42f` (clean tree). Extends `formal/AgentConcurrency.tla`

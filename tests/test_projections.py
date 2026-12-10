@@ -8,7 +8,11 @@ import tempfile
 import unittest
 
 from bench.projection_eval import _changed_python_symbols
-from bench.unbarriered_live import _classify_claim, _parse_utc_iso, summarize_unbarriered
+from bench.unbarriered_live import (
+    _classify_claim,
+    _parse_utc_iso,
+    summarize_unbarriered,
+)
 from example import scenario as wl
 from rtxn import gc, notes
 from rtxn.coordinator import REACTIVE, Coordinator
@@ -36,6 +40,22 @@ class ProjectionUnitTests(unittest.TestCase):
             self.assertIn("USERS =", p0.slice_text)
             self.assertIn("def get_user", p0.slice_text)
 
+        # Canonical AST slice strips inline comments from observed slice_text
+        with_comment_a = (
+            'USERS = {123: "Ada"}\n\ndef get_user(id):\n    # speedup 2.1x\n    return USERS[id]\n'
+        )
+        with_comment_b = (
+            'USERS = {123: "Ada"}\n\ndef get_user(id):\n    # speedup 1.3x\n    return USERS[id]\n'
+        )
+        pca = evaluate_projection(with_comment_a, "py:get_user")
+        pcb = evaluate_projection(with_comment_b, "py:get_user")
+        self.assertIsNotNone(pca)
+        self.assertIsNotNone(pcb)
+        if pca is not None and pcb is not None:
+            self.assertNotIn("speedup", pca.slice_text)
+            self.assertEqual(pca.slice_text, pcb.slice_text)
+            self.assertEqual(pca.digest, pcb.digest)
+
         changed_global = 'USERS = {123: "Ada_v2"}\n\ndef get_user(id):\n    return USERS[id]\n'
         p2 = evaluate_projection(changed_global, "py:get_user")
         self.assertIsNotNone(p2)
@@ -61,6 +81,38 @@ class ProjectionUnitTests(unittest.TestCase):
             base + "\nclass Bad:\n    USERS.clear()\n",
             base + "\x00",
             "def broken(:\n",
+            "def get_user(x):\n    return x" + " + 1" * 400 + "\n",
+            base + "\nf_lam = lambda x=USERS.clear(): x\n",
+            base + "\nx_ann: USERS.clear() = 1\n",
+            base + "\ndef extra_ann(x: USERS.clear()) -> None:\n    pass\n",
+            "from __future__ import annotations\n" + base + "\n(x_ann): USERS.clear() = 1\n",
+            (
+                "class Plugin:\n    reg = []\n    def __init_subclass__(cls):\n"
+                "        cls.reg.append(cls)\n\n"
+                "class P1(Plugin):\n    pass\n\nclass P2(Plugin):\n    pass\n\n"
+                "def get_user():\n    return len(Plugin.reg)\n"
+            ),
+            (
+                "ROUTES = {}\ndef route(p):\n    def dec(fn):\n        ROUTES[p] = fn\n"
+                "        return fn\n    return dec\n\n"
+                "@route('/v1')\ndef ep():\n    return 1\n\n"
+                "def get_user():\n    return len(ROUTES)\n"
+            ),
+            "OTHER = (USERS := {123: 'Ada'})\n\ndef get_user(id):\n    return USERS[id]\n",
+            (
+                "USERS = {}\nclass C:\n    global USERS\n    USERS = {123: 'Ada'}\n\n"
+                "def get_user(id):\n    return USERS[id]\n"
+            ),
+            (
+                "def _init():\n    global USERS\n    USERS = {123: 'Ada'}\n\n"
+                "_ = _init()\n\ndef get_user(id):\n    return USERS[id]\n"
+            ),
+            (
+                "from .__future__ import annotations\n"
+                + base
+                + "\ndef extra(x: USERS.clear()) -> None:\n    pass\n"
+            ),
+            base + "\n_ = globals()['USERS'].clear()\n",
         ):
             self.assertIsNone(evaluate_projection(unsafe, "py:get_user"))
 

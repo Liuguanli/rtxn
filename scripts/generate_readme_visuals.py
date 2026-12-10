@@ -176,7 +176,7 @@ TEX_WALKTHROUGH = COMMON_PREAMBLE + r"""
   {Relational \stp2\\[-0.4pt]\normalfont\textcolor{black!55}{(logical SQL)}};
 
 \node[anchor=west, inner sep=0pt] at (2.72,-3.50) {\stp2 \textbf{Notify}: \code{delta} joins \code{read\_set} and \code{txn}};
-\node[anchor=west, inner sep=0pt] at (7.45,-3.50) {\stp1 \textbf{Record}: lock-free row inserts};
+\node[anchor=west, inner sep=0pt] at (7.45,-3.50) {\stp1 \textbf{Record}: non-blocking row inserts};
 \node[anchor=east, inner sep=0pt, text=black!65] at (17.20,-3.50) {\code{B1}: \code{ACTIVE}$\to$\code{REPAIR}, \code{note} (\code{AGENTS.md}): flagged};
 
 % 4 Relational Tables
@@ -266,10 +266,10 @@ TEX_WALKTHROUGH = COMMON_PREAMBLE + r"""
   \phantom{JOIN }AND \sqltok{cSky!25}{r.version} \textless\textgreater{} \sqltok{cBlue!20}{d.new}};
 \node[sqlcard, draw=cPurple!75] (sq3) at (8.04,-5.16) {%
   JOIN \sqlhdr{cPurple!90!black}{txn} t ON \sqltok{cPurple!22}{t.holder}=\sqltok{cPurple!22}{r.holder}\\[1.2pt]
-  WHERE \sqltok{cPurple!24}{t.state} IN (\textquotesingle ACTIVE\textquotesingle,\textquotesingle REPAIR\textquotesingle,\textquotesingle NOTE\textquotesingle)};
-\node[sqlcard, draw=cOrange!80!black] (sq4) at (12.82,-5.16) {%
+  WHERE \sqltok{cPurple!24}{t.state} IN (\textquotesingle ACTIVE\textquotesingle,\textquotesingle PAUSED\textquotesingle,\textquotesingle REPAIR\textquotesingle,\textquotesingle NOTE\textquotesingle)};
+\node[sqlcard, draw=cOrange!80!black] (sq4) at (13.38,-5.16) {%
   INSERT INTO \sqlhdr{cOrange!88!black}{notification}\\[1.2pt]
-  SELECT \sqltok{cPurple!20}{r.holder},\sqltok{cGreen!20}{r.object},\sqltok{cSky!25}{r.version},\sqltok{cBlue!20}{d.new},\sqltok{cOrange!22}{\textquotesingle S1\textquotesingle}};
+  SELECT DISTINCT \sqltok{cPurple!20}{r.holder},\sqltok{cGreen!20}{r.object},\sqltok{cSky!25}{r.version},\sqltok{cBlue!20}{d.new},\sqltok{cOrange!22}{\textquotesingle S1\textquotesingle}};
 
 \draw[cBlue!55, densely dotted, line width=0.55pt] (dl.south) -- (dl.south |- sq1.north);
 \draw[cSky!70!black, densely dotted, line width=0.55pt] (rs.south) -- (rs.south |- sq2.north);
@@ -339,7 +339,7 @@ TEX_COPILOT = COMMON_PREAMBLE + r"""
 \node[font=\ttfamily\fontsize{5.6}{6.2}\selectfont\bfseries, text=white] at (1.03,-2.54) {postToolUse};
 \node[anchor=east, font=\sffamily\fontsize{5.6}{6.2}\selectfont\bfseries, text=cOrange!75!black] at (5.14,-2.54) {63\,ms median (3,274 calls)};
 \node[anchor=north west, text width=4.86cm, font=\sffamily\fontsize{5.85}{6.8}\selectfont, text=black!82] at (0.24,-2.74)
-  {Records read blobs, search matches, and tentative worktree edits lock-free; appends pending \code{notification} diffs directly to the tool output.};
+  {Records read blobs, search matches, and tentative worktree edits without blocking peers; appends pending \code{notification} diffs directly to tool output.};
 
 % Hook Card 3: agentStop
 \fill[white, draw=cGreen!80!black, line width=0.5pt, rounded corners=2pt] (0.16,-3.72) rectangle (5.24,-5.04);
@@ -452,13 +452,13 @@ TEX_COPILOT = COMMON_PREAMBLE + r"""
   ymajorgrids, grid style={black!10},
   legend columns=4, legend style={at={(0.48,1.02)}, anchor=south, font=\sffamily\fontsize{5.2}{5.7}\selectfont, draw=none, fill=none, inner sep=0pt, column sep=2.5pt},
 ]
-  \addplot[cVerm, mark=square*, mark size=1.1pt, line width=0.85pt] coordinates {(2,1.16) (3,1.21) (4,1.19) (6,1.14) (8,1.11)};
+  \addplot[cVerm, mark=square*, mark size=1.1pt, line width=0.85pt] coordinates {(2,1.16) (3,1.21) (4,1.21) (6,1.17) (8,1.11)};
   \addlegendentry{OCC}
   \addplot[black!65, densely dotted, line width=0.9pt] coordinates {(1.7,1.0) (8.3,1.0)};
   \addlegendentry{Serial}
-  \addplot[cPurple, densely dashed, mark=+, mark size=1.6pt, line width=0.85pt] coordinates {(2,0.94) (3,0.90) (4,0.87) (6,0.84) (8,0.82)};
+  \addplot[cPurple, densely dashed, mark=+, mark size=1.6pt, line width=0.85pt] coordinates {(2,0.94) (3,0.91) (4,0.88) (6,0.83) (8,0.82)};
   \addlegendentry{MQ}
-  \addplot[cBlue, mark=*, mark size=1.25pt, line width=1.1pt] coordinates {(2,0.83) (3,0.77) (4,0.72) (6,0.66) (8,0.62)};
+  \addplot[cBlue, mark=*, mark size=1.25pt, line width=1.1pt] coordinates {(2,0.83) (3,0.74) (4,0.70) (6,0.65) (8,0.62)};
   \addlegendentry{\textbf{\textsc{rtxn}}}
 \end{axis}
 \end{tikzpicture}

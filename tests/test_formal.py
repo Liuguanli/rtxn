@@ -72,7 +72,7 @@ class TestFormalVerification(unittest.TestCase):
         ca_ord = check.explore_reference_model(mode="coagent_wt", check_conflict=False)
         self.assertEqual(ca_ord.violated_invariant, "CommitConsistency")
 
-        # OCC & CTR: pass Snapshot/Commit/Conflict safety (matching TLC 32533 / 32965 states), fail InFlightNotification
+        # OCC & CTR: pass Snapshot/Commit/Conflict safety, fail InFlightNotification
         occ_ok = check.explore_reference_model(mode="occ", max_commits=3)
         self.assertIsNone(occ_ok.violated_invariant)
         self.assertEqual(occ_ok.distinct_states, 32533)
@@ -81,9 +81,41 @@ class TestFormalVerification(unittest.TestCase):
 
         ctr_ok = check.explore_reference_model(mode="ctr", max_commits=3)
         self.assertIsNone(ctr_ok.violated_invariant)
-        self.assertEqual(ctr_ok.distinct_states, 32965)
+        self.assertEqual(ctr_ok.distinct_states, 33829)
         ctr_nf = check.explore_reference_model(mode="ctr", check_inflight_notify=True)
         self.assertEqual(ctr_nf.violated_invariant, "InFlightNotification")
+
+        # Merge queue with covering test gate passes CommitConsistency
+        mq_tested = check.explore_reference_model(
+            mode="mq", check_conflict=False, test_covers_stale_dep=True
+        )
+        self.assertIsNone(mq_tested.violated_invariant)
+        self.assertEqual(mq_tested.distinct_states, 15685)
+
+        # Unconditional C1 guarantee holds even when C2 agents ignore refresh diffs (R5b)
+        c1_uncond = check.explore_reference_model(
+            mode="rtxn",
+            max_commits=3,
+            enable_crash=True,
+            check_c1_only=True,
+            check_conflict=False,
+            check_inflight_notify=True,
+            allow_unreread_semantic_drift=True,
+        )
+        self.assertIsNone(c1_uncond.violated_invariant)
+        self.assertEqual(c1_uncond.distinct_states, 51973)
+
+        # C2 with covering test gate also passes full CommitConsistency across R5b
+        c2_tested = check.explore_reference_model(
+            mode="rtxn",
+            max_commits=3,
+            enable_crash=True,
+            check_inflight_notify=True,
+            allow_unreread_semantic_drift=True,
+            test_covers_stale_dep=True,
+        )
+        self.assertIsNone(c2_tested.violated_invariant)
+        self.assertEqual(c2_tested.distinct_states, 51433)
 
         # 2PC ablation without pre-CAS intent row: loses post-CAS notifications on crash
         no_int = check.explore_reference_model(
@@ -103,7 +135,7 @@ class TestFormalVerification(unittest.TestCase):
             check_inflight_notify=True,
         )
         self.assertIsNone(rtxn_res.violated_invariant)
-        self.assertEqual(rtxn_res.distinct_states, 49255)
+        self.assertEqual(rtxn_res.distinct_states, 50461)
 
     def test_scope_boundary_unreread_semantic_drift(self) -> None:
         """Skipping re-read while keeping old context violates CommitConsistency."""
@@ -168,13 +200,16 @@ class TestFormalVerification(unittest.TestCase):
             outcomes = check.run_tlc_suite(
                 quick=True, download_jar=False, out_csv=csv_path
             )
-            self.assertEqual(len(outcomes), 14)
+            self.assertEqual(len(outcomes), 18)
             by_name = {o.config: o for o in outcomes}
             self.assertEqual(
                 by_name["baseline-git-commit"].violated_invariant, "CommitConsistency"
             )
             self.assertEqual(
                 by_name["baseline-mq-commit"].violated_invariant, "CommitConsistency"
+            )
+            self.assertEqual(
+                by_name["baseline-mq-tested-safety"].actual_verdict, "PASS"
             )
             self.assertEqual(
                 by_name["baseline-storm-snapshot"].violated_invariant,
@@ -208,11 +243,19 @@ class TestFormalVerification(unittest.TestCase):
                 by_name["ablation-rtxn-nointent"].violated_invariant,
                 "InFlightNotification",
             )
+            self.assertEqual(
+                by_name["proposed-rtxn-c1-unconditional"].actual_verdict, "PASS"
+            )
+            self.assertEqual(
+                by_name["scope-boundary-c2-untested"].violated_invariant,
+                "CommitConsistency",
+            )
+            self.assertEqual(by_name["proposed-rtxn-c2-tested"].actual_verdict, "PASS")
             self.assertEqual(by_name["proposed-rtxn-2a-crash"].actual_verdict, "PASS")
-            self.assertEqual(by_name["proposed-rtxn-2a-crash"].distinct_states, 49255)
+            self.assertEqual(by_name["proposed-rtxn-2a-crash"].distinct_states, 50461)
             with open(csv_path, encoding="utf-8") as handle:
                 rows = list(csv.DictReader(handle))
-            self.assertEqual(len(rows), 14)
+            self.assertEqual(len(rows), 18)
         leaked = [
             name
             for name in os.listdir(check.FORMAL_DIR)
