@@ -14,19 +14,20 @@ Next:     follow-up or open question
 
 ## 2026-12-11 13:08  Tag v0.3.6: ABA notify re-arming, C1/C2 DB tier, relational note_deps, 6.27M TLA+, and 48 equal-gate live runs
 
-What: Annotated tag `v0.3.6` on `b5822cc` (clean tree). Adds `ABA` notification re-arming,
+What: Annotated tag `v0.3.6` on `d238479` (clean tree). Adds `ABA` notification re-arming,
 `txn.refreshed` (`C1` vs. `C2` database tier), immutable `write_set.note_deps` snapshots,
 20-config `TLA+`/`TLC` verification (`6,272,329` unconditional-`C1` and `5,671,474`
-gated-`C2` 3-agent states with 3-way write rebase), and 48 equal-gate live Copilot CLI runs
-(`105` sessions). Committed after the tag since a file cannot contain its own hash.
+gated-`C2` 3-agent states with 3-way write rebase, pinned to immutable `TLA+ v1.7.4`), and
+48 equal-gate live Copilot CLI runs (`105` sessions). Committed after the tag since a file
+cannot contain its own hash.
 
 Why: `ARTIFACT.md` and `EXPERIMENTS.md` report `v0.3.6` as the PVLDB Vision artifact release.
 
-Result: commit `b5822cc5db0f47a54d4c9e2d7fce699402f0c659`, tree
-`762163e8477ce48acac1d2506ca8bb763fab8c49`, tag object
-`13a391f7af1c1b1292a1aa5d4edfa24d7bd32af2`. Source archive:
+Result: commit `d238479b04e033d5719a56c1770044bd5768b919`, tree
+`c45ca1530174813dd2a507e6a672d68e4e79ef8c`, tag object
+`1c630ee6c398bcc7419f8dbd024262e42a0d8c1a`. Source archive:
 `git archive --format=tar --prefix=rtxn-v0.3.6/ v0.3.6 | shasum -a 256` gives
-`c6c5c25c2253779af2ec720ae82c207206f0f564e1327981b8ed8e2bbc87552b` (197,294,080 bytes,
+`b744d9d1e99dbffd6367d9f693de9586e966a187996338cac29398bf01034633` (197,294,080 bytes,
 Git 2.54.0). `make check` (`137` unit tests), `make check-pg` (PostgreSQL 18), `make verify`,
 `ruff`, and `mypy` pass.
 
