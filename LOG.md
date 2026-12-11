@@ -12,6 +12,29 @@ Result:   numbers and verdict; links to logs/runs/... and the report
 Next:     follow-up or open question
 ```
 
+## 2026-12-11 17:15  Tag v0.3.7: Hermetic 48-run equal-gate rerun (108 sessions, 0 leaks), projection ABA re-arming, and 6.66M TLA+ Q1b parity
+
+What: Annotated tag `v0.3.7` on `4b422ad` (clean tree). Isolates Copilot CLI subprocesses
+via per-session `COPILOT_HOME` and `RTXN_HOME` (`0` host-hook leaks across all 48
+equal-gate runs, `108` sessions with `12/12` `OCC` cold restarts, `444` sessions across
+`228` main runs), gates `stale_notes` warnings on `REACTIVE` mode, fixes projection `ABA`
+re-arming while preserving `FULL == DELTA` equivalence and post-refresh note `cause`
+attribution, and downgrades `txn.refreshed` (`0 -> 1`, `C2`) on diff delivery (`Q1b`) in
+both Python and `TLA+`/`TLC` (`6,663,469` unconditional-`C1` and `6,032,551` gated-`C2`
+3-agent states). Committed after the tag since a file cannot contain its own hash.
+
+Why: `ARTIFACT.md` and `EXPERIMENTS.md` report `v0.3.7` as the PVLDB Vision artifact release.
+
+Result: commit `4b422adb20cc7a697bf8441752ab71966bfa9c2c`, tree
+`aecda21186246d1a0cfdbd66d789f10e2265fa90`, tag object
+`bf840d518aa0c243efe3f83407a2adfb5351f96f`. Source archive:
+`git archive --format=tar --prefix=rtxn-v0.3.7/ v0.3.7 | shasum -a 256` gives
+`7603ced4d9e8f7b63902b3f09fd1e27a9ce221e1f252b66119d67eea6eadc571` (197,355,520 bytes,
+Git 2.54.0). `make check` (`137` unit tests), `make check-pg` (PostgreSQL 18), `make verify`,
+`ruff`, and `mypy` pass.
+
+Next: push `main` and `v0.3.7` to `origin`.
+
 ## 2026-12-11 17:10  Hermetic equal-gate rerun (108 sessions, 0 leaks), projection ABA re-arming, and Q1b diff-delivery C1->C2 downgrade (Copilot, assisting the author)
 
 What: Updates `bench/{equal_gate_live,unbarriered_live}.py`,
