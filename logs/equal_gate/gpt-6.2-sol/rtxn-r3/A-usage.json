@@ -1,0 +1,143 @@
+{
+  "totalPremiumRequestCost": 1,
+  "totalUserRequests": 1,
+  "totalNanoAiu": 6644520000,
+  "aiCreditsStatus": "complete",
+  "tokenDetails": {
+    "input": {
+      "tokenCount": 22525
+    },
+    "cache_read": {
+      "tokenCount": 15577
+    },
+    "cache_write": {
+      "tokenCount": 3091
+    },
+    "output": {
+      "tokenCount": 1211
+    }
+  },
+  "totalApiDurationMs": 22053,
+  "sessionStartTime": "2026-12-11T00:17:29.916Z",
+  "codeChanges": {
+    "linesAdded": 18,
+    "linesRemoved": 3,
+    "filesModifiedCount": 3,
+    "filesModified": [
+      "/private/var/folders/j6/wh_dctws57j7wr1snhxl4_0m0000gp/T/eqgate-gpt-6.2-sol-rtxn-r3-1_trey1p/env/workspaces/A1/src/btree.py",
+      "/private/var/folders/j6/wh_dctws57j7wr1snhxl4_0m0000gp/T/eqgate-gpt-6.2-sol-rtxn-r3-1_trey1p/env/workspaces/A1/tests/test_btree.py",
+      "/private/var/folders/j6/wh_dctws57j7wr1snhxl4_0m0000gp/T/eqgate-gpt-6.2-sol-rtxn-r3-1_trey1p/env/workspaces/A1/paper/abstract.tex"
+    ]
+  },
+  "modelMetrics": {
+    "gpt-6.2-sol": {
+      "requests": {
+        "count": 5,
+        "cost": 1
+      },
+      "usage": {
+        "inputTokens": 41193,
+        "outputTokens": 1211,
+        "cacheReadTokens": 15577,
+        "cacheWriteTokens": 3091,
+        "reasoningTokens": 79
+      },
+      "cacheExpiresAt": "2026-12-11T00:47:55.604Z",
+      "totalNanoAiu": 6644520000,
+      "aiCreditsStatus": "complete",
+      "tokenDetails": {
+        "input": {
+          "tokenCount": 22525
+        },
+        "cache_read": {
+          "tokenCount": 15577
+        },
+        "cache_write": {
+          "tokenCount": 3091
+        },
+        "output": {
+          "tokenCount": 1211
+        }
+      }
+    }
+  },
+  "agentMetrics": {
+    "main": {
+      "totalApiDurationMs": 22053,
+      "totalNanoAiu": 6644520000,
+      "modelMetrics": {
+        "gpt-6.2-sol": {
+          "requests": {
+            "count": 5,
+            "cost": 1
+          },
+          "usage": {
+            "inputTokens": 41193,
+            "outputTokens": 1211,
+            "cacheReadTokens": 15577,
+            "cacheWriteTokens": 3091,
+            "reasoningTokens": 79
+          },
+          "totalNanoAiu": 6644520000,
+          "tokenDetails": {
+            "input": {
+              "tokenCount": 22525
+            },
+            "cache_read": {
+              "tokenCount": 15577
+            },
+            "cache_write": {
+              "tokenCount": 3091
+            },
+            "output": {
+              "tokenCount": 1211
+            }
+          }
+        }
+      }
+    }
+  },
+  "providerModelMetrics": [
+    {
+      "provider": {
+        "id": "copilot",
+        "label": "GitHub Copilot",
+        "kind": "copilot"
+      },
+      "modelId": "gpt-6.2-sol",
+      "metrics": {
+        "requests": {
+          "count": 5,
+          "cost": 1
+        },
+        "usage": {
+          "inputTokens": 41193,
+          "outputTokens": 1211,
+          "cacheReadTokens": 15577,
+          "cacheWriteTokens": 3091,
+          "reasoningTokens": 79
+        },
+        "totalNanoAiu": 6644520000,
+        "aiCreditsStatus": "complete",
+        "tokenDetails": {
+          "input": {
+            "tokenCount": 22525
+          },
+          "cache_read": {
+            "tokenCount": 15577
+          },
+          "cache_write": {
+            "tokenCount": 3091
+          },
+          "output": {
+            "tokenCount": 1211
+          }
+        }
+      },
+      "modelDisplayName": "GPT-6.2 Sol"
+    }
+  ],
+  "currentModel": "gpt-6.2-sol",
+  "lastCallInputTokens": 9350,
+  "lastCallOutputTokens": 157
+}

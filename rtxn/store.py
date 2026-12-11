@@ -20,20 +20,26 @@ CREATE TABLE IF NOT EXISTS txn(
   id TEXT PRIMARY KEY, agent TEXT NOT NULL, task TEXT NOT NULL,
   snapshot TEXT NOT NULL,
   state TEXT NOT NULL CHECK (state IN ('ACTIVE','PAUSED','REPAIR','COMMITTED','ABORTED','NOTE')),
-  workspace TEXT NOT NULL, commit_oid TEXT);
+  workspace TEXT NOT NULL, commit_oid TEXT,
+  refreshed INTEGER NOT NULL DEFAULT 0, step_seq INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE IF NOT EXISTS read_set(
   txn TEXT NOT NULL REFERENCES txn(id), path TEXT NOT NULL, blob TEXT NOT NULL,
+  obs_seq INTEGER NOT NULL DEFAULT 0, obs_blob TEXT,
   PRIMARY KEY (txn, path));
 CREATE TABLE IF NOT EXISTS predicate_read(
   txn TEXT NOT NULL REFERENCES txn(id), pattern TEXT NOT NULL, result TEXT NOT NULL,
+  obs_seq INTEGER NOT NULL DEFAULT 0, obs_result TEXT,
   PRIMARY KEY (txn, pattern));
 CREATE TABLE IF NOT EXISTS projection_read(
   txn TEXT NOT NULL REFERENCES txn(id), path TEXT NOT NULL, query TEXT NOT NULL,
   blob TEXT NOT NULL, digest TEXT NOT NULL,
+  obs_seq INTEGER NOT NULL DEFAULT 0, obs_blob TEXT,
   PRIMARY KEY (txn, path, query));
 CREATE TABLE IF NOT EXISTS write_set(
   txn TEXT NOT NULL REFERENCES txn(id), path TEXT NOT NULL,
   base_blob TEXT NOT NULL, new_blob TEXT NOT NULL, conflict INTEGER NOT NULL DEFAULT 0,
+  write_seq INTEGER NOT NULL DEFAULT 0, obs_seq INTEGER NOT NULL DEFAULT 0, obs_blob TEXT,
+  note_deps TEXT,
   PRIMARY KEY (txn, path));
 CREATE TABLE IF NOT EXISTS notification(
   id INTEGER PRIMARY KEY AUTOINCREMENT, txn TEXT NOT NULL REFERENCES txn(id),
@@ -55,6 +61,22 @@ CREATE INDEX IF NOT EXISTS write_set_path ON write_set(path);
 CREATE INDEX IF NOT EXISTS predicate_pattern ON predicate_read(pattern);
 CREATE INDEX IF NOT EXISTS txn_state ON txn(state);
 """
+
+
+EXTRA_COLUMNS = (
+    ("txn", "refreshed", "INTEGER NOT NULL DEFAULT 0"),
+    ("txn", "step_seq", "INTEGER NOT NULL DEFAULT 0"),
+    ("read_set", "obs_seq", "INTEGER NOT NULL DEFAULT 0"),
+    ("read_set", "obs_blob", "TEXT"),
+    ("predicate_read", "obs_seq", "INTEGER NOT NULL DEFAULT 0"),
+    ("predicate_read", "obs_result", "TEXT"),
+    ("projection_read", "obs_seq", "INTEGER NOT NULL DEFAULT 0"),
+    ("projection_read", "obs_blob", "TEXT"),
+    ("write_set", "write_seq", "INTEGER NOT NULL DEFAULT 0"),
+    ("write_set", "obs_seq", "INTEGER NOT NULL DEFAULT 0"),
+    ("write_set", "obs_blob", "TEXT"),
+    ("write_set", "note_deps", "TEXT"),
+)
 
 
 class BaseStore:
@@ -98,6 +120,7 @@ class Store(BaseStore):
             self.conn.execute("PRAGMA foreign_keys=ON")
             self.conn.executescript(SCHEMA)
             self._ensure_paused_state()
+            self._ensure_columns()
         except BaseException:
             self.conn.close()
             raise
@@ -124,9 +147,13 @@ class Store(BaseStore):
                     "snapshot TEXT NOT NULL, "
                     "state TEXT NOT NULL CHECK "
                     "(state IN ('ACTIVE','PAUSED','REPAIR','COMMITTED','ABORTED','NOTE')), "
-                    "workspace TEXT NOT NULL, commit_oid TEXT)"
+                    "workspace TEXT NOT NULL, commit_oid TEXT, "
+                    "refreshed INTEGER NOT NULL DEFAULT 0, step_seq INTEGER NOT NULL DEFAULT 0)"
                 )
-                self.conn.execute("INSERT INTO txn_v2 SELECT * FROM txn")
+                self.conn.execute(
+                    "INSERT INTO txn_v2(id, agent, task, snapshot, state, workspace, commit_oid) "
+                    "SELECT id, agent, task, snapshot, state, workspace, commit_oid FROM txn"
+                )
                 self.conn.execute("DROP TABLE txn")
                 self.conn.execute("ALTER TABLE txn_v2 RENAME TO txn")
                 self.conn.execute("CREATE INDEX IF NOT EXISTS txn_state ON txn(state)")
@@ -137,6 +164,16 @@ class Store(BaseStore):
                 raise
         finally:
             self.conn.execute("PRAGMA foreign_keys=ON")
+
+    def _ensure_columns(self) -> None:
+        with self.tx() as conn:
+            for tbl, col, spec in EXTRA_COLUMNS:
+                cols = {
+                    str(r["name"])
+                    for r in conn.execute(f"PRAGMA table_info({tbl})").fetchall()
+                }
+                if col not in cols:
+                    conn.execute(f"ALTER TABLE {tbl} ADD COLUMN {col} {spec}")
 
     @contextmanager
     def tx(self) -> Iterator[sqlite3.Connection]:

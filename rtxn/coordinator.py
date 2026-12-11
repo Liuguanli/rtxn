@@ -163,7 +163,17 @@ class Coordinator:
             for other in env.tracker.affected(c, row["old_oid"], new):
                 if not is_note_id(other) and self.mode != REACTIVE:
                     continue
-                fresh = env.tracker.notify(c, other, new, env.tracker.stale(c, other, new))
+                stale_deps = env.tracker.stale(c, other, new)
+                live_keys = {(d.kind, d.target, d.new_value) for d in stale_deps}
+                for n_id, n_kind, n_tgt, n_new, n_deliv in c.execute(
+                    "SELECT id, kind, target, new_value, delivered FROM notification WHERE txn=?",
+                    (other,),
+                ).fetchall():
+                    if (str(n_kind), str(n_tgt), str(n_new)) not in live_keys and (
+                        is_note_id(other) or int(n_deliv) == 1
+                    ):
+                        c.execute("DELETE FROM notification WHERE id=?", (n_id,))
+                fresh = env.tracker.notify(c, other, new, stale_deps)
                 if fresh:
                     if not is_note_id(other):
                         c.execute("UPDATE txn SET state='REPAIR' WHERE id=?", (other,))

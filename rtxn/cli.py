@@ -292,8 +292,9 @@ def _queue_file_notifications(
         other, seen, st = str(row["txn"]), str(row["blob"]), str(row["state"])
         seen_holders.add(other)
         conn.execute(
-            "DELETE FROM notification WHERE txn=? AND kind='file' AND target=? AND delivered=0",
-            (other, path),
+            "DELETE FROM notification WHERE txn=? AND kind='file' AND target=? "
+            "AND (delivered=0 OR new_value=?)",
+            (other, path, new_blob),
         )
         conn.execute(
             "INSERT INTO notification(txn, cause, kind, target, old_value, new_value) "
@@ -330,8 +331,9 @@ def _queue_file_notifications(
             seen_holders.add(other)
             seen_blob, st = str(prow["blob"]), str(prow["state"])
             conn.execute(
-                "DELETE FROM notification WHERE txn=? AND kind='file' AND target=? AND delivered=0",
-                (other, path),
+                "DELETE FROM notification WHERE txn=? AND kind='file' AND target=? "
+                "AND (delivered=0 OR new_value=?)",
+                (other, path, new_blob),
             )
             conn.execute(
                 "INSERT INTO notification(txn, cause, kind, target, old_value, new_value) "
@@ -341,6 +343,31 @@ def _queue_file_notifications(
             if st == "ACTIVE":
                 conn.execute("UPDATE txn SET state='REPAIR' WHERE id=?", (other,))
             notified.append(f"{other}[{path}]")
+
+    # Clear obsolete undelivered file notifications on holders whose recorded view matches new_blob
+    pend_rows = conn.execute(
+        "SELECT DISTINCT n.txn, t.state FROM notification n JOIN txn t ON t.id = n.txn "
+        "WHERE n.kind='file' AND n.target=? AND n.delivered=0 "
+        "AND t.state IN ('ACTIVE','REPAIR','PAUSED','NOTE')",
+        (path,),
+    ).fetchall()
+    for p_txn_r, p_st_r in pend_rows:
+        p_txn, p_st = str(p_txn_r), str(p_st_r)
+        if p_txn in seen_holders or p_txn == actor_txn:
+            continue
+        conn.execute(
+            "DELETE FROM notification WHERE txn=? AND kind='file' AND target=? AND delivered=0",
+            (p_txn, path),
+        )
+        if p_st == "REPAIR":
+            rem = int(
+                conn.execute(
+                    "SELECT COUNT(*) FROM notification WHERE txn=? AND delivered=0",
+                    (p_txn,),
+                ).fetchone()[0]
+            )
+            if rem == 0:
+                conn.execute("UPDATE txn SET state='ACTIVE' WHERE id=?", (p_txn,))
     return notified
 
 
@@ -372,7 +399,10 @@ def _deliver_notifications(
         for row in rows:
             target = str(row["target"])
             _saw(conn, txn_id, target, current_blobs.get(target, str(row["new_value"])))
-        conn.execute("UPDATE txn SET state='ACTIVE' WHERE id=? AND state='REPAIR'", (txn_id,))
+        conn.execute(
+            "UPDATE txn SET state='ACTIVE', refreshed=refreshed+1 WHERE id=?",
+            (txn_id,),
+        )
         conn.execute(
             "INSERT INTO event_log(agent, txn, kind, detail) VALUES (?,?,?,?)",
             (
@@ -1197,7 +1227,7 @@ def inspect_status(target: TargetEnv) -> dict[str, Any]:
 
         live_marks = ",".join("?" * len(LIVE_STATES))
         sess_rows = conn.execute(
-            f"SELECT id, agent, task, state, snapshot FROM txn "
+            f"SELECT id, agent, task, state, snapshot, refreshed FROM txn "
             f"WHERE state IN ({live_marks}) ORDER BY id",
             LIVE_STATES,
         ).fetchall()
@@ -1205,6 +1235,7 @@ def inspect_status(target: TargetEnv) -> dict[str, Any]:
         for r in sess_rows:
             tid = str(r["id"])
             rds, wrs = reads_map.get(tid, []), writes_map.get(tid, [])
+            ref_cnt = int(r["refreshed"])
             sessions.append(
                 {
                     "id": tid,
@@ -1212,6 +1243,8 @@ def inspect_status(target: TargetEnv) -> dict[str, Any]:
                     "task": str(r["task"]),
                     "state": str(r["state"]),
                     "snapshot": str(r["snapshot"])[:12],
+                    "refreshed": ref_cnt,
+                    "tier": "C1" if ref_cnt == 0 else "C2",
                     "reads": len(rds),
                     "writes": len(wrs),
                     "pending_notifications": undeliv_map.get(tid, 0),

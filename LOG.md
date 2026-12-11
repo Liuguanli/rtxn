@@ -12,6 +12,33 @@ Result:   numbers and verdict; links to logs/runs/... and the report
 Next:     follow-up or open question
 ```
 
+## 2026-12-11 13:05  ABA notification re-arming, C1/C2 DB tier, relational note snapshots, 20-config TLA+ parity, and 48 equal-gate live runs (Copilot, assisting the author)
+
+What: Updates `rtxn/{store,pgstore,deps,coordinator,gateway,notes,cli}.py`,
+`formal/AgentConcurrency.tla` + `formal/*.cfg` (20 `TLC` configurations) + `formal/check.py`,
+`bench/equal_gate_live.py` (`logs/equal_gate/`, `results/equal_gate_*.csv`),
+`bench/unbarriered_live.py`, `scripts/compare_results.py`, `Makefile`, `README.md`,
+`formal/README.md`, `ARTIFACT.md`, `EXPERIMENTS.md`, and `tests/test_{notes,formal,cli}.py`.
+
+Why: Resolves `r0 -> r1 -> r0 -> r1` (`ABA`) notification re-arming, records `txn.refreshed`
+(`0` = `C1`, `>= 1` = `C2`), replaces `event_log` string parsing in `rtxn/notes.py` with
+immutable `write_set.note_deps` snapshots captured at note-write time, aligns `TLA+`
+`RefreshSnapshot` (3-way write rebase + `write_set.conflict`) and `GateAdmits` (`Coordinator._attempt`
+parity) across 3-agent unconditional `C1` (`6,272,329` states) and gated `C1+C2` (`5,671,474`
+states), splits `eval_consistent_main` vs. `p2_note_flagged_main` in `unbarriered_live.py`,
+and runs 48 live 2-agent Copilot CLI runs (`105` sessions) across 4 models and 4 equal-gate
+methods (`mq`, `occ`, `ctr`, `rtxn`).
+
+Result: Under identical cross-file consistency gates (`0/12` stale in all four methods),
+`rtxn` cuts median consumer tokens by `29–35%` (`83.6k` vs. `118.2k` CTR, `119.5k` MQ,
+`127.6k` OCC), consumer credits by `15–26%` (`13.1` vs. `15.4`, `15.5`, `17.7`, winning on
+all 4 models), and active consumer time by `15–31%` (`60.0 s` vs. `70.7 s`, `70.8 s`,
+`86.6 s`). `make check` (`137` unit tests, smoke, `check-readme`, example, stress),
+`make check-pg` (`logs/runs/20261211T015509Z-check-pg.log`), and `make verify` all pass.
+
+Next: tag `v0.3.6`, record its commit and source archive SHA-256 above, and push `main` and
+`v0.3.6`.
+
 ## 2026-12-11 03:38  Tag v0.3.5: full code, TLA+, and Vision paper consistency release
 
 What: Annotated tag `v0.3.5` on `f3537f6` (clean tree). Aligns `formal/AgentConcurrency.tla`

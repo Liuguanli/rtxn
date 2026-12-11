@@ -73,7 +73,9 @@ class RtxnCliLifecycleTests(unittest.TestCase):
                 self.assertEqual(r_cnt, 1)
                 with self.assertRaises(sqlite3.IntegrityError):
                     with store.tx() as c:
-                        c.execute("INSERT INTO read_set VALUES ('NO_SUCH_TXN', 'x', 'b')")
+                        c.execute(
+                            "INSERT INTO read_set(txn, path, blob) VALUES ('NO_SUCH_TXN', 'x', 'b')"
+                        )
 
     def test_passive_out_of_band_rollback_detection(self) -> None:
         with tempfile.TemporaryDirectory() as repo:

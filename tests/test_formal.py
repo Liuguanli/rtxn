@@ -54,7 +54,7 @@ class TestFormalVerification(unittest.TestCase):
         mq = check.explore_reference_model(mode="mq", check_conflict=False)
         self.assertEqual(mq.violated_invariant, "CommitConsistency")
 
-        # STORM: shared workspace violates SnapshotConsistency; even ignoring that, no gate violates CommitConsistency
+        # STORM: shared workspace violates SnapshotConsistency and CommitConsistency
         storm_snap = check.explore_reference_model(mode="storm", check_conflict=False)
         self.assertEqual(storm_snap.violated_invariant, "SnapshotConsistency")
         storm_com = check.explore_reference_model(
@@ -66,7 +66,7 @@ class TestFormalVerification(unittest.TestCase):
         claim = check.explore_reference_model(mode="claim", check_conflict=False)
         self.assertEqual(claim.violated_invariant, "CommitConsistency")
 
-        # CoAgent: streaming violates SnapshotConsistency; gated launch-order violates P1 CommitConsistency
+        # CoAgent: streaming violates SnapshotConsistency; launch-order violates CommitConsistency
         ca_snap = check.explore_reference_model(mode="coagent", check_conflict=False)
         self.assertEqual(ca_snap.violated_invariant, "SnapshotConsistency")
         ca_ord = check.explore_reference_model(mode="coagent_wt", check_conflict=False)
@@ -81,7 +81,7 @@ class TestFormalVerification(unittest.TestCase):
 
         ctr_ok = check.explore_reference_model(mode="ctr", max_commits=3)
         self.assertIsNone(ctr_ok.violated_invariant)
-        self.assertEqual(ctr_ok.distinct_states, 33829)
+        self.assertEqual(ctr_ok.distinct_states, 43783)
         ctr_nf = check.explore_reference_model(mode="ctr", check_inflight_notify=True)
         self.assertEqual(ctr_nf.violated_invariant, "InFlightNotification")
 
@@ -103,7 +103,7 @@ class TestFormalVerification(unittest.TestCase):
             allow_unreread_semantic_drift=True,
         )
         self.assertIsNone(c1_uncond.violated_invariant)
-        self.assertEqual(c1_uncond.distinct_states, 51973)
+        self.assertEqual(c1_uncond.distinct_states, 74527)
 
         # C2 with covering test gate also passes full CommitConsistency across R5b
         c2_tested = check.explore_reference_model(
@@ -115,7 +115,7 @@ class TestFormalVerification(unittest.TestCase):
             test_covers_stale_dep=True,
         )
         self.assertIsNone(c2_tested.violated_invariant)
-        self.assertEqual(c2_tested.distinct_states, 51433)
+        self.assertEqual(c2_tested.distinct_states, 71557)
 
         # 2PC ablation without pre-CAS intent row: loses post-CAS notifications on crash
         no_int = check.explore_reference_model(
@@ -135,7 +135,7 @@ class TestFormalVerification(unittest.TestCase):
             check_inflight_notify=True,
         )
         self.assertIsNone(rtxn_res.violated_invariant)
-        self.assertEqual(rtxn_res.distinct_states, 50461)
+        self.assertEqual(rtxn_res.distinct_states, 62863)
 
     def test_scope_boundary_unreread_semantic_drift(self) -> None:
         """Skipping re-read while keeping old context violates CommitConsistency."""
@@ -252,7 +252,7 @@ class TestFormalVerification(unittest.TestCase):
             )
             self.assertEqual(by_name["proposed-rtxn-c2-tested"].actual_verdict, "PASS")
             self.assertEqual(by_name["proposed-rtxn-2a-crash"].actual_verdict, "PASS")
-            self.assertEqual(by_name["proposed-rtxn-2a-crash"].distinct_states, 50461)
+            self.assertEqual(by_name["proposed-rtxn-2a-crash"].distinct_states, 62863)
             with open(csv_path, encoding="utf-8") as handle:
                 rows = list(csv.DictReader(handle))
             self.assertEqual(len(rows), 18)

@@ -321,6 +321,18 @@ MODELS: tuple[ModelConfig, ...] = (
         workers="auto",
     ),
     ModelConfig(
+        name="proposed-rtxn-3a-c1-unconditional",
+        cfg_file="ProposedRtxn3AgentsC1.cfg",
+        mode="rtxn",
+        agents=3,
+        files=2,
+        max_commits=2,
+        crash_enabled=1,
+        expected_verdict="PASS",
+        expected_violation="none",
+        workers="auto",
+    ),
+    ModelConfig(
         name="proposed-rtxn-3a-crash",
         cfg_file="ProposedRtxn3Agents.cfg",
         mode="rtxn",
@@ -358,8 +370,8 @@ class AgentView:
     view_reads: tuple[int, ...] = (0, 0)
     read_set: tuple[int, ...] = (0, 0)
     write_base: tuple[int, ...] = (0, 0)
+    write_conflict: tuple[bool, ...] = (False, False)
     true_deps: tuple[int, ...] = (0, 0)
-    stale_edit: bool = False
     refreshed: bool = False
     has_refreshed: bool = False
     launch_rank: int = 0
@@ -394,11 +406,13 @@ class BfsResult:
 def initial_state(num_agents: int = 2, num_files: int = 2) -> ProtocolState:
     init_snap = tuple(1 for _ in range(num_files))
     zeros = tuple(0 for _ in range(num_files))
+    falses = tuple(False for _ in range(num_files))
     ag = AgentView(
         ws_snap=init_snap,
         view_reads=zeros,
         read_set=zeros,
         write_base=zeros,
+        write_conflict=falses,
         true_deps=zeros,
     )
     return ProtocolState(
@@ -416,6 +430,10 @@ def _set_tuple(items: tuple[int, ...], idx: int, val: int) -> tuple[int, ...]:
     return tuple(val if i == idx else x for i, x in enumerate(items))
 
 
+def _set_bool_tuple(items: tuple[bool, ...], idx: int, val: bool) -> tuple[bool, ...]:
+    return tuple(val if i == idx else x for i, x in enumerate(items))
+
+
 def _set_agent(
     agents: tuple[AgentView, ...], idx: int, updated: AgentView
 ) -> tuple[AgentView, ...]:
@@ -424,6 +442,10 @@ def _set_agent(
 
 def _has_writes(ag: AgentView) -> bool:
     return any(v != 0 for v in ag.write_base)
+
+
+def _has_write_conflict(ag: AgentView) -> bool:
+    return any(ag.write_conflict)
 
 
 def _write_bases_match(ag: AgentView, main_snap: tuple[int, ...]) -> bool:
@@ -466,24 +488,24 @@ def _gate_admits(
         return True
     if mode == "coagent_wt":
         return (
-            not ag.stale_edit
-            and _coagent_reads_match_order(st, ag)
+            _coagent_reads_match_order(st, ag)
             and _write_bases_match(ag, st.main_snap)
+            and not _has_write_conflict(ag)
         )
-    has_undelivered = any(a == idx for a, _ in st.notif_pending)
     return (
         st.intent_phase == "NONE"
         and not st.crashed
-        and not ag.stale_edit
-        and not has_undelivered
         and _read_set_matches(ag, st.main_snap)
         and _write_bases_match(ag, st.main_snap)
+        and not _has_write_conflict(ag)
     )
 
 
 def _has_ground_truth_stale(ag: AgentView, main_snap: tuple[int, ...]) -> bool:
-    for dep, wb, cur in zip(ag.true_deps, ag.write_base, main_snap):
-        if (dep != 0 and dep != cur) or (wb != 0 and wb != cur):
+    for dep, wb, wc, cur in zip(
+        ag.true_deps, ag.write_base, ag.write_conflict, main_snap
+    ):
+        if (dep != 0 and dep != cur) or (wb != 0 and wb != cur) or wc:
             return True
     return False
 
@@ -539,6 +561,7 @@ def _protocol_detects_conflict(
     f_idx: int,
     mode: str,
     test_covers_stale_dep: bool = False,
+    allow_unreread_semantic_drift: bool = False,
 ) -> bool:
     ag = st.agents[idx]
     cur = st.main_snap[f_idx]
@@ -555,15 +578,17 @@ def _protocol_detects_conflict(
     if mode == "coagent_wt":
         ord_stale = rs != 0 and rs != cur and st.writer_rank[f_idx] <= ag.launch_rank
         return (
-            ord_stale or (wb != 0 and wb != cur) or ag.stale_edit
+            ord_stale or (wb != 0 and wb != cur) or _has_write_conflict(ag)
         ) and not _gate_admits(st, idx, mode, test_covers_stale_dep)
+    if not allow_unreread_semantic_drift and ag.refreshed:
+        return True
     test_caught = test_covers_stale_dep and not _passes_test_gate(
         st, idx, mode, test_covers_stale_dep
     )
     return (
         (rs != 0 and rs != cur)
         or (wb != 0 and wb != cur)
-        or ag.stale_edit
+        or _has_write_conflict(ag)
         or test_caught
     ) and (not _gate_admits(st, idx, mode, test_covers_stale_dep))
 
@@ -577,6 +602,7 @@ def check_invariants(
     check_conflict: bool = True,
     check_inflight_notify: bool = False,
     test_covers_stale_dep: bool = False,
+    allow_unreread_semantic_drift: bool = False,
 ) -> str | None:
     _validate_mode(mode)
     if check_snapshot:
@@ -601,7 +627,12 @@ def check_invariants(
                 td = ag.true_deps[f_idx]
                 if ((vr != 0 and vr != cur) or (td != 0 and td != cur)) and (
                     not _protocol_detects_conflict(
-                        st, idx, f_idx, mode, test_covers_stale_dep
+                        st,
+                        idx,
+                        f_idx,
+                        mode,
+                        test_covers_stale_dep,
+                        allow_unreread_semantic_drift,
                     )
                 ):
                     return "ConflictDetection"
@@ -623,6 +654,13 @@ def check_invariants(
     return None
 
 
+def _subsets(indices: list[int]) -> list[frozenset[int]]:
+    res: list[frozenset[int]] = [frozenset()]
+    for item in indices:
+        res.extend(s | {item} for s in list(res))
+    return res
+
+
 def _agent_transitions(
     st: ProtocolState,
     idx: int,
@@ -635,6 +673,7 @@ def _agent_transitions(
     ag = st.agents[idx]
     num_files = len(st.main_snap)
     zeros = tuple(0 for _ in range(num_files))
+    falses = tuple(False for _ in range(num_files))
     dirty_ver = max_commits + 2
 
     if (
@@ -654,6 +693,7 @@ def _agent_transitions(
             view_reads=zeros,
             read_set=zeros,
             write_base=zeros,
+            write_conflict=falses,
             true_deps=zeros,
             launch_rank=rank,
         )
@@ -713,6 +753,7 @@ def _agent_transitions(
                     st.main_snap[f_idx] if mode in SHARED_MODES else ag.ws_snap[f_idx]
                 )
                 wb = _set_tuple(ag.write_base, f_idx, base_ver)
+                wc = _set_bool_tuple(ag.write_conflict, f_idx, False)
                 td = tuple(
                     vr if vr != 0 else old
                     for vr, old in zip(ag.view_reads, ag.true_deps)
@@ -722,7 +763,7 @@ def _agent_transitions(
                     if mode in SHARED_MODES
                     else st.shared_snap
                 )
-                upd = replace(ag, write_base=wb, true_deps=td)
+                upd = replace(ag, write_base=wb, write_conflict=wc, true_deps=td)
                 out.append(
                     (
                         f"WriteFile(A{idx + 1},F{f_idx + 1})",
@@ -734,7 +775,8 @@ def _agent_transitions(
                     )
                 )
 
-    if ag.state == "ACTIVE" and _has_writes(ag):
+    coop_ok = allow_unreread_semantic_drift or not ag.refreshed
+    if ag.state == "ACTIVE" and coop_ok and _has_writes(ag):
         test_ok = _passes_test_gate(st, idx, mode, test_covers_stale_dep)
         if mode in ("git", "mq", "claim"):
             can_val = test_ok and _write_bases_match(ag, st.main_snap)
@@ -743,16 +785,16 @@ def _agent_transitions(
         elif mode == "coagent_wt":
             can_val = (
                 test_ok
-                and not ag.stale_edit
                 and _coagent_reads_match_order(st, ag)
                 and _write_bases_match(ag, st.main_snap)
+                and not _has_write_conflict(ag)
             )
         else:
             can_val = (
                 test_ok
-                and not ag.stale_edit
                 and _read_set_matches(ag, st.main_snap)
                 and _write_bases_match(ag, st.main_snap)
+                and not _has_write_conflict(ag)
             )
         if can_val:
             upd = replace(ag, state="VALIDATED")
@@ -905,42 +947,52 @@ def _repair_transitions(
         and not st.crashed
         and ag.state == "REPAIR"
         and ag.ws_snap != st.main_snap
-        and _write_bases_match(ag, st.main_snap)
     ):
-        dep_changed = any(
-            td != 0 and td != cur for td, cur in zip(ag.true_deps, st.main_snap)
-        )
-        rebased = tuple(
+        stale_writes = [
+            f_i
+            for f_i, (wb, cur) in enumerate(zip(ag.write_base, st.main_snap))
+            if wb != 0 and wb != cur
+        ]
+        rebased_reads = tuple(
             cur if vr != 0 else 0 for vr, cur in zip(ag.view_reads, st.main_snap)
         )
-        upd = replace(
-            ag,
-            ws_snap=st.main_snap,
-            view_reads=rebased,
-            read_set=rebased,
-            stale_edit=ag.stale_edit or dep_changed,
-            refreshed=True,
-            has_refreshed=True,
+        rebased_bases = tuple(
+            cur if wb != 0 else 0 for wb, cur in zip(ag.write_base, st.main_snap)
         )
         np_clean = frozenset(item for item in st.notif_pending if item[0] != idx)
         ns_clean = frozenset(
             item for item in st.notified_since_refresh if item[0] != idx
         )
-        out.append(
-            (
-                f"RefreshSnapshot(A{idx + 1})",
-                replace(
-                    st,
-                    agents=_set_agent(st.agents, idx, upd),
-                    notif_pending=np_clean,
-                    notified_since_refresh=ns_clean,
-                ),
+        for c_set in _subsets(stale_writes):
+            wc_next = tuple(
+                old_c or (f_i in c_set) for f_i, old_c in enumerate(ag.write_conflict)
             )
-        )
+            upd = replace(
+                ag,
+                state="ACTIVE",
+                ws_snap=st.main_snap,
+                view_reads=rebased_reads,
+                read_set=rebased_reads,
+                write_base=rebased_bases,
+                write_conflict=wc_next,
+                refreshed=True,
+                has_refreshed=True,
+            )
+            out.append(
+                (
+                    f"RefreshSnapshot(A{idx + 1})",
+                    replace(
+                        st,
+                        agents=_set_agent(st.agents, idx, upd),
+                        notif_pending=np_clean,
+                        notified_since_refresh=ns_clean,
+                    ),
+                )
+            )
 
     if (
         mode in REPAIR_MODES
-        and ag.state == "REPAIR"
+        and ag.state == "ACTIVE"
         and ag.refreshed
         and _has_writes(ag)
     ):
@@ -950,12 +1002,16 @@ def _repair_transitions(
         )
         wb_ok = all(wb == 0 or wb == ws for wb, ws in zip(ag.write_base, ag.ws_snap))
         if reread_ok and wb_ok:
+            td_next = tuple(
+                vr if vr != 0 else (ws if td != 0 else 0)
+                for vr, td, ws in zip(ag.view_reads, ag.true_deps, ag.ws_snap)
+            )
+            falses = tuple(False for _ in range(num_files))
             upd = replace(
                 ag,
-                true_deps=ag.view_reads,
-                stale_edit=False,
+                true_deps=td_next,
+                write_conflict=falses,
                 refreshed=False,
-                state="ACTIVE",
             )
             out.append(
                 (
@@ -963,27 +1019,24 @@ def _repair_transitions(
                     replace(st, agents=_set_agent(st.agents, idx, upd)),
                 )
             )
-        if allow_unreread_semantic_drift:
-            upd_ig = replace(ag, stale_edit=False, refreshed=False, state="ACTIVE")
-            out.append(
-                (
-                    f"IgnoreDiffInC2(A{idx + 1})",
-                    replace(st, agents=_set_agent(st.agents, idx, upd_ig)),
-                )
-            )
 
     if (
         mode in (TWOPC_MODES | {"coagent_wt"})
         and st.intent_phase == "NONE"
         and not st.crashed
-        and ag.state == "REPAIR"
+        and (
+            ag.state == "REPAIR"
+            or (ag.state == "ACTIVE" and (ag.refreshed or _has_write_conflict(ag)))
+        )
     ):
+        falses = tuple(False for _ in range(num_files))
         upd = AgentView(
             state="ACTIVE",
             ws_snap=st.main_snap,
             view_reads=zeros,
             read_set=zeros,
             write_base=zeros,
+            write_conflict=falses,
             true_deps=zeros,
             has_refreshed=False,
             launch_rank=ag.launch_rank,
@@ -1188,6 +1241,7 @@ def explore_reference_model(
         check_conflict=check_conflict,
         check_inflight_notify=check_inflight_notify,
         test_covers_stale_dep=test_covers_stale_dep,
+        allow_unreread_semantic_drift=allow_unreread_semantic_drift,
     )
     if first_err is not None:
         return BfsResult(distinct_states=1, violated_invariant=first_err, trace=())
@@ -1236,6 +1290,7 @@ def explore_reference_model(
                 check_conflict=check_conflict,
                 check_inflight_notify=check_inflight_notify,
                 test_covers_stale_dep=test_covers_stale_dep,
+                allow_unreread_semantic_drift=allow_unreread_semantic_drift,
             )
             if err is not None:
                 return BfsResult(
@@ -1442,7 +1497,7 @@ def run_tlc_suite(
             f"Missing {DEFAULT_JAR}; pass download_jar=True or set TLA2TOOLS_JAR"
         )
 
-    selected = MODELS[:-1] if quick else MODELS
+    selected = [m for m in MODELS if m.agents < 3] if quick else list(MODELS)
     outcomes = [run_tlc_config(java_exe, jar_path, cfg) for cfg in selected]
 
     if out_csv:

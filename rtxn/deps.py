@@ -307,6 +307,17 @@ class DependencyTracker:
         """Queue one notification per newly stale dependency; returns the new ones."""
         fresh = []
         for dep in deps:
+            latest = conn.execute(
+                "SELECT new_value FROM notification WHERE txn=? AND kind=? AND target=? "
+                "ORDER BY id DESC LIMIT 1",
+                (txn, dep.kind, dep.target),
+            ).fetchone()
+            if latest is not None and str(latest[0]) != dep.new_value:
+                conn.execute(
+                    "DELETE FROM notification WHERE txn=? AND kind=? AND target=? "
+                    "AND new_value=? AND delivered=1",
+                    (txn, dep.kind, dep.target, dep.new_value),
+                )
             cur = conn.execute(
                 "INSERT INTO notification(txn, cause, kind, target, old_value, new_value) "
                 "VALUES (?,?,?,?,?,?) ON CONFLICT DO NOTHING",

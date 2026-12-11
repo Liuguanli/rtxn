@@ -135,6 +135,8 @@ class UnbarrieredSummaryRow(TypedDict):
     serial_a_first_runs: int
     inflight_stale_published: int
     unflagged_stale_main: int
+    eval_consistent_main: int
+    p2_note_flagged_main: int
     consistent_or_flagged_main: int
     total_credits_median: float
     wall_s_median: float
@@ -525,6 +527,13 @@ def _run_one_unbarriered(model_id: str, cell: str, rep: int, force: bool = False
             and (eval_state == "stale" or note_state == "stale")
             and note_flagged == 0
         )
+        eval_consistent = int(
+            a_updated_csv == 1
+            and b_wrote_eval == 1
+            and abs_state == "fresh"
+            and eval_state == "fresh"
+        )
+        p2_note_flagged = int(schedule_class == "P2_b_first" and note_flagged == 1)
         consistent_or_flagged = int(
             a_updated_csv == 1
             and b_wrote_eval == 1
@@ -554,6 +563,8 @@ def _run_one_unbarriered(model_id: str, cell: str, rep: int, force: bool = False
             "note_flagged": note_flagged,
             "inflight_stale_published": inflight_stale,
             "unflagged_stale_main": unflagged_stale,
+            "eval_consistent_main": eval_consistent,
+            "p2_note_flagged_main": p2_note_flagged,
             "consistent_or_flagged_main": consistent_or_flagged,
             "a_credits": round(float(a_use["credits"]), 3),
             "b_credits": round(float(b_use["credits"]), 3),
@@ -567,12 +578,30 @@ def _run_one_unbarriered(model_id: str, cell: str, rep: int, force: bool = False
         shutil.rmtree(work, ignore_errors=True)
 
 
+def _derive_split_flags(r: Mapping[str, Any]) -> Tuple[int, int]:
+    if "eval_consistent_main" in r and "p2_note_flagged_main" in r:
+        return int(r["eval_consistent_main"]), int(r["p2_note_flagged_main"])
+    fallback_ev = "fresh" if int(r.get("consistent_or_flagged_main", 0)) else "stale"
+    eval_ok = int(
+        int(r.get("a_updated_csv", 1)) == 1
+        and int(r.get("b_wrote_eval", 1)) == 1
+        and str(r.get("abs_state", "fresh")) == "fresh"
+        and str(r.get("eval_state", fallback_ev)) == "fresh"
+    )
+    p2_flag = int(
+        str(r.get("schedule_class", "")) == "P2_b_first"
+        and int(r.get("note_flagged", 0)) == 1
+    )
+    return eval_ok, p2_flag
+
+
 def summarize_unbarriered(rows: Sequence[Mapping[str, Any]]) -> List[UnbarrieredSummaryRow]:
     out: List[UnbarrieredSummaryRow] = []
     for cell in CELLS:
         sub = [r for r in rows if r["cell"] == cell]
         if not sub:
             continue
+        split_pairs = [_derive_split_flags(r) for r in sub]
         out.append(
             {
                 "cell": cell,
@@ -584,6 +613,8 @@ def summarize_unbarriered(rows: Sequence[Mapping[str, Any]]) -> List[Unbarriered
                 ),
                 "inflight_stale_published": sum(int(r["inflight_stale_published"]) for r in sub),
                 "unflagged_stale_main": sum(int(r["unflagged_stale_main"]) for r in sub),
+                "eval_consistent_main": sum(ec for ec, _ in split_pairs),
+                "p2_note_flagged_main": sum(pf for _, pf in split_pairs),
                 "consistent_or_flagged_main": sum(
                     int(r["consistent_or_flagged_main"]) for r in sub
                 ),
@@ -607,6 +638,9 @@ def _load_recorded_unbarriered(logs_dir: str, model_id: str, cell: str, rep: int
                 raise FileNotFoundError(f"Missing recorded unbarriered evidence: {req}")
     with open(summary_path, encoding="utf-8") as handle:
         row = dict(json.load(handle))
+    ec, pf = _derive_split_flags(row)
+    row["eval_consistent_main"] = ec
+    row["p2_note_flagged_main"] = pf
     if cell == "rtxn":
         sched = str(row.get("schedule_class"))
         notified = int(row.get("b_notified", 0))
@@ -700,6 +734,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         "note_flagged",
         "inflight_stale_published",
         "unflagged_stale_main",
+        "eval_consistent_main",
+        "p2_note_flagged_main",
         "consistent_or_flagged_main",
         "a_credits",
         "b_credits",
@@ -719,6 +755,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             "serial_a_first_runs",
             "inflight_stale_published",
             "unflagged_stale_main",
+            "eval_consistent_main",
+            "p2_note_flagged_main",
             "consistent_or_flagged_main",
             "total_credits_median",
             "wall_s_median",

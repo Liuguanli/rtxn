@@ -407,6 +407,78 @@ class TestNotes(unittest.TestCase):
                 ),
                 [],
             )
+
+            # Explicit C1 (refreshed=0) vs C2 (refreshed>=1) database tier column on txn
+            c1_rows = env.store.conn.execute(
+                "SELECT id, refreshed FROM txn WHERE state='COMMITTED' ORDER BY id"
+            ).fetchall()
+            tiers = {str(r["id"]): int(r["refreshed"]) for r in c1_rows}
+            self.assertTrue(any(v == 0 for v in tiers.values()))
+            self.assertTrue(any(v >= 2 for v in tiers.values()))
+
+            # ABA repeated notification (r0 -> r1 [delivered] -> r0 [delivered] -> r1)
+            # must NOT be dropped for either an active session or a pinned NOTE holder!
+            aba_reader = Session(env, coord, "B")
+            aba_reader.begin("eval")
+            aba_reader.read("results.csv")
+            w1 = Session(env, coord, "A")
+            w1.begin("bump_btree")
+            w1.write("results.csv", "index,us_per_query\nbtree,77\nours,100\n")
+            self.assertEqual(w1.commit().status, "PUBLISHED")
+            self.assertEqual(len(aba_reader.refresh().deltas), 1)
+            self.assertEqual([n.path for n in notes.stale_notes(env)], ["GEMINI.md"])
+
+            w2 = Session(env, coord, "A")
+            w2.begin("bump_btree")
+            w2.write("results.csv", "index,us_per_query\nbtree,88\nours,100\n")
+            self.assertEqual(w2.commit().status, "PUBLISHED")
+            self.assertEqual(len(aba_reader.refresh().deltas), 1)
+            self.assertEqual(notes.stale_notes(env), [])
+
+            w3 = Session(env, coord, "A")
+            w3.begin("bump_btree")
+            w3.write("results.csv", "index,us_per_query\nbtree,77\nours,100\n")
+            self.assertEqual(w3.commit().status, "PUBLISHED")
+            self.assertEqual(aba_reader.pending(), 1)
+            self.assertEqual(len(aba_reader.refresh().deltas), 1)
+            flagged_aba = notes.stale_notes(env)
+            self.assertEqual([n.path for n in flagged_aba], ["GEMINI.md"])
+            aba_reader.abort()
+
+            # Second refresh() preserves write_set.conflict=1 until resolved by write/edit
+            conf_sess = Session(env, coord, "B")
+            conf_sess.begin("eval")
+            conf_sess.write("README.md", "# Line 1 from B\n\nBody\n")
+            cw1 = Session(env, coord, "A")
+            cw1.begin("edit_readme")
+            cw1.write("README.md", "# Line 1 from A1\n\nBody\n\nFooter v1\n")
+            self.assertEqual(cw1.commit().status, "PUBLISHED")
+            rep1 = conf_sess.refresh()
+            self.assertEqual(rep1.conflicts, ("README.md",))
+            cw2 = Session(env, coord, "A")
+            cw2.begin("edit_readme")
+            cw2.write("README.md", "# Line 1 from A1\n\nBody\n\nFooter v2\n")
+            self.assertEqual(cw2.commit().status, "PUBLISHED")
+            rep2 = conf_sess.refresh()
+            self.assertEqual(rep2.conflicts, ("README.md",))
+            self.assertEqual(conf_sess.commit().status, "CONFLICT")
+            conf_sess.abort()
+
+            # Refreshed C2 note write matching a recorded search("btree") must not self-flag
+            notes.remove_note(env, "GEMINI.md")
+            sc_b = Session(env, coord, "B")
+            sc_a = Session(env, coord, "A")
+            sc_b.begin("fix_note")
+            sc_a.begin("bump_btree")
+            sc_b.search("btree")
+            sc_a.write("results.csv", "index,us_per_query\nbtree,72\nours,100\n")
+            self.assertEqual(sc_a.commit().status, "PUBLISHED")
+            sc_b.refresh()
+            sc_b.search("btree")
+            sc_b.read("results.csv")
+            sc_b.write("GEMINI.md", "# Notes\n- btree is 72 us.\n")
+            self.assertEqual(sc_b.commit().status, "PUBLISHED")
+            self.assertEqual(notes.stale_notes(env), [])
         finally:
             env.store.close()
 

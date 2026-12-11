@@ -74,6 +74,8 @@ KEYS: Dict[str, Tuple[str, ...]] = {
     "projection_summary.csv": ("pair", "mode"),
     "unbarriered_runs.csv": ("model", "run"),
     "unbarriered_summary.csv": ("cell",),
+    "equal_gate_runs.csv": ("model", "run"),
+    "equal_gate_summary.csv": ("cell",),
     "formal_verification.csv": ("config",),
 }
 INFORMATIONAL = {"machine.csv"}
@@ -90,7 +92,7 @@ MEASURED = {
 }
 TIMING = re.compile(
     r"(^ms$|_ms$|_s$|^seconds$|_ms_median$|_s_median$"
-    r"|_credits$|_credits_median$|_tokens$|_tokens_median$|_premium_req$)"
+    r"|_credits$|_credits_median$|_tokens$|_tokens_median$|_premium_req$|^search_depth$)"
 )
 Row = Dict[str, str]
 
@@ -192,8 +194,10 @@ def report(expected_dir: str, actual_dir: str) -> Tuple[List[str], List[str]]:
         f"* expected: `{expected_dir}` ({machine_line(expected_dir)})",
         f"* actual: `{actual_dir}` ({machine_line(actual_dir)})",
         "",
-        "Counts must match exactly; timings are reported as actual/expected "
-        "(median, min–max) and do not fail the check.",
+        (
+            "Counts must match exactly; timings are reported as actual/expected "
+            "(median, min–max) and do not fail the check."
+        ),
         "",
         "| file | rows matched | exact cells | mismatches | timing ratio |",
         "|---|---:|---:|---:|---|",

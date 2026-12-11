@@ -1,0 +1,142 @@
+{
+  "totalPremiumRequestCost": 1,
+  "totalUserRequests": 1,
+  "totalNanoAiu": 48563040000,
+  "aiCreditsStatus": "complete",
+  "tokenDetails": {
+    "input": {
+      "tokenCount": 35039
+    },
+    "cache_read": {
+      "tokenCount": 124272
+    },
+    "cache_write": {
+      "tokenCount": 0
+    },
+    "output": {
+      "tokenCount": 16031
+    }
+  },
+  "totalApiDurationMs": 233359,
+  "sessionStartTime": "2026-12-11T00:03:00.564Z",
+  "codeChanges": {
+    "linesAdded": 12,
+    "linesRemoved": 6,
+    "filesModifiedCount": 3,
+    "filesModified": [
+      "/private/var/folders/j6/wh_dctws57j7wr1snhxl4_0m0000gp/T/eqgate-gemini-4-carbon-rtxn-r1-6an4rlp_/env/workspaces/B1/paper/eval.tex",
+      "/private/var/folders/j6/wh_dctws57j7wr1snhxl4_0m0000gp/T/eqgate-gemini-4-carbon-rtxn-r1-6an4rlp_/env/workspaces/B1/paper/discussion.tex",
+      "/private/var/folders/j6/wh_dctws57j7wr1snhxl4_0m0000gp/T/eqgate-gemini-4-carbon-rtxn-r1-6an4rlp_/env/workspaces/B1/AGENTS.md"
+    ]
+  },
+  "modelMetrics": {
+    "gemini-4-carbon": {
+      "requests": {
+        "count": 9,
+        "cost": 1
+      },
+      "usage": {
+        "inputTokens": 159311,
+        "outputTokens": 16031,
+        "cacheReadTokens": 124272,
+        "cacheWriteTokens": 0,
+        "reasoningTokens": 10849
+      },
+      "totalNanoAiu": 48563040000,
+      "aiCreditsStatus": "complete",
+      "tokenDetails": {
+        "input": {
+          "tokenCount": 35039
+        },
+        "cache_read": {
+          "tokenCount": 124272
+        },
+        "cache_write": {
+          "tokenCount": 0
+        },
+        "output": {
+          "tokenCount": 16031
+        }
+      }
+    }
+  },
+  "agentMetrics": {
+    "main": {
+      "totalApiDurationMs": 233359,
+      "totalNanoAiu": 48563040000,
+      "modelMetrics": {
+        "gemini-4-carbon": {
+          "requests": {
+            "count": 9,
+            "cost": 1
+          },
+          "usage": {
+            "inputTokens": 159311,
+            "outputTokens": 16031,
+            "cacheReadTokens": 124272,
+            "cacheWriteTokens": 0,
+            "reasoningTokens": 10849
+          },
+          "totalNanoAiu": 48563040000,
+          "tokenDetails": {
+            "input": {
+              "tokenCount": 35039
+            },
+            "cache_read": {
+              "tokenCount": 124272
+            },
+            "cache_write": {
+              "tokenCount": 0
+            },
+            "output": {
+              "tokenCount": 16031
+            }
+          }
+        }
+      }
+    }
+  },
+  "providerModelMetrics": [
+    {
+      "provider": {
+        "id": "copilot",
+        "label": "GitHub Copilot",
+        "kind": "copilot"
+      },
+      "modelId": "gemini-4-carbon",
+      "metrics": {
+        "requests": {
+          "count": 9,
+          "cost": 1
+        },
+        "usage": {
+          "inputTokens": 159311,
+          "outputTokens": 16031,
+          "cacheReadTokens": 124272,
+          "cacheWriteTokens": 0,
+          "reasoningTokens": 10849
+        },
+        "totalNanoAiu": 48563040000,
+        "aiCreditsStatus": "complete",
+        "tokenDetails": {
+          "input": {
+            "tokenCount": 35039
+          },
+          "cache_read": {
+            "tokenCount": 124272
+          },
+          "cache_write": {
+            "tokenCount": 0
+          },
+          "output": {
+            "tokenCount": 16031
+          }
+        }
+      },
+      "modelDisplayName": "Gemini 4 Carbon"
+    }
+  ],
+  "currentModel": "gemini-4-carbon",
+  "lastCallInputTokens": 26181,
+  "lastCallOutputTokens": 426
+}

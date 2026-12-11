@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import csv
 import io
+import json
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Dict, List, Optional, Set, Tuple
@@ -302,35 +303,6 @@ def remove_note(env: Environment, path: str) -> None:
         _delete_holder(conn, note_id(path))
 
 
-def _canonical_proj_query(raw_query: str) -> str:
-    kind, _, sel = raw_query.partition(":")
-    prefix = kind.strip().lower()
-    if prefix == "py":
-        syms = sorted({s.strip() for s in sel.split(",") if s.strip()})
-        return f"py:{','.join(syms)}"
-    if prefix == "csv":
-        body = sel.strip()
-        if "=" in body:
-            c_name, t_val = [part.strip() for part in body.split("=", 1)]
-            return f"csv:{c_name}={t_val}"
-        return f"csv:{body}"
-    return raw_query.strip()
-
-
-def _refresh_cutoff(
-    refresh_events: List[Tuple[int, Optional[int]]],
-    oid_to_idx: Dict[str, int],
-    cause_oid: str,
-    last_refresh: int,
-) -> int:
-    cause_idx = oid_to_idx.get(cause_oid)
-    if cause_idx is not None:
-        for seq_r, r_idx in refresh_events:
-            if r_idx is not None and r_idx >= cause_idx:
-                return seq_r
-    return last_refresh
-
-
 def _projection_unchanged(
     env: Environment, old_blob: str, new_blob: str, query: str
 ) -> bool:
@@ -348,22 +320,13 @@ def _projection_unchanged(
     return r_old is not None and r_new is not None and r_old.digest == r_new.digest
 
 
-def _post_obs_notif(
-    entries: Sequence[Tuple[str, str, int]], obs_seq: int
-) -> Optional[Tuple[str, str]]:
-    later = [(old_v, cause_v) for old_v, cause_v, c_seq in entries if c_seq > obs_seq]
-    if not later:
-        return None
-    return later[0][0], later[-1][1]
-
-
 def _filter_reread_before_note_write(
     conn: Any,
     env: Environment,
     pub_txn: str,
     new_oid: str,
     note_path: str,
-    written_paths: Set[str],
+    changed_paths: Set[str],
     read_paths: List[str],
     predicates: List[str],
     projections: List[Tuple[str, str]],
@@ -374,151 +337,101 @@ def _filter_reread_before_note_write(
     Dict[str, Tuple[str, str]],
     Dict[str, Tuple[str, str]],
 ]:
-    """Partition ``pub_txn``'s note dependencies across ``refresh()`` into fresh
-    dependencies and invalidated pre-refresh dependencies that were not reread."""
-    events = conn.execute(
-        "SELECT seq, kind, detail FROM event_log WHERE txn=? ORDER BY seq", (pub_txn,)
-    ).fetchall()
-    if not events:
+    """Relational partition of ``pub_txn``'s note dependencies using ``txn.refreshed``
+    and the immutable ``write_set.note_deps`` snapshot captured when ``note_path`` was written."""
+    txn_row = conn.execute("SELECT refreshed FROM txn WHERE id=?", (pub_txn,)).fetchone()
+    refreshed_count = int(txn_row["refreshed"]) if txn_row is not None else 0
+    w_row = conn.execute(
+        "SELECT write_seq, note_deps FROM write_set WHERE txn=? AND path=?",
+        (pub_txn, note_path),
+    ).fetchone()
+    note_w_seq = int(w_row["write_seq"]) if w_row is not None else 0
+    raw_nd = w_row["note_deps"] if w_row is not None else None
+    if refreshed_count == 0 or note_w_seq == 0 or not raw_nd:
         return read_paths, predicates, projections, {}, {}
 
-    last_refresh = max((int(seq) for seq, kind, _ in events if kind == "refresh()"), default=-1)
-    if last_refresh < 0:
-        return read_paths, predicates, projections, {}, {}
-
-    note_writes = {f"write({note_path})", f"edit({note_path})", f"capture({note_path})"}
-    bad_details = ("FAILED", "DENIED", "back to the snapshot version")
-    write_seqs = [
-        int(seq)
-        for seq, kind, detail in events
-        if kind in note_writes and not str(detail).startswith(bad_details)
-    ]
-    if not write_seqs:
-        return [], [], [], {}, {}
-    last_note_write = max(write_seqs)
-
-    env.labels.sync(env.repo)
-    chain = env.repo.run(["rev-list", "--reverse", "--first-parent", MAIN_REF]).stdout.split()
-    oid_to_idx: Dict[str, int] = {oid: i for i, oid in enumerate(chain)}
-    lbl_to_idx: Dict[str, int] = {}
-    for oid, i in oid_to_idx.items():
-        lbl_to_idx[env.labels.name(oid)] = i
-        lbl_to_idx[oid[:7]] = i
-        lbl_to_idx[oid] = i
-    refresh_events: List[Tuple[int, Optional[int]]] = []
-    for seq_r, kind_r, detail_r in events:
-        if str(kind_r) == "refresh()":
-            det_s = str(detail_r)
-            snap_lbl = det_s[6:].split(";", 1)[0].strip() if det_s.startswith("now @ ") else ""
-            refresh_events.append((int(seq_r), lbl_to_idx.get(snap_lbl)))
-
-    file_notif_list: Dict[str, List[Tuple[str, str, int]]] = {}
-    search_notif_list: Dict[str, List[Tuple[str, str, int]]] = {}
-    for kind_n, tgt_n, old_n, cause_n in conn.execute(
-        "SELECT kind, target, old_value, cause FROM notification WHERE txn=? ORDER BY id ASC",
+    snap = json.loads(str(raw_nd))
+    file_causes: Dict[str, str] = {}
+    search_causes: Dict[str, str] = {}
+    for kind_n, tgt_n, cause_n in conn.execute(
+        "SELECT kind, target, cause FROM notification WHERE txn=? ORDER BY id ASC",
         (pub_txn,),
     ).fetchall():
-        tgt_s, old_s, cause_s = str(tgt_n), str(old_n), str(cause_n)
-        c_seq = _refresh_cutoff(refresh_events, oid_to_idx, cause_s, last_refresh)
         if str(kind_n) == "file":
-            file_notif_list.setdefault(tgt_s, []).append((old_s, cause_s, c_seq))
+            file_causes[str(tgt_n)] = str(cause_n)
         elif str(kind_n) == "search":
-            search_notif_list.setdefault(tgt_s, []).append((old_s, cause_s, c_seq))
+            search_causes[str(tgt_n)] = str(cause_n)
 
-    proj_set = set(projections)
-    cand_paths = set(read_paths) | {p for p, _ in projections}
-    obs_reads_max_seq: Dict[str, int] = {
-        w: last_note_write for w in written_paths if w not in file_notif_list
-    }
-    obs_projs_max_seq: Dict[Tuple[str, str], int] = {}
-    obs_preds_max_seq: Dict[str, int] = {}
+    def _file_cause(p: str) -> str:
+        return file_causes.get(p, new_oid)
 
-    for seq_raw, kind_raw, detail_raw in events:
-        seq = int(seq_raw)
-        detail = str(detail_raw)
-        if seq > last_note_write or detail.startswith(("FAILED", "DENIED")):
-            continue
-        kind = str(kind_raw)
-        if kind.startswith(("write(", "edit(", "capture(")) and kind.endswith(")"):
-            if not detail.startswith("back to the snapshot version"):
-                w_path = kind[kind.index("(") + 1 : -1]
-                if w_path in written_paths:
-                    obs_reads_max_seq[w_path] = seq
-        elif kind.startswith("read(") and kind.endswith(")"):
-            inner = kind[5:-1]
-            if inner in cand_paths:
-                obs_reads_max_seq[inner] = seq
-            else:
-                for cp in sorted(cand_paths, key=len, reverse=True):
-                    prefix = f"{cp}, "
-                    if inner.startswith(prefix):
-                        r_query = inner[len(prefix) :]
-                        norm_q = _canonical_proj_query(r_query)
-                        if (cp, norm_q) in proj_set or detail.startswith("own tentative slice"):
-                            obs_projs_max_seq[(cp, norm_q)] = seq
-                        else:
-                            obs_reads_max_seq[cp] = seq
-                        break
-        elif kind.startswith('search("') and kind.endswith('")'):
-            obs_preds_max_seq[kind[8:-2]] = seq
-        elif kind.startswith("search(") and kind.endswith(")"):
-            obs_preds_max_seq[kind[7:-1]] = seq
+    def _search_cause(pat: str) -> str:
+        return search_causes.get(pat, new_oid)
 
     fresh_proj_keys: Set[Tuple[str, str]] = set()
-    invalid_projs: List[Tuple[str, str, int, Tuple[str, str]]] = []
-    for (p, q), pq_seq in obs_projs_max_seq.items():
-        if p not in file_notif_list:
+    fresh_proj_seq: Dict[Tuple[str, str], int] = {}
+    invalid_projs: List[Tuple[str, str, int, str]] = []
+    for p_item, q_item, pq_obs_item, pq_seq_item in snap.get("projs", []):
+        p, q = str(p_item), str(q_item)
+        pq_obs = str(pq_obs_item)
+        pq_seq = int(pq_seq_item)
+        new_b = env.repo.blob_at(new_oid, p)
+        if _projection_unchanged(env, pq_obs, new_b, q):
             fresh_proj_keys.add((p, q))
-            continue
-        post_pair = _post_obs_notif(file_notif_list[p], pq_seq)
-        if post_pair is None:
-            fresh_proj_keys.add((p, q))
+            fresh_proj_seq[(p, q)] = pq_seq
         else:
-            new_blob = env.repo.blob_at(new_oid, p)
-            if _projection_unchanged(env, post_pair[0], new_blob, q):
-                fresh_proj_keys.add((p, q))
-            else:
-                invalid_projs.append((p, q, pq_seq, post_pair))
+            invalid_projs.append((p, q, pq_seq, pq_obs))
+
+    whole_obs: Dict[str, Tuple[int, str]] = {}
+    for p_item, w_obs_item, w_seq_item in snap.get("writes", []):
+        whole_obs[str(p_item)] = (int(w_seq_item), str(w_obs_item))
+    for p_w, new_bw, w_seq_r, w_obs_r in conn.execute(
+        "SELECT path, new_blob, write_seq, obs_blob FROM write_set WHERE txn=? AND path<>?",
+        (pub_txn, note_path),
+    ).fetchall():
+        p = str(p_w)
+        nb = str(new_bw)
+        if p not in whole_obs and str(w_obs_r or nb) == nb and p not in file_causes:
+            whole_obs[p] = (int(w_seq_r), nb)
+
+    for p_item, r_obs_item, r_seq_item in snap.get("reads", []):
+        p = str(p_item)
+        r_seq = int(r_seq_item)
+        r_obs = str(r_obs_item)
+        if p not in whole_obs or r_seq >= whole_obs[p][0]:
+            whole_obs[p] = (r_seq, r_obs)
 
     best_stale_file: Dict[str, Tuple[int, Tuple[str, str]]] = {}
-    for p, q, pq_seq, post_pair in invalid_projs:
-        r_seq_whole = obs_reads_max_seq.get(p, -1)
-        if r_seq_whole >= pq_seq and _post_obs_notif(file_notif_list[p], r_seq_whole) is None:
+    for p, q, pq_seq, pq_obs in invalid_projs:
+        new_b = env.repo.blob_at(new_oid, p)
+        if p in whole_obs and whole_obs[p][0] >= pq_seq and whole_obs[p][1] == new_b:
             continue
-        new_blob = env.repo.blob_at(new_oid, p)
         new_src = (
             None
-            if new_blob == NULL_OID
-            else decode_blob_bytes(env.repo.cat_blobs([new_blob])[new_blob])
+            if new_b == NULL_OID
+            else decode_blob_bytes(env.repo.cat_blobs([new_b])[new_b])
         )
         if new_src is not None and any(
             fp == p
-            and obs_projs_max_seq[(fp, fq)] >= pq_seq
+            and fresh_proj_seq[(fp, fq)] >= pq_seq
             and bool(_subsumed_projection_queries([q], fq, new_src))
             for fp, fq in fresh_proj_keys
         ):
             continue
-        if p != note_path and post_pair[0] != new_blob:
+        if pq_obs != new_b:
             if p not in best_stale_file or pq_seq >= best_stale_file[p][0]:
-                best_stale_file[p] = (pq_seq, post_pair)
+                best_stale_file[p] = (pq_seq, (pq_obs, _file_cause(p)))
 
     fresh_whole_paths: Set[str] = set()
-    for p, r_seq in obs_reads_max_seq.items():
-        if p not in file_notif_list:
-            fresh_whole_paths.add(p)
-            continue
-        post_pair = _post_obs_notif(file_notif_list[p], r_seq)
-        if post_pair is None:
-            fresh_whole_paths.add(p)
-            best_stale_file.pop(p, None)
+    for p, (r_seq, r_obs) in whole_obs.items():
+        new_b = env.repo.blob_at(new_oid, p)
+        if r_obs == new_b:
+            if p not in best_stale_file or r_seq > best_stale_file[p][0]:
+                best_stale_file.pop(p, None)
+                fresh_whole_paths.add(p)
         else:
-            new_blob = env.repo.blob_at(new_oid, p)
-            if post_pair[0] == new_blob:
-                if p not in best_stale_file:
-                    fresh_whole_paths.add(p)
-            elif p != note_path:
-                if p not in best_stale_file or r_seq >= best_stale_file[p][0]:
-                    best_stale_file[p] = (r_seq, post_pair)
+            if p not in best_stale_file or r_seq >= best_stale_file[p][0]:
+                best_stale_file[p] = (r_seq, (r_obs, _file_cause(p)))
 
     stale_file_seeds = {p: pair for p, (_, pair) in best_stale_file.items()}
     filt_reads = [p for p in read_paths if p not in stale_file_seeds and p in fresh_whole_paths]
@@ -528,23 +441,18 @@ def _filter_reread_before_note_write(
         if p not in stale_file_seeds and (p, q) in fresh_proj_keys
     ]
 
-    def _pred_max_seq(pat: str) -> int:
-        return max(obs_preds_max_seq.get(pat, -1), obs_preds_max_seq.get(repr(pat), -1))
-
     filt_preds: List[str] = []
     stale_search_seeds: Dict[str, Tuple[str, str]] = {}
-    for p in predicates:
-        p_seq = _pred_max_seq(p)
-        if p_seq < 0:
-            continue
-        if p not in search_notif_list:
-            filt_preds.append(p)
+    self_written = {note_path} | (changed_paths & fresh_whole_paths)
+    for pat_item, p_obs_item, _ in snap.get("preds", []):
+        pat = str(pat_item)
+        obs_set = set(filter(None, str(p_obs_item).split("\n")))
+        new_set = set(env.repo.grep(new_oid, pat))
+        eff_obs = (obs_set - self_written) | (new_set & self_written)
+        if eff_obs == new_set:
+            filt_preds.append(pat)
         else:
-            post_search = _post_obs_notif(search_notif_list[p], p_seq)
-            if post_search is None or post_search[0] == "\n".join(env.repo.grep(new_oid, p)):
-                filt_preds.append(p)
-            else:
-                stale_search_seeds[p] = post_search
+            stale_search_seeds[pat] = ("\n".join(sorted(eff_obs)), _search_cause(pat))
 
     return filt_reads, filt_preds, filt_projs, stale_file_seeds, stale_search_seeds
 
@@ -556,10 +464,7 @@ def sync_published_notes(
     changed = env.repo.changed(old_oid, new_oid)
     if not changed:
         return []
-    written_paths = {
-        r[0]
-        for r in conn.execute("SELECT path FROM write_set WHERE txn=?", (pub_txn,)).fetchall()
-    }
+    changed_paths = set(changed)
     read_paths = [
         r[0]
         for r in conn.execute(
@@ -597,7 +502,7 @@ def sync_published_notes(
                 pub_txn,
                 new_oid,
                 path,
-                written_paths,
+                changed_paths,
                 read_paths,
                 predicates,
                 projections,

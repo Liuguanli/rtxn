@@ -1,0 +1,1 @@
+{"t0": 1796947820.38, "event": "stop", "main": "b738a967cd59205fecdc77cabe5cf1ce9834f6d3", "candidate": "0596fe4f16cf77fad5de7d7b8930ec9f567c531c", "tasks": ["eval", "rerun"], "tests": "9/9 tests pass", "outcome": "MERGED", "t1": 1796947820.635, "reply": {}}

@@ -10,7 +10,7 @@ and `TLC` model-checking suite ([`check.py`](check.py)) answering one bounded qu
 | Mode | Config(s) | Concurrency Control Mechanism |
 |---|---|---|
 | `git` | [`BaselineGitCommit.cfg`](BaselineGitCommit.cfg), [`BaselineGitConflict.cfg`](BaselineGitConflict.cfg) | Git worktrees + three-way merge checking only modified file bases (`writeBase`) |
-| `mq` | [`BaselineMqCommit.cfg`](BaselineMqCommit.cfg) | Merge queue: serialized rebase + task merge without cross-file `readSet` tracking |
+| `mq` | [`BaselineMqCommit.cfg`](BaselineMqCommit.cfg), [`BaselineMqTestedSafety.cfg`](BaselineMqTestedSafety.cfg) | Merge queue: serialized rebase + task merge (tested vs. untested cross-file dependency) |
 | `storm` | [`BaselineStormSnapshot.cfg`](BaselineStormSnapshot.cfg), [`BaselineStormCommit.cfg`](BaselineStormCommit.cfg) | Shared single workspace + editor write-time version check, no commit gate |
 | `claim` | [`BaselineClaimCommit.cfg`](BaselineClaimCommit.cfg) | Upfront exclusive file-write claims, missing undeclared cross-file reads |
 | `coagent` | [`BaselineCoAgentSnapshot.cfg`](BaselineCoAgentSnapshot.cfg) | Shared streaming state with immediate uncommitted writes |
@@ -18,7 +18,7 @@ and `TLC` model-checking suite ([`check.py`](check.py)) answering one bounded qu
 | `occ` | [`BaselineOccSafety.cfg`](BaselineOccSafety.cfg), [`BaselineOccNotify.cfg`](BaselineOccNotify.cfg) | MVCC snapshots + backward `readSet` validation + abort/restart (no live notices) |
 | `ctr` | [`BaselineCtrSafety.cfg`](BaselineCtrSafety.cfg), [`BaselineCtrNotify.cfg`](BaselineCtrNotify.cfg) | MVCC snapshots + backward `readSet` validation + commit-time repair (no live notices) |
 | `rtxn_nointent` | [`AblationRtxnNoIntent.cfg`](AblationRtxnNoIntent.cfg) | `rtxn` ablation without durable pre-CAS `publication` intent row under mid-2PC crashes |
-| **`rtxn`** | [`ProposedRtxn.cfg`](ProposedRtxn.cfg), [`ProposedRtxn3Agents.cfg`](ProposedRtxn3Agents.cfg) | **Proposed MVCC + OCC + live `Notification` + `Repair` + Split-State 2PC `RefCAS` & recovery** |
+| **`rtxn`** | [`ProposedRtxnC1Unconditional.cfg`](ProposedRtxnC1Unconditional.cfg), [`ProposedRtxn3AgentsC1.cfg`](ProposedRtxn3AgentsC1.cfg), [`ProposedRtxnC2Tested.cfg`](ProposedRtxnC2Tested.cfg), [`ProposedRtxn.cfg`](ProposedRtxn.cfg), [`ProposedRtxn3Agents.cfg`](ProposedRtxn3Agents.cfg), [`ScopeBoundaryC2IgnoreDiff.cfg`](ScopeBoundaryC2IgnoreDiff.cfg) | **Proposed MVCC + OCC + live `Notification` + 3-way rebase `Repair` + Split-State 2PC `RefCAS` & recovery** |
 
 ## 2. Verified Safety & Liveness-Boundary Invariants
 
@@ -47,10 +47,10 @@ This `TLA+` specification models **file-version lineage and read-dependency cons
 ## 5. Reproducing the `TLC` Results
 
 ```bash
-# Fast reference BFS + 18-config 2-agent TLC suite (~8 s)
+# Fast reference BFS + 18-config 2-agent TLC suite (~12 s)
 python3 -B -m formal.check --tlc --quick
 
-# Full 19-config exhaustive TLC suite including 3-agent symmetry + crash space (~35 s) -> results/formal_verification.csv
+# Full 20-config exhaustive TLC suite including 3-agent symmetry C1 and C2 spaces (~2.5 min) -> results/formal_verification.csv
 make verify
 ```
 
@@ -67,11 +67,12 @@ make verify
 | `baseline-coagent-order` | `coagent_wt` | `2 / 2 / 2` | No | `2,078` | `8` | **Counterexample** (`CommitConsistency`: fixed launch order `A1 < A2` admits stale consumer commit) |
 | `baseline-occ-safety` | `occ` | `2 / 2 / 3` | No | `32,533` | `19` | **PASS** (`SnapshotConsistency`, `CommitConsistency`, `ConflictDetection` hold at commit gate) |
 | `baseline-occ-notify` | `occ` | `2 / 2 / 2` | No | `1,957` | `9` | **Counterexample** (`InFlightNotification`: no live notification while active; aborts at commit) |
-| `baseline-ctr-safety` | `ctr` | `2 / 2 / 3` | No | `33,829` | `21` | **PASS** (`SnapshotConsistency`, `CommitConsistency`, `ConflictDetection` hold at commit gate) |
+| `baseline-ctr-safety` | `ctr` | `2 / 2 / 3` | No | `43,783` | `22` | **PASS** (`SnapshotConsistency`, `CommitConsistency`, `ConflictDetection` hold at commit gate) |
 | `baseline-ctr-notify` | `ctr` | `2 / 2 / 2` | No | `1,957` | `9` | **Counterexample** (`InFlightNotification`: detects staleness only at commit gate) |
 | `ablation-rtxn-nointent` | `rtxn_nointent` | `2 / 2 / 2` | Yes | `4,363` | `10` | **Counterexample** (`InFlightNotification`: post-CAS crash drops owed notifications without durable intent) |
-| **`proposed-rtxn-c1-unconditional`** | **`rtxn`** | **`2 / 2 / 3` (`AllowUncooperativeC2`)** | **Yes** | **`51,973`** | **`21`** | **PASS** (`C1CommitConsistency` holds unconditionally even against diff-ignoring `R5b` C2 agents without tests) |
-| `scope-boundary-c2-untested` | `rtxn` | `2 / 2 / 2` (`AllowUncooperativeC2`) | No | `31,734` | `16` | **Counterexample** (`CommitConsistency`: reproduces `forge.py` `R5b` when C2 agent ignores `refresh()` diff without covering tests) |
-| **`proposed-rtxn-c2-tested`** | **`rtxn`** | **`2 / 2 / 3` (`AllowUncooperativeC2 + Test`)** | **Yes** | **`51,433`** | **`21`** | **PASS** (covering gate tests block `R5b` diff-ignoring C2 commits) |
-| **`proposed-rtxn-2a-crash`** | **`rtxn`** | **`2 / 2 / 3`** | **Yes** | **`50,461`** | **`21`** | **PASS** (all invariants hold, `0` deadlocks across `116,591` transitions) |
-| **`proposed-rtxn-3a-crash`** | **`rtxn`** | **`3 / 2 / 2` (symmetry)** | **Yes** | **`1,740,331`** | **`30`** | **PASS** (all invariants hold, `0` deadlocks across `5,716,567` transitions) |
+| **`proposed-rtxn-c1-unconditional`** | **`rtxn`** | **`2 / 2 / 3` (`AllowUncooperativeC2`)** | **Yes** | **`74,527`** | **`22`** | **PASS** (`C1CommitConsistency` holds unconditionally against diff-ignoring `R5b` C2 agents without tests) |
+| `scope-boundary-c2-untested` | `rtxn` | `2 / 2 / 2` (`AllowUncooperativeC2`) | No | `30,801` | `15` | **Counterexample** (`CommitConsistency`: reproduces `forge.py` `R5b` when C2 agent ignores `refresh()` diff without covering tests) |
+| **`proposed-rtxn-c2-tested`** | **`rtxn`** | **`2 / 2 / 3` (`AllowUncooperativeC2 + Test`)** | **Yes** | **`71,557`** | **`22`** | **PASS** (covering gate tests + `write_set.conflict=0` block `R5b` diff-ignoring C2 commits) |
+| **`proposed-rtxn-2a-crash`** | **`rtxn`** | **`2 / 2 / 3`** | **Yes** | **`62,863`** | **`22`** | **PASS** (all invariants hold with 3-way write rebase and exact `Coordinator._attempt` gate) |
+| **`proposed-rtxn-3a-c1-unconditional`** | **`rtxn`** | **`3 / 2 / 2` (`AllowUncooperativeC2`, symmetry)** | **Yes** | **`6,272,329`** | **`31`** | **PASS** (**unconditional `C1CommitConsistency`** across `6.27M` 3-agent states without covering tests) |
+| **`proposed-rtxn-3a-crash`** | **`rtxn`** | **`3 / 2 / 2` (`AllowUncooperativeC2 + Test`, symmetry)** | **Yes** | **`5,671,474`** | **`31`** | **PASS** (all 6 invariants hold across `5.67M` 3-agent states, `0` deadlocks) |

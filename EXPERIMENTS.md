@@ -734,9 +734,10 @@ Each consumer now writes k files that call the function it read (k = 1 above); t
 | AsynCodeBench: do the labeled dependencies couple disjoint files? | Section 5.4, Limitations | `python3 -B -m bench.asyncodebench_static` | 0.03 s | `results/asyncodebench_*.csv` |
 | Unforced cross-file AsynCodeBench replay (40 disjoint contracts × 5 seeds) and CoAgent launch-order comparison on all 652 CooperBench pairs (needs the checkouts and baselines) | vision §4 | `make bench-xfile` | 7 min | `results/xfile_asyncodebench.csv`, `coagent_cooperbench.csv` |
 | Unbarriered two-agent live runs (`t = 0`, 4 models × 2 methods × 3 reps, 24 runs): rebuild tables from recorded logs (new sessions: `--live`) | vision §4 | `python3 -B -m bench.unbarriered_live --from-log` | 0.05 s | `results/unbarriered_runs.csv`, `unbarriered_summary.csv` |
+| Equal-gate two-agent live runs (4 models × `mq`, `occ`, `ctr`, `rtxn` × 3 reps, 48 runs, 105 sessions): rebuild tables from recorded logs (new sessions: `--live`) | vision §4 | `python3 -B -m bench.equal_gate_live --from-log` | 0.05 s | `results/equal_gate_runs.csv`, `equal_gate_summary.csv` |
 | 5-step staleness overhead across 9 programmatic methods + recorded 4-model LLM scans (new scans: `--live-llm`) | vision §4 | `make bench-scan` | 10 s | `results/scan_compare_steps.csv`, `scan_compare_summary.csv` |
 | CooperBench Python AST projection pass + recorded live `py:get_user` projection summaries (new sessions: `--live`) | vision §4, §5.2 | `make bench-projection` | 1.5 s | `results/projection_*.csv` |
-| Formal `TLA+` / `TLC` model checking across all Table 1 methods (`git`, `mq`, `storm`, `claim`, `coagent`, `occ`, `ctr`, `rtxn_nointent`, and `rtxn` over 2-agent and 3-agent concurrency, delayed notices, races, and mid-CAS crashes; needs Java) | vision §3.3, Table 1 | `make verify` | 28 s | `results/formal_verification.csv` |
+| Formal `TLA+` / `TLC` model checking across all Table 1 methods (`git`, `mq`, `storm`, `claim`, `coagent`, `occ`, `ctr`, `rtxn_nointent`, and `rtxn` over 20 configs incl. `6.27M` 3-agent unconditional C1 and `5.67M` gated C1+C2 states; needs Java) | vision §3.3, Table 1 | `make verify` | 2.5 min | `results/formal_verification.csv` |
 | All of the above except new LLM sessions and new container runs, in a scratch copy, compared with the committed results (needs a PostgreSQL server and the [`eval/`](eval/) checkouts) | | `make repro` | about 4 h with `JOBS=8` | `build/repro/`, verdict in `build/repro/report.md` |
 
 Times are from recorded runs on an Apple M4 (10 cores), with the synthetic workload
@@ -769,10 +770,10 @@ on speed or on when a crash trial kills a process.
 
 Last full reproduction of the scripted benchmarks: 2026-11-17 at `01251c5` (tagged `v0.2.4`
 at `19947ad`), **PASS** across all 52 CSV files with 0 mismatched count cells (about 3.5 hours
-with `JOBS=8`). Tag `v0.3.5` includes the Vision paper's live runs (`fig1`, `notes`, `cooper`,
-`unbarriered`), `bench-xfile`, `bench-scan`, `bench-projection`, and the 19-config `TLA+`/`TLC`
-formal verification (`make verify`), all wired into `make repro` and verified against
-`results/` with 0 mismatched count cells. See [`LOG.md`](LOG.md).
+with `JOBS=8`). Tag `v0.3.6` includes the Vision paper's live runs (`fig1`, `notes`, `cooper`,
+`equal_gate`, `unbarriered`), `bench-xfile`, `bench-scan`, `bench-projection`, and the 20-config
+`TLA+`/`TLC` formal verification (`make verify`), all wired into `make repro` and verified
+against `results/` with 0 mismatched count cells. See [`LOG.md`](LOG.md).
 
 ## Logs and provenance
 

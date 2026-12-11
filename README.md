@@ -28,7 +28,7 @@
   <tr>
     <td width="33%" valign="top">
       <b>⚡ Zero-Abort Live Diff Repair</b><br>
-      <sub>Records external Git reads lock-free in <b>11–14 ms</b> and joins changed paths in <b>76 ms across 10,000 active txns</b> (sparing <b>93%</b> of broadcasts)—achieving the lowest safe makespan (<b>0.83 → 0.62×</b> serial) across 199 CooperBench features with <b>0 wasted or idle turns</b>.</sub>
+      <sub>Records external Git reads non-blockingly in <b>11–14 ms</b> and joins changed paths in <b>76 ms across 10,000 active txns</b> (sparing <b>93%</b> of broadcasts)—achieving the lowest safe makespan (<b>0.83 → 0.62×</b> serial) across 199 CooperBench features with <b>0 wasted or idle turns</b>.</sub>
     </td>
     <td width="33%" valign="top">
       <b>🛡️ Split-State 2PC & C1/C2 Gate</b><br>
@@ -66,7 +66,7 @@ Parallel AI sessions and persistent repository notes (`AGENTS.md`, `CLAUDE.md`) 
 </p>
 
 > [!IMPORTANT]
-> **C1 / C2 Consistency Contract:** Over recorded accesses, **C1 (unrefreshed first-publisher commits)** blocks every stale read, literal scan, and write base—guaranteeing fresh reads (P1) and value-equivalent commit-order serializability. **C2 (refreshed repairs)** rebases onto `main` with diffs and relies on gate checks until context prefix recertification (`RQ1`).
+> **C1 / C2 Consistency Contract (`txn.refreshed`):** Over recorded accesses, **C1 (`refreshed = 0`, unrefreshed first-publisher commits)** blocks every stale read, literal scan, and write base—guaranteeing fresh reads (P1) and value-equivalent commit-order serializability. **C2 (`refreshed >= 1`, refreshed repairs)** three-way rebases writes and records onto `main` with diffs and relies on gate checks until context prefix recertification (`RQ1`).
 
 ## How to Use
 
@@ -111,9 +111,12 @@ make stress    # Successive invalidation, bad repair, and mid-CAS crash recovery
 
 ## Key Results
 
-### 1. Live Agents in Unmodified GitHub Copilot CLI (`180` main runs / `336` sessions)
+### 1. Live Agents in Unmodified GitHub Copilot CLI (`228` main runs / `441` sessions)
 
-Four models (`Claude Haiku 4.5`, `Claude Opus 5.5`, `Gemini 4 Carbon`, `GPT-6.2 Sol` × 3 runs/cell) using stock CLI tools and prompts mentioning neither `rtxn` nor other agents (`156` controlled runs / `288` sessions below, plus `24` simultaneous `t = 0` zero-barrier runs / `48` sessions where `rtxn` repairs `9 / 9` natural P1 overlaps and flags `3 / 3` P2 pinned notes vs. `0 / 12` consistent Git merges):
+Four models (`Claude Haiku 4.5`, `Claude Opus 5.5`, `Gemini 4 Carbon`, `GPT-6.2 Sol` × 3 runs/cell) using stock CLI tools and prompts mentioning neither `rtxn` nor other agents:
+- **`156` controlled runs (`288` sessions)** in the table below;
+- **`48` equal-gate runs (`105` sessions)** under identical cross-file consistency checks (`0 / 12` stale across `MQ`, `OCC`, `CTR`, and `rtxn`), where mid-turn diffs in `rtxn` cut median consumer tokens by **`29–35%`** (`83.6k` vs. `118.2k` CTR, `119.5k` MQ, `127.6k` OCC), consumer credits by **`15–26%`** (`13.1` vs. `15.4`, `15.5`, `17.7`, winning on all 4 models), and active consumer time by **`15–31%`** (`60.0s` vs. `70.7s`, `70.8s`, `86.6s`);
+- **`24` simultaneous `t = 0` zero-barrier runs (`48` sessions)** where `rtxn` yields `9 / 12` consistent `eval.tex` (repairing all `9 / 9` P1 overlaps vs. `0 / 12` in Git) and flags `3 / 3` P2 pinned notes (`0 / 3` unpinned `eval.tex`).
 
 | Method | Sales Report: Stale ↓ | Sales Report: Correct ↑ | `AGENTS.md` Note: Stale ↓ | Semantic Pair: Broken `main` ↓ | Semantic Pair: Correct ↑ |
 |---|:---:|:---:|:---:|:---:|:---:|
@@ -128,7 +131,7 @@ Four models (`Claude Haiku 4.5`, `Claude Opus 5.5`, `Gemini 4 Carbon`, `GPT-6.2 
 
 | Suite | Scale | Headline Finding |
 |---|---|---|
-| **TLA+ / TLC Verification** | `19` configs (`1.74M` 3-agent states) | **`rtxn` passes all 5 invariants** (`SnapshotConsistency`, unconditional `C1CommitConsistency`, cooperative/test-gated `CommitConsistency`, `ConflictDetection`, `InFlightNotification`, `NotificationIntegrity`), while `TLC` finds safety counterexamples across write-only/streaming baselines (`git`, untested `mq`, `storm`, `claim`, `coagent`) and live-notice or crash-intent gaps in `occ`, `ctr`, and unlogged 2PC ([`formal/`](formal/README.md)). |
+| **TLA+ / TLC Verification** | `20` configs (`6.27M` C1 & `5.67M` C1+C2 3-agent states) | **`rtxn` passes all invariants** (`SnapshotConsistency`, unconditional `C1CommitConsistency` across `6.27M` 3-agent states without tests, test-gated `CommitConsistency` across `5.67M` states, `ConflictDetection`, `InFlightNotification`, `NotificationIntegrity` with 3-way write rebase), while `TLC` finds safety counterexamples across write-only/streaming baselines (`git`, untested `mq`, `storm`, `claim`, `coagent`) and live-notice or crash-intent gaps in `occ`, `ctr`, and unlogged 2PC ([`formal/`](formal/README.md)). |
 | **CooperBench Replay** | `199` features (`652` pairs + `374` groups, `24,624` + `3,912` runs) | Lowest safe makespan (**`0.83 → 0.62×`** serial vs. `0.93 → 0.69×` CTR, `1.16 → 1.11×` OCC, `0.88×` worktree CoAgent with `2.2` idle turns); beats cold OCC until **`2.6–3.3`** repair calls/conflict. |
 | **AsynCodeBench Cross-File** | `40` disjoint contracts × `5` seeds (`200` runs/method) | **`0 / 103`** in-flight stale outputs (vs. `103 / 103` Git/MQ, `51 / 157` CoAgent, `5 / 137` STORM); `NOTE` view pinning flags **`97 / 97`** post-commit stale runs. |
 | **Crash & Forgery Tests** | `2,052` mid-publish kills + `27` metadata attacks | **`0 / 3,404`** lost notifications with pre-CAS intents (`307 / 3,548` lost without); blocks **`9 / 13`** forgery attacks (vs. `1 / 7` STORM, `2 / 7` Claim Plane). |
@@ -158,7 +161,7 @@ Beyond single-host Git currency and 1-hop `NOTE` flags, our paper formalizes per
 | **RQ2 · Provenance Composition** | Compose section-keyed lineage $D_2 \circ D_1$ across multi-hop derived notes, code, and prose without cascading false invalidations. |
 | **RQ3 · Maintenance vs. GC** | Balance eager commit-time, lazy read-time, and bounded-staleness leases against MVCC/Git GC watermarks (`refs/rtxn/*`). |
 | **RQ4 · Update Independence** | Exploit decidable slice invariance $\pi_i(v_i) = \pi_i(v_i')$ on canonical SQL/CSV/AST slices (`0` false negatives on observed slices) and local claim predicates $\Sigma_j(c_j, D_j)$ on prose. |
-| **RQ5 & Systems Boundary** | Enforce reader currency contracts on flagged views, trace shell/OS file opens via syscall interposition, and parallelize high-$k$ gate checks. |
+| **RQ5 & Systems Boundary** | Enforce reader currency contracts via `txn.refreshed` (`C1` vs. `C2`) and $\Delta D_j$, trace shell/OS file opens via syscall interposition, and parallelize high-$k$ gate checks. |
 </details>
 
 ## Documentation Hub & Repository Layout
@@ -176,16 +179,16 @@ Beyond single-host Git currency and 1-hop `NOTE` flags, our paper formalizes per
 ```text
 rtxn/
 ├── rtxn/          Core control plane: gateway, hooks, shared, notes, projections, substrate, coordinator, store/pgstore, recover, gc
-├── formal/        Unified TLA+ specification (AgentConcurrency.tla), 19 TLC configs, and reference/TLC checker
+├── formal/        Unified TLA+ specification (AgentConcurrency.tla), 20 TLC configs, and reference/TLC checker
 ├── pilot/         Live GitHub Copilot CLI harnesses (fig1, notes, cooper, native) & MCP pilot
-├── bench/         CooperBench, AsynCodeBench (xfile), CoAgent, crash/forgery/scale, and store benchmarks
+├── bench/         CooperBench, AsynCodeBench (xfile), CoAgent, equal-gate/unbarriered live, crash/forgery/scale, and store benchmarks
 ├── example/       Self-contained 6-mode multi-agent demo and 37-assertion stress suite
 ├── agent/         Agent MCP skill (SKILL.md) for explicit transactional tool profiles
 ├── docs/assets/   Widescreen README visual banners (generated via scripts/generate_readme_visuals.py)
 ├── results/       Committed CSVs backing all paper figures and tables (synced via `make sync-paper`)
 ├── figures/       Generated benchmark plots with SHA-256 manifest verification
 ├── logs/          Recorded live Copilot CLI session logs and deterministic benchmark provenance
-└── tests/         98 standard-library unit and end-to-end tests
+└── tests/         137 standard-library unit and end-to-end tests
 ```
 
 

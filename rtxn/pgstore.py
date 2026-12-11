@@ -21,7 +21,7 @@ from contextlib import contextmanager
 from typing import Any, Dict, Iterable, Iterator, Sequence
 from urllib.parse import quote
 
-from .store import SCHEMA, BaseStore
+from .store import EXTRA_COLUMNS, SCHEMA, BaseStore
 
 
 def _psycopg() -> Any:
@@ -149,6 +149,8 @@ class PgStore(BaseStore):
         self.conn = PgConn(raw)
         with self.tx() as conn:
             conn.execute(SCHEMA)
+            for tbl, col, spec in EXTRA_COLUMNS:
+                conn.execute(f"ALTER TABLE {tbl} ADD COLUMN IF NOT EXISTS {col} {_ddl(spec)}")
 
     @contextmanager
     def tx(self) -> Iterator[PgConn]:

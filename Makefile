@@ -151,7 +151,7 @@ repro: ## Re-run all but new LLM sessions and container test runs in $(REPRO); c
 	$(NEED_BASELINES)
 	rm -rf $(REPRO) && mkdir -p $(REPRO)/results $(REPRO)/logs
 	rsync -a --exclude __pycache__ $(CODE) $(REPRO)/
-	rsync -a logs/pilot logs/native logs/cooper logs/fig1 logs/notes logs/unbarriered logs/projection_pilot logs/scan_compare logs/cooperbench_gold logs/realbench_base $(REPRO)/logs/
+	rsync -a logs/pilot logs/native logs/cooper logs/fig1 logs/notes logs/unbarriered logs/equal_gate logs/projection_pilot logs/scan_compare logs/cooperbench_gold logs/realbench_base $(REPRO)/logs/
 	$(RECORD) --name repro-cooperbench-static --cwd $(REPRO) --outputs '$(REPRO)/results/cooperbench_*.csv' -- \
 		$(PYTHON) -B -m bench.cooperbench_static
 	$(RECORD) --name repro-cooperbench-gold --cwd $(REPRO) --outputs '$(REPRO)/results/cooperbench_gold_*.csv' -- \
@@ -199,6 +199,8 @@ repro: ## Re-run all but new LLM sessions and container test runs in $(REPRO); c
 		$(PYTHON) -B -m pilot.notes_summary --logs logs/notes --out results
 	$(RECORD) --name repro-unbarriered-summary --cwd $(REPRO) --outputs '$(REPRO)/results/unbarriered_*.csv' -- \
 		$(PYTHON) -B -m bench.unbarriered_live --from-log --logs logs/unbarriered
+	$(RECORD) --name repro-equal-gate-summary --cwd $(REPRO) --outputs '$(REPRO)/results/equal_gate_*.csv' -- \
+		$(PYTHON) -B -m bench.equal_gate_live --from-log --logs logs/equal_gate
 	$(RECORD) --name repro-projection --cwd $(REPRO) --outputs '$(REPRO)/results/projection_*.csv' -- \
 		$(REPLAY_PY) -B -m bench.projection_eval --from-log --logs logs/projection_pilot
 	$(RECORD) --name repro-scan-compare --cwd $(REPRO) --outputs '$(REPRO)/results/scan_compare_*.csv' -- \

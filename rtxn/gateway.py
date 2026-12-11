@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import difflib
 import fnmatch
+import json
 import os
 import posixpath
 from dataclasses import dataclass
@@ -17,6 +18,7 @@ from .coordinator import CommitOutcome, Coordinator
 from .deps import decode_blob_bytes
 from .env import Environment
 from .gitstore import MAIN_REF, NULL_OID, git
+from .notes import NOTE_PATHS, note_id
 from .projections import evaluate_projection
 
 # Paths that agents may read but never write (visible tests, validator inputs,
@@ -110,6 +112,52 @@ def _search_delta(old: str, new: str) -> Tuple[str, str]:
     return "; ".join(parts), diff
 
 
+def _next_step(conn: Any, txn: str) -> int:
+    cur = int(conn.execute("SELECT step_seq FROM txn WHERE id=?", (txn,)).fetchone()[0]) + 1
+    conn.execute("UPDATE txn SET step_seq=? WHERE id=?", (cur, txn))
+    return cur
+
+
+def _snapshot_note_deps_json(conn: Any, txn: str, path: str) -> Optional[str]:
+    is_tracked = path in NOTE_PATHS or (
+        conn.execute("SELECT 1 FROM txn WHERE id=?", (note_id(path),)).fetchone() is not None
+    )
+    if not is_tracked:
+        return None
+    snap_data = {
+        "reads": [
+            [str(p), str(ob if ob is not None else b), int(sq)]
+            for p, b, sq, ob in conn.execute(
+                "SELECT path, blob, obs_seq, obs_blob FROM read_set WHERE txn=? AND path<>?",
+                (txn, path),
+            ).fetchall()
+        ],
+        "writes": [
+            [str(p), str(ob if ob is not None else nb), int(sq)]
+            for p, nb, sq, ob in conn.execute(
+                "SELECT path, new_blob, obs_seq, obs_blob FROM write_set WHERE txn=? AND path<>?",
+                (txn, path),
+            ).fetchall()
+        ],
+        "projs": [
+            [str(p), str(q), str(ob if ob is not None else b), int(sq)]
+            for p, q, b, sq, ob in conn.execute(
+                "SELECT path, query, blob, obs_seq, obs_blob FROM projection_read "
+                "WHERE txn=? AND path<>?",
+                (txn, path),
+            ).fetchall()
+        ],
+        "preds": [
+            [str(pat), str(or_ if or_ is not None else r), int(sq)]
+            for pat, r, sq, or_ in conn.execute(
+                "SELECT pattern, result, obs_seq, obs_result FROM predicate_read WHERE txn=?",
+                (txn,),
+            ).fetchall()
+        ],
+    }
+    return json.dumps(snap_data, separators=(",", ":"))
+
+
 class Session:
     """One agent's connection to the gateway."""
 
@@ -185,9 +233,23 @@ class Session:
                 except ValueError as exc:
                     self._record(call, f"FAILED ({exc})")
                     raise
+                with self.env.store.tx() as c:
+                    step = _next_step(c, str(self.txn))
+                    c.execute(
+                        "UPDATE write_set SET obs_seq=?, obs_blob=? WHERE txn=? AND path=?",
+                        (step, own, self.txn, path),
+                    )
                 if proj is not None:
                     self._record(call, f"own tentative slice, {_lines(proj.slice_text)} lines")
                     return proj.slice_text
+                self._record(call, f"own tentative version, {_lines(own_text)} lines")
+                return own_text
+            with self.env.store.tx() as c:
+                step = _next_step(c, str(self.txn))
+                c.execute(
+                    "UPDATE write_set SET obs_seq=?, obs_blob=? WHERE txn=? AND path=?",
+                    (step, own, self.txn, path),
+                )
             self._record(call, f"own tentative version, {_lines(own_text)} lines")
             return own_text
         if projection:
@@ -215,11 +277,14 @@ class Session:
         self._admit(call, None, write=False)
         txn, repo = self.txn, self.env.repo
         found = repo.grep(self._row()["snapshot"], needle)
+        joined = "\n".join(found)
         with self.env.store.tx() as c:
+            step = _next_step(c, str(txn))
             c.execute(
-                "INSERT INTO predicate_read(txn, pattern, result) VALUES (?,?,?) "
-                "ON CONFLICT(txn, pattern) DO UPDATE SET result=excluded.result",
-                (txn, needle, "\n".join(found)),
+                "INSERT INTO predicate_read(txn, pattern, result, obs_seq, obs_result) "
+                "VALUES (?,?,?,?,?) ON CONFLICT(txn, pattern) DO UPDATE SET "
+                "result=excluded.result, obs_seq=excluded.obs_seq, obs_result=excluded.obs_result",
+                (txn, needle, joined, step, joined),
             )
         result = set(found)
         for path, blob in self._writes():  # overlay the agent's own tentative writes
@@ -267,11 +332,16 @@ class Session:
             if blob == base:
                 c.execute("DELETE FROM write_set WHERE txn=? AND path=?", (self.txn, path))
             else:
+                step = _next_step(c, str(self.txn))
+                nd_json = _snapshot_note_deps_json(c, str(self.txn), path)
                 c.execute(
-                    "INSERT INTO write_set(txn, path, base_blob, new_blob, conflict) "
-                    "VALUES (?,?,?,?,0) ON CONFLICT(txn, path) DO UPDATE SET "
-                    "new_blob=excluded.new_blob, conflict=0",
-                    (self.txn, path, base, blob),
+                    "INSERT INTO write_set(txn, path, base_blob, new_blob, conflict, "
+                    "write_seq, obs_seq, obs_blob, note_deps) VALUES (?,?,?,?,0,?,?,?,?) "
+                    "ON CONFLICT(txn, path) DO UPDATE SET "
+                    "new_blob=excluded.new_blob, conflict=0, write_seq=excluded.write_seq, "
+                    "obs_seq=excluded.obs_seq, obs_blob=excluded.obs_blob, "
+                    "note_deps=excluded.note_deps",
+                    (self.txn, path, base, blob, step, step, blob, nd_json),
                 )
         if blob == base:
             self._record(call, "back to the snapshot version (no tentative write)")
@@ -299,7 +369,8 @@ class Session:
         txn = self._admit("refresh()", None, write=False)
         env = self.env
         main, row = env.repo.resolve(MAIN_REF), self._row()
-        stale = env.tracker.stale(env.store.conn, txn, main) if main != row["snapshot"] else []
+        moved = int(main != row["snapshot"])
+        stale = env.tracker.stale(env.store.conn, txn, main) if moved else []
         with env.store.tx() as c:
             env.tracker.notify(c, txn, main, stale)
         deltas = tuple(self._deliver())
@@ -346,16 +417,35 @@ class Session:
                 projs,
             )
             for fb_txn, fb_path, fb_blob in fallback_reads:
+                prev_proj = c.execute(
+                    "SELECT obs_seq, obs_blob, blob FROM projection_read "
+                    "WHERE txn=? AND path=? ORDER BY obs_seq DESC LIMIT 1",
+                    (fb_txn, fb_path),
+                ).fetchone()
+                p_seq = int(prev_proj["obs_seq"]) if prev_proj is not None else 0
+                p_blob = (
+                    str(prev_proj["obs_blob"] or prev_proj["blob"])
+                    if prev_proj is not None
+                    else fb_blob
+                )
+                prev_whole = c.execute(
+                    "SELECT obs_seq, obs_blob FROM read_set WHERE txn=? AND path=?",
+                    (fb_txn, fb_path),
+                ).fetchone()
+                if prev_whole is not None and int(prev_whole["obs_seq"]) >= p_seq:
+                    p_seq = int(prev_whole["obs_seq"])
+                    p_blob = str(prev_whole["obs_blob"] or p_blob)
                 c.execute("DELETE FROM projection_read WHERE txn=? AND path=?", (fb_txn, fb_path))
                 c.execute(
-                    "INSERT INTO read_set(txn, path, blob) VALUES (?,?,?) "
-                    "ON CONFLICT(txn, path) DO UPDATE SET blob=excluded.blob",
-                    (fb_txn, fb_path, fb_blob),
+                    "INSERT INTO read_set(txn, path, blob, obs_seq, obs_blob) VALUES (?,?,?,?,?) "
+                    "ON CONFLICT(txn, path) DO UPDATE SET "
+                    "blob=excluded.blob, obs_seq=excluded.obs_seq, obs_blob=excluded.obs_blob",
+                    (fb_txn, fb_path, fb_blob, p_seq, p_blob),
                 )
             c.execute(
-                "UPDATE txn SET snapshot=?, state='ACTIVE' WHERE id=? "
+                "UPDATE txn SET snapshot=?, state='ACTIVE', refreshed=refreshed+? WHERE id=? "
                 "AND state IN ('ACTIVE','REPAIR')",
-                (main, txn),
+                (main, moved, txn),
             )
         git(["checkout", "-q", "--detach", "--force", main], cwd=row["workspace"])
         for path, blob in self._writes():
@@ -458,10 +548,12 @@ class Session:
         """Read ``path`` at the snapshot and record the observed version (or absence)."""
         blob = self.env.repo.blob_at(self._row()["snapshot"], path)
         with self.env.store.tx() as c:
+            step = _next_step(c, str(self.txn))
             c.execute(
-                "INSERT INTO read_set(txn, path, blob) VALUES (?,?,?) "
-                "ON CONFLICT(txn, path) DO UPDATE SET blob=excluded.blob",
-                (self.txn, path, blob),
+                "INSERT INTO read_set(txn, path, blob, obs_seq, obs_blob) VALUES (?,?,?,?,?) "
+                "ON CONFLICT(txn, path) DO UPDATE SET "
+                "blob=excluded.blob, obs_seq=excluded.obs_seq, obs_blob=excluded.obs_blob",
+                (self.txn, path, blob, step, blob),
             )
         return None if blob == NULL_OID else self.env.repo.get_blob(blob)
 
@@ -472,37 +564,45 @@ class Session:
         blob = self.env.repo.blob_at(self._row()["snapshot"], path)
         if blob == NULL_OID:
             with self.env.store.tx() as c:
+                step = _next_step(c, str(self.txn))
                 c.execute(
-                    "INSERT INTO read_set(txn, path, blob) VALUES (?,?,?) "
-                    "ON CONFLICT(txn, path) DO UPDATE SET blob=excluded.blob",
-                    (self.txn, path, blob),
+                    "INSERT INTO read_set(txn, path, blob, obs_seq, obs_blob) VALUES (?,?,?,?,?) "
+                    "ON CONFLICT(txn, path) DO UPDATE SET "
+                    "blob=excluded.blob, obs_seq=excluded.obs_seq, obs_blob=excluded.obs_blob",
+                    (self.txn, path, blob, step, blob),
                 )
             return None
         raw = self.env.repo.cat_blobs([blob])[blob]
         content = decode_blob_bytes(raw)
         if content is None:
             with self.env.store.tx() as c:
+                step = _next_step(c, str(self.txn))
                 c.execute(
-                    "INSERT INTO read_set(txn, path, blob) VALUES (?,?,?) "
-                    "ON CONFLICT(txn, path) DO UPDATE SET blob=excluded.blob",
-                    (self.txn, path, blob),
+                    "INSERT INTO read_set(txn, path, blob, obs_seq, obs_blob) VALUES (?,?,?,?,?) "
+                    "ON CONFLICT(txn, path) DO UPDATE SET "
+                    "blob=excluded.blob, obs_seq=excluded.obs_seq, obs_blob=excluded.obs_blob",
+                    (self.txn, path, blob, step, blob),
                 )
             return self.env.repo.get_blob(blob)
         res = evaluate_projection(content, query)
         if res is None:
             with self.env.store.tx() as c:
+                step = _next_step(c, str(self.txn))
                 c.execute(
-                    "INSERT INTO read_set(txn, path, blob) VALUES (?,?,?) "
-                    "ON CONFLICT(txn, path) DO UPDATE SET blob=excluded.blob",
-                    (self.txn, path, blob),
+                    "INSERT INTO read_set(txn, path, blob, obs_seq, obs_blob) VALUES (?,?,?,?,?) "
+                    "ON CONFLICT(txn, path) DO UPDATE SET "
+                    "blob=excluded.blob, obs_seq=excluded.obs_seq, obs_blob=excluded.obs_blob",
+                    (self.txn, path, blob, step, blob),
                 )
             return content
         with self.env.store.tx() as c:
+            step = _next_step(c, str(self.txn))
             c.execute(
-                "INSERT INTO projection_read(txn, path, query, blob, digest) "
-                "VALUES (?,?,?,?,?) ON CONFLICT(txn, path, query) "
-                "DO UPDATE SET blob=excluded.blob, digest=excluded.digest",
-                (self.txn, path, res.query, blob, res.digest),
+                "INSERT INTO projection_read(txn, path, query, blob, digest, obs_seq, obs_blob) "
+                "VALUES (?,?,?,?,?,?,?) ON CONFLICT(txn, path, query) DO UPDATE SET "
+                "blob=excluded.blob, digest=excluded.digest, "
+                "obs_seq=excluded.obs_seq, obs_blob=excluded.obs_blob",
+                (self.txn, path, res.query, blob, res.digest, step, blob),
             )
         return res.slice_text
 
@@ -511,11 +611,16 @@ class Session:
         blob = repo.put_blob(content)
         base = repo.blob_at(self._row()["snapshot"], path)
         with self.env.store.tx() as c:
+            step = _next_step(c, str(self.txn))
+            nd_json = _snapshot_note_deps_json(c, str(self.txn), path)
             c.execute(
-                "INSERT INTO write_set(txn, path, base_blob, new_blob, conflict) "
-                "VALUES (?,?,?,?,0) ON CONFLICT(txn, path) DO UPDATE SET "
-                "new_blob=excluded.new_blob, conflict=0",
-                (self.txn, path, base, blob),
+                "INSERT INTO write_set(txn, path, base_blob, new_blob, conflict, "
+                "write_seq, obs_seq, obs_blob, note_deps) VALUES (?,?,?,?,0,?,?,?,?) "
+                "ON CONFLICT(txn, path) DO UPDATE SET "
+                "new_blob=excluded.new_blob, conflict=0, write_seq=excluded.write_seq, "
+                "obs_seq=excluded.obs_seq, obs_blob=excluded.obs_blob, "
+                "note_deps=excluded.note_deps",
+                (self.txn, path, base, blob, step, step, blob, nd_json),
             )
         self._materialize(path, content)
 
@@ -556,13 +661,17 @@ class Session:
         rebased: List[str] = []
         conflicts: List[str] = []
         rows = self.env.store.conn.execute(
-            "SELECT path, base_blob, new_blob FROM write_set WHERE txn=?", (self.txn,)
+            "SELECT path, base_blob, new_blob, conflict FROM write_set WHERE txn=?",
+            (self.txn,),
         )
-        for path, base, new in rows.fetchall():
+        for path, base, new, old_conflict in rows.fetchall():
             current = repo.blob_at(main, path)
             if current == base:
+                if int(old_conflict):
+                    conflicts.append(path)
                 continue
             text, clean = repo.merge_blobs(new, base, current)
-            updates.append((path, current, repo.put_blob(text), 0 if clean else 1))
-            (rebased if clean else conflicts).append(path)
+            bad = 1 if (int(old_conflict) or not clean) else 0
+            updates.append((path, current, repo.put_blob(text), bad))
+            (conflicts if bad else rebased).append(path)
         return updates, rebased, conflicts
