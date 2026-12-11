@@ -126,7 +126,10 @@ class DependencyTracker:
                 f"SELECT r.txn FROM read_set r JOIN delta_path d ON d.path = r.path "
                 f"JOIN txn t ON t.id = r.txn WHERE t.state IN {_LIVE} UNION "
                 f"SELECT w.txn FROM write_set w JOIN delta_path d ON d.path = w.path "
-                f"JOIN txn t ON t.id = w.txn WHERE t.state IN {_LIVE}"
+                f"JOIN txn t ON t.id = w.txn WHERE t.state IN {_LIVE} UNION "
+                f"SELECT n.txn FROM notification n JOIN delta_path d "
+                f"ON n.kind = 'file' AND d.path = n.target "
+                f"JOIN txn t ON t.id = n.txn WHERE t.state IN {_LIVE}"
             )
         }
         patterns = [
@@ -307,20 +310,14 @@ class DependencyTracker:
         """Queue one notification per newly stale dependency; returns the new ones."""
         fresh = []
         for dep in deps:
-            latest = conn.execute(
-                "SELECT new_value FROM notification WHERE txn=? AND kind=? AND target=? "
-                "ORDER BY id DESC LIMIT 1",
-                (txn, dep.kind, dep.target),
-            ).fetchone()
-            if latest is not None and str(latest[0]) != dep.new_value:
-                conn.execute(
-                    "DELETE FROM notification WHERE txn=? AND kind=? AND target=? "
-                    "AND new_value=? AND delivered=1",
-                    (txn, dep.kind, dep.target, dep.new_value),
-                )
+            conn.execute(
+                "DELETE FROM notification WHERE txn=? AND kind=? AND target=? "
+                "AND new_value<>? AND delivered=1",
+                (txn, dep.kind, dep.target, dep.new_value),
+            )
             cur = conn.execute(
                 "INSERT INTO notification(txn, cause, kind, target, old_value, new_value) "
-                "VALUES (?,?,?,?,?,?) ON CONFLICT DO NOTHING",
+                "VALUES (?,?,?,?,?,?) ON CONFLICT(txn, kind, target, new_value) DO NOTHING",
                 (txn, cause, dep.kind, dep.target, dep.old_value, dep.new_value),
             )
             if cur.rowcount == 1:

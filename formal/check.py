@@ -910,7 +910,7 @@ def _repair_transitions(
                 "VALIDATED",
                 "REPAIR",
             ):
-                upd = replace(ag, state="REPAIR", refreshed=False)
+                upd = replace(ag, state="REPAIR", refreshed=False, has_refreshed=True)
                 out.append(
                     (
                         f"DeliverNotification(A{idx + 1},F{f_idx + 1})",

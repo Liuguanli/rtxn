@@ -494,6 +494,8 @@ def start(
     state: Dict[str, Any],
     entry: Dict[str, Any],
 ) -> Dict[str, Any]:
+    if opts.mode != REACTIVE:
+        return {}
     flagged = stale_notes(env)
     entry["stale_notes"] = [n.path for n in flagged]
     if not flagged:
@@ -520,7 +522,7 @@ def post(
     entry["writes"] = sync_writes(session, notes)
     entry["barrier"] = _consumer_hold(opts, session, state)
     context = _fresh(notes, state)
-    if not state.get("note_warned"):
+    if opts.mode == REACTIVE and not state.get("note_warned"):
         flagged = stale_notes(env)
         if flagged:
             state["note_warned"] = [n.path for n in flagged]
@@ -563,7 +565,8 @@ def stop(
         _mark(opts.barrier, OBSERVED, opts.agent)  # a finished consumer releases the provider
     if session.txn is None:
         return {}
-    ws, notes = session.workspace, []
+    ws = session.workspace
+    notes: List[str] = []
     entry["txn"] = session.txn
     entry["writes"] = sync_writes(session, notes)
     entry["barrier"] = _provider_hold(opts, state)

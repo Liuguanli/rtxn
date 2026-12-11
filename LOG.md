@@ -12,6 +12,34 @@ Result:   numbers and verdict; links to logs/runs/... and the report
 Next:     follow-up or open question
 ```
 
+## 2026-12-11 17:10  Hermetic equal-gate rerun (108 sessions, 0 leaks), projection ABA re-arming, and Q1b diff-delivery C1->C2 downgrade (Copilot, assisting the author)
+
+What: Updates `bench/{equal_gate_live,unbarriered_live}.py`,
+`rtxn/{deps,gateway,hooks,notes}.py`, `formal/AgentConcurrency.tla`, `formal/check.py`,
+`formal/README.md`, `tests/test_{projections,formal}.py`, `logs/equal_gate/`,
+`results/{equal_gate_runs,equal_gate_summary,formal_verification}.csv`, `README.md`,
+`ARTIFACT.md`, and `EXPERIMENTS.md`.
+
+Why: Isolates Copilot CLI subprocesses (`COPILOT_HOME` + `RTXN_HOME`) in
+`equal_gate_live.py` and `unbarriered_live.py` so host `~/.copilot` hooks/plugins cannot
+leak into `mq`/`occ`/`ctr`/`rtxn` runs, gates `stale_notes` hook warnings on
+`mode == REACTIVE`, archives both `A-hook.events.jsonl` and `B-hook.events.jsonl`, fixes
+projection `ABA` (`r0 -> r1 [delivered] -> r0 -> r1`) re-arming while preserving
+`FULL == DELTA` equivalence and post-refresh note `cause` attribution, and downgrades
+`txn.refreshed` (`0 -> 1`, `C2`) on diff delivery (`Q1b`) in both Python and `TLA+`/`TLC`.
+
+Result: All 48 equal-gate live 2-agent runs (`108` sessions: `12/12` `OCC` cold restarts
+`B2`, `0` host-hook leaks across all 48 runs; `228` main live runs / `444` sessions total)
+publish `0/12` stale outputs, while mid-turn diffs in `rtxn` cut median consumer tokens by
+`23–52%` (`80.1k` vs. `104.7k` OCC, `106.4k` CTR, `168.5k` MQ), consumer AI credits by
+`14–24%` (`12.5` vs. `14.4` CTR, `15.7` MQ, `16.5` OCC, lowest median on all 4 models),
+and active consumer time by `13–38%` (`49.2 s` vs. `56.4 s`, `76.6 s`, `79.6 s`; `2`
+blocked stops vs. `14` CTR, `16` MQ). `make verify` (`TLC v1.7.4`, 20 configs) passes
+across `6,663,469` unconditional-`C1` and `6,032,551` gated-`C2` 3-agent states;
+`make check` (`137` tests) and `make check-pg` (PostgreSQL 18) pass (`logs/runs/20261211T060021Z-check-pg.log`).
+
+Next: Tag `v0.3.7` and record its source-archive SHA-256.
+
 ## 2026-12-11 13:08  Tag v0.3.6: ABA notify re-arming, C1/C2 DB tier, relational note_deps, 6.27M TLA+, and 48 equal-gate live runs
 
 What: Annotated tag `v0.3.6` on `d238479` (clean tree). Adds `ABA` notification re-arming,

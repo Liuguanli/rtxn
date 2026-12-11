@@ -1,24 +1,24 @@
 {
   "totalPremiumRequestCost": 15,
   "totalUserRequests": 1,
-  "totalNanoAiu": 7344720000,
+  "totalNanoAiu": 7203900000,
   "aiCreditsStatus": "complete",
   "tokenDetails": {
     "input": {
       "tokenCount": 340
     },
     "cache_read": {
-      "tokenCount": 35686
+      "tokenCount": 35945
     },
     "cache_write": {
-      "tokenCount": 7446
+      "tokenCount": 7554
     },
     "output": {
-      "tokenCount": 1386
+      "tokenCount": 1286
     }
   },
-  "totalApiDurationMs": 13766,
-  "sessionStartTime": "2026-12-11T00:07:39.864Z",
+  "totalApiDurationMs": 12663,
+  "sessionStartTime": "2026-12-11T04:06:08.248Z",
   "codeChanges": {
     "linesAdded": 0,
     "linesRemoved": 0,
@@ -32,35 +32,35 @@
         "cost": 15
       },
       "usage": {
-        "inputTokens": 43472,
-        "outputTokens": 1386,
-        "cacheReadTokens": 35686,
-        "cacheWriteTokens": 7446,
-        "reasoningTokens": 197
+        "inputTokens": 43839,
+        "outputTokens": 1286,
+        "cacheReadTokens": 35945,
+        "cacheWriteTokens": 7554,
+        "reasoningTokens": 120
       },
-      "cacheExpiresAt": "2026-12-11T00:12:51.015Z",
-      "totalNanoAiu": 7344720000,
+      "cacheExpiresAt": "2026-12-11T04:11:18.763Z",
+      "totalNanoAiu": 7203900000,
       "aiCreditsStatus": "complete",
       "tokenDetails": {
         "input": {
           "tokenCount": 340
         },
         "cache_read": {
-          "tokenCount": 35686
+          "tokenCount": 35945
         },
         "cache_write": {
-          "tokenCount": 7446
+          "tokenCount": 7554
         },
         "output": {
-          "tokenCount": 1386
+          "tokenCount": 1286
         }
       }
     }
   },
   "agentMetrics": {
     "main": {
-      "totalApiDurationMs": 13766,
-      "totalNanoAiu": 7344720000,
+      "totalApiDurationMs": 12663,
+      "totalNanoAiu": 7203900000,
       "modelMetrics": {
         "claude-opus-5.5": {
           "requests": {
@@ -68,25 +68,25 @@
             "cost": 15
           },
           "usage": {
-            "inputTokens": 43472,
-            "outputTokens": 1386,
-            "cacheReadTokens": 35686,
-            "cacheWriteTokens": 7446,
-            "reasoningTokens": 197
+            "inputTokens": 43839,
+            "outputTokens": 1286,
+            "cacheReadTokens": 35945,
+            "cacheWriteTokens": 7554,
+            "reasoningTokens": 120
           },
-          "totalNanoAiu": 7344720000,
+          "totalNanoAiu": 7203900000,
           "tokenDetails": {
             "input": {
               "tokenCount": 340
             },
             "cache_read": {
-              "tokenCount": 35686
+              "tokenCount": 35945
             },
             "cache_write": {
-              "tokenCount": 7446
+              "tokenCount": 7554
             },
             "output": {
-              "tokenCount": 1386
+              "tokenCount": 1286
             }
           }
         }
@@ -107,26 +107,26 @@
           "cost": 15
         },
         "usage": {
-          "inputTokens": 43472,
-          "outputTokens": 1386,
-          "cacheReadTokens": 35686,
-          "cacheWriteTokens": 7446,
-          "reasoningTokens": 197
+          "inputTokens": 43839,
+          "outputTokens": 1286,
+          "cacheReadTokens": 35945,
+          "cacheWriteTokens": 7554,
+          "reasoningTokens": 120
         },
-        "totalNanoAiu": 7344720000,
+        "totalNanoAiu": 7203900000,
         "aiCreditsStatus": "complete",
         "tokenDetails": {
           "input": {
             "tokenCount": 340
           },
           "cache_read": {
-            "tokenCount": 35686
+            "tokenCount": 35945
           },
           "cache_write": {
-            "tokenCount": 7446
+            "tokenCount": 7554
           },
           "output": {
-            "tokenCount": 1386
+            "tokenCount": 1286
           }
         }
       },
@@ -134,6 +134,6 @@
     }
   ],
   "currentModel": "claude-opus-5.5",
-  "lastCallInputTokens": 11759,
-  "lastCallOutputTokens": 580
+  "lastCallInputTokens": 11844,
+  "lastCallOutputTokens": 471
 }

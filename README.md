@@ -111,11 +111,11 @@ make stress    # Successive invalidation, bad repair, and mid-CAS crash recovery
 
 ## Key Results
 
-### 1. Live Agents in Unmodified GitHub Copilot CLI (`228` main runs / `441` sessions)
+### 1. Live Agents in Unmodified GitHub Copilot CLI (`228` main runs / `444` sessions)
 
 Four models (`Claude Haiku 4.5`, `Claude Opus 5.5`, `Gemini 4 Carbon`, `GPT-6.2 Sol` × 3 runs/cell) using stock CLI tools and prompts mentioning neither `rtxn` nor other agents:
 - **`156` controlled runs (`288` sessions)** in the table below;
-- **`48` equal-gate runs (`105` sessions)** under identical cross-file consistency checks (`0 / 12` stale across `MQ`, `OCC`, `CTR`, and `rtxn`), where mid-turn diffs in `rtxn` cut median consumer tokens by **`29–35%`** (`83.6k` vs. `118.2k` CTR, `119.5k` MQ, `127.6k` OCC), consumer credits by **`15–26%`** (`13.1` vs. `15.4`, `15.5`, `17.7`, winning on all 4 models), and active consumer time by **`15–31%`** (`60.0s` vs. `70.7s`, `70.8s`, `86.6s`);
+- **`48` equal-gate runs (`108` sessions, isolated `COPILOT_HOME` / `RTXN_HOME`)** under identical cross-file consistency checks (`0 / 12` stale across `MQ`, `OCC`, `CTR`, and `rtxn`), where mid-turn diffs in `rtxn` cut median consumer tokens by **`23–52%`** (`80.1k` vs. `104.7k` OCC, `106.4k` CTR, `168.5k` MQ), consumer credits by **`14–24%`** (`12.5` vs. `14.4` CTR, `15.7` MQ, `16.5` OCC, lowest median on all 4 models), and active consumer time by **`13–38%`** (`49.2s` vs. `56.4s`, `76.6s`, `79.6s`; `2` blocked stops vs. `14` CTR, `16` MQ, and `12/12` OCC cold restarts);
 - **`24` simultaneous `t = 0` zero-barrier runs (`48` sessions)** where `rtxn` yields `9 / 12` consistent `eval.tex` (repairing all `9 / 9` P1 overlaps vs. `0 / 12` in Git) and flags `3 / 3` P2 pinned notes (`0 / 3` unpinned `eval.tex`).
 
 | Method | Sales Report: Stale ↓ | Sales Report: Correct ↑ | `AGENTS.md` Note: Stale ↓ | Semantic Pair: Broken `main` ↓ | Semantic Pair: Correct ↑ |
@@ -131,7 +131,7 @@ Four models (`Claude Haiku 4.5`, `Claude Opus 5.5`, `Gemini 4 Carbon`, `GPT-6.2 
 
 | Suite | Scale | Headline Finding |
 |---|---|---|
-| **TLA+ / TLC Verification** | `20` configs (`6.27M` C1 & `5.67M` C1+C2 3-agent states) | **`rtxn` passes all invariants** (`SnapshotConsistency`, unconditional `C1CommitConsistency` across `6.27M` 3-agent states without tests, test-gated `CommitConsistency` across `5.67M` states, `ConflictDetection`, `InFlightNotification`, `NotificationIntegrity` with 3-way write rebase), while `TLC` finds safety counterexamples across write-only/streaming baselines (`git`, untested `mq`, `storm`, `claim`, `coagent`) and live-notice or crash-intent gaps in `occ`, `ctr`, and unlogged 2PC ([`formal/`](formal/README.md)). |
+| **TLA+ / TLC Verification** | `20` configs (`6.66M` C1 & `6.03M` C1+C2 3-agent states) | **`rtxn` passes all invariants** (`SnapshotConsistency`, unconditional `C1CommitConsistency` across `6.66M` 3-agent states without tests, test-gated `CommitConsistency` across `6.03M` states, `ConflictDetection`, `InFlightNotification`, `NotificationIntegrity` with 3-way write rebase and `Q1b` diff-delivery downgrade), while `TLC` finds safety counterexamples across write-only/streaming baselines (`git`, untested `mq`, `storm`, `claim`, `coagent`) and live-notice or crash-intent gaps in `occ`, `ctr`, and unlogged 2PC ([`formal/`](formal/README.md)). |
 | **CooperBench Replay** | `199` features (`652` pairs + `374` groups, `24,624` + `3,912` runs) | Lowest safe makespan (**`0.83 → 0.62×`** serial vs. `0.93 → 0.69×` CTR, `1.16 → 1.11×` OCC, `0.88×` worktree CoAgent with `2.2` idle turns); beats cold OCC until **`2.6–3.3`** repair calls/conflict. |
 | **AsynCodeBench Cross-File** | `40` disjoint contracts × `5` seeds (`200` runs/method) | **`0 / 103`** in-flight stale outputs (vs. `103 / 103` Git/MQ, `51 / 157` CoAgent, `5 / 137` STORM); `NOTE` view pinning flags **`97 / 97`** post-commit stale runs. |
 | **Crash & Forgery Tests** | `2,052` mid-publish kills + `27` metadata attacks | **`0 / 3,404`** lost notifications with pre-CAS intents (`307 / 3,548` lost without); blocks **`9 / 13`** forgery attacks (vs. `1 / 7` STORM, `2 / 7` Claim Plane). |

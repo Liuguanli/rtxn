@@ -2,11 +2,11 @@
 
 This repository holds the code, results, and recorded session logs behind *Agent
 Inconsistency Is a Transaction Problem [Vision]* (PVLDB Vision track, reporting tag
-`v0.3.6`). [`LOG.md`](LOG.md) records each tag's commit id and the SHA-256 of its source
+`v0.3.7`). [`LOG.md`](LOG.md) records each tag's commit id and the SHA-256 of its source
 archive (a file cannot contain its own hash).
 
 To `v0.2.4`, `v0.3.x` adds:
-* **228 main live runs (441 sessions)** in unmodified GitHub Copilot CLI 1.0.107 across
+* **228 main live runs (444 sessions)** in unmodified GitHub Copilot CLI 1.0.107 across
   Claude Haiku 4.5, Claude Opus 5.5, Gemini 4 Carbon, and GPT-6.2 Sol (`pilot/fig1.py`,
   `pilot/notes.py` exercising `rtxn.gc.collect()` with pinned `NOTE` holders,
   `pilot/cooper.py` on CooperBench `pallets_click_task` 2800,
@@ -67,7 +67,7 @@ benchmarks), Git 2.54.0, SQLite 3.51.0, PostgreSQL 18.6, and psycopg 3.2.13. CI 
 
 ```bash
 git clone https://github.com/Liuguanli/rtxn && cd rtxn
-TAG=v0.3.6     # version reported by the PVLDB Vision paper (v0.2.4 is the earlier scripted-only snapshot)
+TAG=v0.3.7     # version reported by the PVLDB Vision paper (v0.2.4 is the earlier scripted-only snapshot)
 git checkout "$TAG"
 git archive --format=tar --prefix="rtxn-$TAG/" "$TAG" | shasum -a 256   # or sha256sum; compare with LOG.md
 make check     # about 2 minutes: unit tests, smoke benchmarks, EXPERIMENTS.md/figure invariant check, example, stress cases
@@ -100,7 +100,7 @@ and in new container runs of CooperBench's tests. Times are from the recorded ru
 
 | Paper | Claim | Command | Expected output | Time |
 |---|---|---|---|---:|
-| Vision §3.3, Table 1 (Formal `TLA+` / `TLC` verification across all methods) | Exhaustive `TLC` model checking (`formal/AgentConcurrency.tla`, 20 configs, matching `Coordinator._attempt` and `gateway.py` 3-way write rebase) verifies `SnapshotConsistency`, unconditional `C1CommitConsistency` (`6,272,329` 3-agent states without tests, with uncooperative C2), test-gated `CommitConsistency` (`5,671,474` 3-agent states), `ConflictDetection`, `InFlightNotification`, and `NotificationIntegrity` (`0` violations), confirms Merge Queue safety when tests cover conflicts (`15,685` states), reproduces the `C2` `R5b` boundary (`30,801` states), and finds safety counterexamples across write-only/streaming baselines (`git`, untested `mq`, `storm`, `claim`, `coagent`) plus live-notice or crash-intent gaps in `occ`, `ctr`, and `rtxn_nointent` | `make verify` | `results/formal_verification.csv` counts match (all 20 rows match expected `PASS` / `COUNTEREXAMPLE` verdicts and distinct state counts) | 2.5 min |
+| Vision §3.3, Table 1 (Formal `TLA+` / `TLC` verification across all methods) | Exhaustive `TLC` model checking (`formal/AgentConcurrency.tla`, 20 configs, matching `Coordinator._attempt`, `Q1b` diff-delivery downgrade, and `gateway.py` 3-way write rebase) verifies `SnapshotConsistency`, unconditional `C1CommitConsistency` (`6,663,469` 3-agent states without tests, with uncooperative C2), test-gated `CommitConsistency` (`6,032,551` 3-agent states), `ConflictDetection`, `InFlightNotification`, and `NotificationIntegrity` (`0` violations), confirms Merge Queue safety when tests cover conflicts (`15,685` states), reproduces the `C2` `R5b` boundary (`31,750` states), and finds safety counterexamples across write-only/streaming baselines (`git`, untested `mq`, `storm`, `claim`, `coagent`) plus live-notice or crash-intent gaps in `occ`, `ctr`, and `rtxn_nointent` | `make verify` | `results/formal_verification.csv` counts match (all 20 rows match expected `PASS` / `COUNTEREXAMPLE` verdicts and distinct state counts) | 2.5 min |
 | §5.1 | Git merges B's stale code cleanly, but 2 of 5 integration tests fail; OCC restarts B (10 calls, 32 lines); rtxn repairs it (9 calls, 19 lines) and passes 5 of 5 | `make example` | 27 `[ok]` lines and the mode table; exit code 0 | 9 s |
 | §3.1, §3.2, §4.4, §5.1 (bypass, recovery, phantom) | A force-push or raw `update-ref` of `main` is rejected by the ref guard; writes to tests are denied; a stale or failing commit is refused; a crash before or after the ref CAS is recovered, and recovery is idempotent; a new caller that matches another agent's earlier search (a phantom) triggers a repair | `make example` | the same run: modes `bypass` 8/8, `recovery` 5/5, `phantom` 4/4 | |
 | §5.1 (stress cases) | Successive invalidation (B repairs twice in 11 calls; commit-time repair 13, OCC 15), a known-bad repair, and a crash after the ref CAS: bad patches are rejected and `main` does not move; commits return `PAUSED` until `python3 -m rtxn.recover` runs; recovery is idempotent | `make stress` | 37 `[ok]` lines; `results/stress.csv` unchanged (`git diff --exit-code results/stress.csv`) | 13 s |
@@ -129,7 +129,7 @@ and in new container runs of CooperBench's tests. Times are from the recorded ru
 | §5.4, Limitations | 40 of the 44 dependency points annotated in AsynCodeBench's 15 pilot tasks join a producer and a consumer that edit disjoint files | `python3 -B -m bench.asyncodebench_static` | `results/asyncodebench_*.csv` unchanged: `dependencies` 44, `dependencies_disjoint_files` 40 | 0.03 s |
 | Vision §4 (AsynCodeBench & CoAgent) | Across 200 unforced AsynCodeBench cross-file runs (40 disjoint contracts × 5 seeds), P1 overlap occurs in 103 worktree runs (Git/merge queue 103/103 stale; CoAgent 51/157 stale; STORM 5/137 stale; OCC/CTR/rtxn 0/103 stale) and P2 consumer-first in 97 runs (`NOTE` pinning flags 97/97). On all 652 CooperBench pairs (3,912 CoAgent runs), streaming CoAgent reaches 0.79 rounds with 91% dirty reads and gated worktree CoAgent 0.88 rounds (2.2 idle turns) vs. rtxn 0.83 | `make bench-xfile` | `results/xfile_asyncodebench.csv` and `results/coagent_cooperbench.csv` unchanged | 7 min |
 | Vision §4, Table 2 (156 controlled live runs + 12 Haiku pilot runs) | On the sales report (60 runs, 120 sessions), Git and merge queue publish stale analyses in 12/12 runs, STORM in 7/12, and rtxn in 0/12 (worktrees or 1-dir; Haiku pilot cuts consumer tokens from 47k under CTR/OCC to 34k). On `AGENTS.md` after `rtxn.gc.collect()` (24 runs, 24 sessions), Git publishes 3/12 stale claims and rtxn 0/12 (`49 ms` median `sessionStart`, 8–22% fewer frontier credits). On the Click semantic pair (72 runs, 144 sessions), Git per-branch CI leaves 8/12 broken merges and rtxn 0/12 (gate rejects at least once in 9 rtxn/OCC and 11 CTR runs; ≤7 blocked stops per agent, rtxn ≤4; 29–321 mean credits/run, 30–500 cap/session; 9.3k total credits across all 156 controlled runs) | `python3 -B -m pilot.fig1_summary && python3 -B -m pilot.notes_summary && python3 -B -m pilot.cooper_summary && python3 -B -m pilot.native_summary` | `results/fig1*`, `results/notes*`, `results/cooper*`, `results/native*` unchanged; 3,274/3,274 successful tool calls intercepted across 132 controlled hook sessions (`63 ms` median, `1.2 s` p95) | 2 s |
-| Vision §4 (48 equal-gate live runs) | Under identical cross-file consistency checks (4 models × `mq`, `occ`, `ctr`, `rtxn` × 3 reps, 105 sessions), all four methods publish `0/12` stale outputs (`12/12` pass); mid-turn diffs in `rtxn` cut median consumer tokens by `29–35%` (`83.6k` vs. `118.2k` CTR, `119.5k` MQ, `127.6k` OCC), consumer credits by `15–26%` (`13.1` vs. `15.4`, `15.5`, `17.7`, winning on all 4 models), and active consumer time by `15–31%` (`60.0 s` vs. `70.7 s`, `70.8 s`, `86.6 s`; `4` blocked stops vs. `12` CTR, `11` MQ, and `12/12` OCC restarts) | `python3 -B -m bench.equal_gate_live --from-log` | `results/equal_gate_runs.csv` and `results/equal_gate_summary.csv` unchanged | 0.05 s |
+| Vision §4 (48 equal-gate live runs) | Under identical cross-file consistency checks (4 models × `mq`, `occ`, `ctr`, `rtxn` × 3 reps, 108 isolated sessions), all four methods publish `0/12` stale outputs (`12/12` pass); mid-turn diffs in `rtxn` cut median consumer tokens by `23–52%` (`80.1k` vs. `104.7k` OCC, `106.4k` CTR, `168.5k` MQ), consumer credits by `14–24%` (`12.5` vs. `14.4` CTR, `15.7` MQ, `16.5` OCC, lowest median on all 4 models), and active consumer time by `13–38%` (`49.2 s` vs. `56.4 s`, `76.6 s`, `79.6 s`; `2` blocked stops vs. `14` CTR, `16` MQ, and `12/12` OCC restarts) | `python3 -B -m bench.equal_gate_live --from-log` | `results/equal_gate_runs.csv` and `results/equal_gate_summary.csv` unchanged (`0` host-hook leaks across all 48 runs) | 0.05 s |
 | Vision §4 (24 unbarriered live runs) | Simultaneous `t=0` launch with zero barrier (4 models × `git` vs. `rtxn` × 3 reps, 48 sessions): natural timing hits P1 overlap in 19/24 runs and P2 consumer-first in 5/24 (0/24 serial). Git yields `0/12` consistent `eval.tex`; rtxn yields `9/12` consistent `eval.tex` (refreshing all `9/9` P1 overlaps at `1.30x` overlap median credits, `1.20x` overall) and flags pinned `AGENTS.md` in all `3/3` P2 runs while unpinned `eval.tex` stays stale (`0/3`) | `python3 -B -m bench.unbarriered_live --from-log` | `results/unbarriered_runs.csv` and `results/unbarriered_summary.csv` unchanged | 0.05 s |
 | Vision §4 (5-step LLM conflict scan vs. rtxn) | Across a 5-step consumer session, rtxn checks take `0.30–0.40 s` and `0` credits (`0.12–148 ms` for baselines missing stale reads, `70–321 ms` for OCC/CTR) vs. `72–330 s` and `15–73` credits for per-step LLM conflict scans | `make bench-scan` | `results/scan_compare_steps.csv` and `results/scan_compare_summary.csv` counts match | 10 s |
 | Vision §4, §5.2 (`π_i` AST/CSV projections) | Deterministic Python AST projections (`1.0 ms` median across 560 same-file CooperBench Python pairs, rendered comment-free via `ast.unparse`) identify `11.7%` (`17/145`) of clean-merging same-file pairs with disjoint symbol closures; in live Copilot CLI runs via the MCP slice gateway (`py:get_user`), projections cut unrelated-edit false alarms from `3/3` to `0/3` and consumer usage from `37.6k` to `20.3k` tokens while catching `3/3` true changes | `make bench-projection` | `results/projection_cooperbench.csv`, `results/projection_live_runs.csv`, and `results/projection_summary.csv` counts match | 1.5 s |
@@ -216,12 +216,12 @@ deterministically from the committed `logs/` directories via `--from-log` /
   CooperBench's recorded runs on pairs, which would miss a conflict that needs three
   features. STORM, Claim Plane, and CoAgent run under our scheduler and tool calls in
   the scripted replays, not their own harnesses.
-* Live GitHub Copilot CLI runs cover four tasks (`fig1`, `notes` with `rtxn.gc`,
-  CooperBench `pallets_click_task` 2800, and the zero-barrier two-agent index/paper
-  workflow), four models, and three repetitions per cell (180 main runs, 336
-  sessions), plus Haiku pilots on `native` and `projection_eval` and 4-model per-step
-  staleness scans in `scan_compare`; live evaluation across all 652 CooperBench pairs
-  remains future work.
+* Live GitHub Copilot CLI runs cover five suites (`fig1`, `notes` with `rtxn.gc`,
+  CooperBench `pallets_click_task` 2800, the 48-run equal-gate comparison across `mq`,
+  `occ`, `ctr`, and `rtxn`, and the zero-barrier two-agent index/paper workflow), four
+  models, and three repetitions per cell (228 main runs, 444 sessions), plus Haiku
+  pilots on `native` and `projection_eval` and 4-model per-step staleness scans in
+  `scan_compare`; live evaluation across all 652 CooperBench pairs remains future work.
 * The robustness runs reuse the replay's test oracle, which follows CooperBench's
   recorded outcomes. Their crashes, like the metadata store's crash trials, are
   process kills (SIGKILL) at chosen points, not power loss or disk faults.

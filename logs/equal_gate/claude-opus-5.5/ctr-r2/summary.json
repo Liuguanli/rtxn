@@ -16,13 +16,13 @@
   "c2_commits": 1,
   "a_calls": 3,
   "b_calls": 5,
-  "a_tokens": 45078,
-  "b_tokens": 94547,
-  "a_credits": 7.477,
-  "b_credits": 15.335,
-  "total_credits": 22.812,
-  "b_hold_s": 20.47,
-  "a_active_s": 20.27,
-  "b_active_s": 49.12,
-  "wall_s": 69.59
+  "a_tokens": 45748,
+  "b_tokens": 92117,
+  "a_credits": 7.437,
+  "b_credits": 14.986,
+  "total_credits": 22.423,
+  "b_hold_s": 22.75,
+  "a_active_s": 22.39,
+  "b_active_s": 47.32,
+  "wall_s": 70.07
 }

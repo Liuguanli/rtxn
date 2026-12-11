@@ -223,12 +223,39 @@ In the 132 controlled sessions that rtxn's hooks attached to (the `reactive`, `c
 `occ` cells of the CooperBench pair, the `rtxn` and `shared` cells of Figure 1, and the
 `rtxn` cell of `pilot.notes`), the CLI ran rtxn's post-tool hook after each of the 3,274
 successful tool calls (`63 ms` median, `1.2 s` p95), and ran the `sessionStart` hook in all 12
-`pilot.notes` sessions (`49 ms` median): no successful call went unrecorded (plus 24
-unbarriered `rtxn` sessions below). The counts come from each session's event log
-(`*-events.jsonl`, successful `tool.execution_complete` events) and hook log
-(`*-hook.events.jsonl`). `postToolUse` does not fire on failed tool calls (30 across the 132
+`pilot.notes` sessions (`49 ms` median): no successful call went unrecorded. The counts
+come from each session's event log (`*-events.jsonl`, successful
+`tool.execution_complete` events) and hook log (`*-hook.events.jsonl`), with 84
+equal-gate and 24 unbarriered `rtxn` hook sessions (108 additional hook sessions)
+evaluated in the two suites below. `postToolUse` does not fire on failed tool calls (30 across the 132
 sessions; `postToolUseFailure` would cover them), and a hook sees a shell command's reads only
 as the tracked files the command names, so this counts the calls rtxn saw, not every read.
+
+### Equal-gate two-agent runs (`48` runs, `108` isolated sessions)
+
+`bench.equal_gate_live` compares `mq` (combined-tree merge queue), `occ` (abort + cold
+session restart `B2`), `ctr` (commit-time diff repair), and `rtxn` (mid-turn diff repair)
+under identical cross-file consistency checks (`tests/check_paper.py`) on the 16-file
+index/paper repository (`paper/eval.tex`, `paper/discussion.tex`, `AGENTS.md`), running
+each Copilot CLI subprocess in a hermetic `COPILOT_HOME` / `RTXN_HOME` (`0` host-plugin
+leaks across all 48 runs; 4 models × 4 methods × 3 repetitions = 48 runs, 108 sessions):
+
+| cell | runs | passed gate | stale published | B notified mid-turn | blocked stops | cold restarts | median B calls | median B tokens | median B credits | median B active (s) | median wall (s) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Merge queue (`mq`) | 12 | 12/12 | 0/12 | 0/12 | 16 | 0 | 22.5 | 168.5k | 15.7 | 79.6 | 116.9 |
+| MVCC + OCC (`occ`) | 12 | 12/12 | 0/12 | 0/12 | 0 | 12 | 23.0 | 104.7k | 16.5 | 76.6 | 106.1 |
+| Commit-time repair (`ctr`) | 12 | 12/12 | 0/12 | 0/12 | 14 | 0 | 16.5 | 106.4k | 14.4 | 56.4 | 100.7 |
+| **rtxn** (`rtxn`) | 12 | 12/12 | 0/12 | 10/12 | 2 | 0 | 14.0 | 80.1k | 12.5 | 49.2 | 83.4 |
+
+* At `0/12` stale across all four methods, mid-turn diffs in `rtxn` reduce median consumer
+  tokens by `23–52%` (`80.1k` vs. `104.7k` OCC, `106.4k` CTR, `168.5k` MQ), consumer AI
+  credits by `14–24%` (`12.5` vs. `14.4` CTR, `15.7` MQ, `16.5` OCC, lowest median on every
+  model), and active consumer time by `13–38%` (`49.2 s` vs. `56.4 s`, `76.6 s`, `79.6 s`).
+
+Evidence: `results/equal_gate_runs.csv` and `results/equal_gate_summary.csv`; raw logs in
+`logs/equal_gate/<model>/<run>/` (including both `A-hook.events.jsonl` and
+`B-hook.events.jsonl`, plus `B2-*` for all 12 `occ` restarts). Rebuild with
+`python3 -B -m bench.equal_gate_live --from-log`.
 
 ### Unbarriered two-agent runs (`t = 0`)
 
@@ -734,10 +761,10 @@ Each consumer now writes k files that call the function it read (k = 1 above); t
 | AsynCodeBench: do the labeled dependencies couple disjoint files? | Section 5.4, Limitations | `python3 -B -m bench.asyncodebench_static` | 0.03 s | `results/asyncodebench_*.csv` |
 | Unforced cross-file AsynCodeBench replay (40 disjoint contracts × 5 seeds) and CoAgent launch-order comparison on all 652 CooperBench pairs (needs the checkouts and baselines) | vision §4 | `make bench-xfile` | 7 min | `results/xfile_asyncodebench.csv`, `coagent_cooperbench.csv` |
 | Unbarriered two-agent live runs (`t = 0`, 4 models × 2 methods × 3 reps, 24 runs): rebuild tables from recorded logs (new sessions: `--live`) | vision §4 | `python3 -B -m bench.unbarriered_live --from-log` | 0.05 s | `results/unbarriered_runs.csv`, `unbarriered_summary.csv` |
-| Equal-gate two-agent live runs (4 models × `mq`, `occ`, `ctr`, `rtxn` × 3 reps, 48 runs, 105 sessions): rebuild tables from recorded logs (new sessions: `--live`) | vision §4 | `python3 -B -m bench.equal_gate_live --from-log` | 0.05 s | `results/equal_gate_runs.csv`, `equal_gate_summary.csv` |
+| Equal-gate two-agent live runs (4 models × `mq`, `occ`, `ctr`, `rtxn` × 3 reps, 48 runs, 108 isolated sessions): rebuild tables from recorded logs (new sessions: `--live`) | vision §4 | `python3 -B -m bench.equal_gate_live --from-log` | 0.05 s | `results/equal_gate_runs.csv`, `equal_gate_summary.csv` |
 | 5-step staleness overhead across 9 programmatic methods + recorded 4-model LLM scans (new scans: `--live-llm`) | vision §4 | `make bench-scan` | 10 s | `results/scan_compare_steps.csv`, `scan_compare_summary.csv` |
 | CooperBench Python AST projection pass + recorded live `py:get_user` projection summaries (new sessions: `--live`) | vision §4, §5.2 | `make bench-projection` | 1.5 s | `results/projection_*.csv` |
-| Formal `TLA+` / `TLC` model checking across all Table 1 methods (`git`, `mq`, `storm`, `claim`, `coagent`, `occ`, `ctr`, `rtxn_nointent`, and `rtxn` over 20 configs incl. `6.27M` 3-agent unconditional C1 and `5.67M` gated C1+C2 states; needs Java) | vision §3.3, Table 1 | `make verify` | 2.5 min | `results/formal_verification.csv` |
+| Formal `TLA+` / `TLC` model checking across all Table 1 methods (`git`, `mq`, `storm`, `claim`, `coagent`, `occ`, `ctr`, `rtxn_nointent`, and `rtxn` over 20 configs incl. `6.66M` 3-agent unconditional C1 and `6.03M` gated C1+C2 states; needs Java) | vision §3.3, Table 1 | `make verify` | 2.5 min | `results/formal_verification.csv` |
 | All of the above except new LLM sessions and new container runs, in a scratch copy, compared with the committed results (needs a PostgreSQL server and the [`eval/`](eval/) checkouts) | | `make repro` | about 4 h with `JOBS=8` | `build/repro/`, verdict in `build/repro/report.md` |
 
 Times are from recorded runs on an Apple M4 (10 cores), with the synthetic workload
@@ -770,7 +797,7 @@ on speed or on when a crash trial kills a process.
 
 Last full reproduction of the scripted benchmarks: 2026-11-17 at `01251c5` (tagged `v0.2.4`
 at `19947ad`), **PASS** across all 52 CSV files with 0 mismatched count cells (about 3.5 hours
-with `JOBS=8`). Tag `v0.3.6` includes the Vision paper's live runs (`fig1`, `notes`, `cooper`,
+with `JOBS=8`). Tag `v0.3.7` includes the Vision paper's live runs (`fig1`, `notes`, `cooper`,
 `equal_gate`, `unbarriered`), `bench-xfile`, `bench-scan`, `bench-projection`, and the 20-config
 `TLA+`/`TLC` formal verification (`make verify`), all wired into `make repro` and verified
 against `results/` with 0 mismatched count cells. See [`LOG.md`](LOG.md).
@@ -794,7 +821,7 @@ against `results/` with 0 mismatched count cells. See [`LOG.md`](LOG.md).
   forged-metadata, many-agent, and metadata-store tables, on
   `results/robust_*_raw.csv`, `forge_matrix.csv`, `storm_scale.csv`,
   `rtxn_scale.csv`, and `store_ablation*.csv`.
-* `logs/fig1/`, `logs/notes/`, `logs/cooper/`, `logs/unbarriered/`, `logs/native/`,
+* `logs/fig1/`, `logs/notes/`, `logs/cooper/`, `logs/equal_gate/`, `logs/unbarriered/`, `logs/native/`,
   `logs/projection_pilot/`, and `logs/scan_compare/` hold each live run's committed raw
   evidence: sanitized CLI event logs, hook/MCP logs, transcripts, token and credit usage,
   settings, transaction metadata, and final outcomes.
@@ -854,13 +881,15 @@ against `results/` with 0 mismatched count cells. See [`LOG.md`](LOG.md).
   Tool-call throughput does not establish sustained transaction throughput or
   invalidation–refresh capacity; boundary-crossing calls are also excluded from
   the latency samples.
-* The live runs cover four tasks (`pilot.fig1`, `pilot.notes` with `rtxn.gc`,
-  `pilot.cooper`, and zero-barrier `bench.unbarriered_live`), four models, and three
-  runs per model and method (180 main runs, 336 sessions), with cooperative agents,
-  plus the Haiku pilots (`pilot.native`, `bench.projection_eval`) and 4-model per-step
-  scans (`bench.scan_compare`). On `pilot.fig1` the interleaving is fixed to isolate
-  recovery under overlap, whereas `bench.unbarriered_live` launches both sessions at
-  `t = 0` with zero barrier (`19/24` natural P1 overlaps, `5/24` P2 consumer-first).
+* The live runs cover five suites (`pilot.fig1`, `pilot.notes` with `rtxn.gc`,
+  `pilot.cooper`, equal-gate `bench.equal_gate_live`, and zero-barrier
+  `bench.unbarriered_live`), four models, and three runs per model and method (228
+  main runs, 444 sessions), with cooperative agents, plus the Haiku pilots
+  (`pilot.native`, `bench.projection_eval`) and 4-model per-step scans
+  (`bench.scan_compare`). On `pilot.fig1` and `bench.equal_gate_live` the interleaving
+  is fixed to isolate recovery under overlap, whereas `bench.unbarriered_live` launches
+  both sessions at `t = 0` with zero barrier (`19/24` natural P1 overlaps, `5/24` P2
+  consumer-first).
   rtxn ran as the agents' user, and its hooks infer a shell command's reads from the
   tracked files the command names.
 * The MCP pilot covers one model, one harness, one task, and a forced schedule,

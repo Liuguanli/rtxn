@@ -1,95 +1,95 @@
 {
   "totalPremiumRequestCost": 2,
   "totalUserRequests": 2,
-  "totalNanoAiu": 104153780000,
+  "totalNanoAiu": 44896860000,
   "aiCreditsStatus": "complete",
   "tokenDetails": {
     "input": {
-      "tokenCount": 64360
+      "tokenCount": 34808
     },
     "cache_read": {
-      "tokenCount": 252689
+      "tokenCount": 129583
     },
     "cache_write": {
       "tokenCount": 0
     },
     "output": {
-      "tokenCount": 36678
+      "tokenCount": 14191
     }
   },
-  "totalApiDurationMs": 529028,
-  "sessionStartTime": "2026-12-11T00:02:57.174Z",
+  "totalApiDurationMs": 236003,
+  "sessionStartTime": "2026-12-11T04:01:33.997Z",
   "codeChanges": {
     "linesAdded": 10,
     "linesRemoved": 4,
     "filesModifiedCount": 3,
     "filesModified": [
-      "/private/var/folders/j6/wh_dctws57j7wr1snhxl4_0m0000gp/T/eqgate-gemini-4-carbon-ctr-r1-n6v29fm2/env/workspaces/B1/paper/discussion.tex",
-      "/private/var/folders/j6/wh_dctws57j7wr1snhxl4_0m0000gp/T/eqgate-gemini-4-carbon-ctr-r1-n6v29fm2/env/workspaces/B1/paper/eval.tex",
-      "/private/var/folders/j6/wh_dctws57j7wr1snhxl4_0m0000gp/T/eqgate-gemini-4-carbon-ctr-r1-n6v29fm2/env/workspaces/B1/AGENTS.md"
+      "/private/var/folders/j6/wh_dctws57j7wr1snhxl4_0m0000gp/T/eqgate-gemini-4-carbon-ctr-r1-dgovwso1/env/workspaces/B1/paper/discussion.tex",
+      "/private/var/folders/j6/wh_dctws57j7wr1snhxl4_0m0000gp/T/eqgate-gemini-4-carbon-ctr-r1-dgovwso1/env/workspaces/B1/paper/eval.tex",
+      "/private/var/folders/j6/wh_dctws57j7wr1snhxl4_0m0000gp/T/eqgate-gemini-4-carbon-ctr-r1-dgovwso1/env/workspaces/B1/AGENTS.md"
     ]
   },
   "modelMetrics": {
     "gemini-4-carbon": {
       "requests": {
-        "count": 12,
+        "count": 10,
         "cost": 2
       },
       "usage": {
-        "inputTokens": 317049,
-        "outputTokens": 36678,
-        "cacheReadTokens": 252689,
+        "inputTokens": 164391,
+        "outputTokens": 14191,
+        "cacheReadTokens": 129583,
         "cacheWriteTokens": 0,
-        "reasoningTokens": 31118
+        "reasoningTokens": 9923
       },
-      "totalNanoAiu": 104153780000,
+      "totalNanoAiu": 44896860000,
       "aiCreditsStatus": "complete",
       "tokenDetails": {
         "input": {
-          "tokenCount": 64360
+          "tokenCount": 34808
         },
         "cache_read": {
-          "tokenCount": 252689
+          "tokenCount": 129583
         },
         "cache_write": {
           "tokenCount": 0
         },
         "output": {
-          "tokenCount": 36678
+          "tokenCount": 14191
         }
       }
     }
   },
   "agentMetrics": {
     "main": {
-      "totalApiDurationMs": 529028,
-      "totalNanoAiu": 104153780000,
+      "totalApiDurationMs": 236003,
+      "totalNanoAiu": 44896860000,
       "modelMetrics": {
         "gemini-4-carbon": {
           "requests": {
-            "count": 12,
+            "count": 10,
             "cost": 2
           },
           "usage": {
-            "inputTokens": 317049,
-            "outputTokens": 36678,
-            "cacheReadTokens": 252689,
+            "inputTokens": 164391,
+            "outputTokens": 14191,
+            "cacheReadTokens": 129583,
             "cacheWriteTokens": 0,
-            "reasoningTokens": 31118
+            "reasoningTokens": 9923
           },
-          "totalNanoAiu": 104153780000,
+          "totalNanoAiu": 44896860000,
           "tokenDetails": {
             "input": {
-              "tokenCount": 64360
+              "tokenCount": 34808
             },
             "cache_read": {
-              "tokenCount": 252689
+              "tokenCount": 129583
             },
             "cache_write": {
               "tokenCount": 0
             },
             "output": {
-              "tokenCount": 36678
+              "tokenCount": 14191
             }
           }
         }
@@ -106,30 +106,30 @@
       "modelId": "gemini-4-carbon",
       "metrics": {
         "requests": {
-          "count": 12,
+          "count": 10,
           "cost": 2
         },
         "usage": {
-          "inputTokens": 317049,
-          "outputTokens": 36678,
-          "cacheReadTokens": 252689,
+          "inputTokens": 164391,
+          "outputTokens": 14191,
+          "cacheReadTokens": 129583,
           "cacheWriteTokens": 0,
-          "reasoningTokens": 31118
+          "reasoningTokens": 9923
         },
-        "totalNanoAiu": 104153780000,
+        "totalNanoAiu": 44896860000,
         "aiCreditsStatus": "complete",
         "tokenDetails": {
           "input": {
-            "tokenCount": 64360
+            "tokenCount": 34808
           },
           "cache_read": {
-            "tokenCount": 252689
+            "tokenCount": 129583
           },
           "cache_write": {
             "tokenCount": 0
           },
           "output": {
-            "tokenCount": 36678
+            "tokenCount": 14191
           }
         }
       },
@@ -137,6 +137,6 @@
     }
   ],
   "currentModel": "gemini-4-carbon",
-  "lastCallInputTokens": 48360,
-  "lastCallOutputTokens": 401
+  "lastCallInputTokens": 24368,
+  "lastCallOutputTokens": 325
 }

@@ -1,24 +1,24 @@
 {
-  "totalPremiumRequestCost": 15,
-  "totalUserRequests": 1,
-  "totalNanoAiu": 14015020000,
+  "totalPremiumRequestCost": 30,
+  "totalUserRequests": 2,
+  "totalNanoAiu": 13845820000,
   "aiCreditsStatus": "complete",
   "tokenDetails": {
     "input": {
-      "tokenCount": 512
+      "tokenCount": 508
     },
     "cache_read": {
-      "tokenCount": 64586
+      "tokenCount": 63956
     },
     "cache_write": {
-      "tokenCount": 10629
+      "tokenCount": 10607
     },
     "output": {
-      "tokenCount": 3602
+      "tokenCount": 3530
     }
   },
-  "totalApiDurationMs": 38239,
-  "sessionStartTime": "2026-12-11T00:08:03.422Z",
+  "totalApiDurationMs": 35696,
+  "sessionStartTime": "2026-12-11T04:06:30.304Z",
   "codeChanges": {
     "linesAdded": 0,
     "linesRemoved": 0,
@@ -29,64 +29,64 @@
     "claude-opus-5.5": {
       "requests": {
         "count": 6,
-        "cost": 15
+        "cost": 30
       },
       "usage": {
-        "inputTokens": 75727,
-        "outputTokens": 3602,
-        "cacheReadTokens": 64586,
-        "cacheWriteTokens": 10629,
-        "reasoningTokens": 740
+        "inputTokens": 75071,
+        "outputTokens": 3530,
+        "cacheReadTokens": 63956,
+        "cacheWriteTokens": 10607,
+        "reasoningTokens": 716
       },
-      "cacheExpiresAt": "2026-12-11T00:14:02.836Z",
-      "totalNanoAiu": 14015020000,
+      "cacheExpiresAt": "2026-12-11T04:12:24.595Z",
+      "totalNanoAiu": 13845820000,
       "aiCreditsStatus": "complete",
       "tokenDetails": {
         "input": {
-          "tokenCount": 512
+          "tokenCount": 508
         },
         "cache_read": {
-          "tokenCount": 64586
+          "tokenCount": 63956
         },
         "cache_write": {
-          "tokenCount": 10629
+          "tokenCount": 10607
         },
         "output": {
-          "tokenCount": 3602
+          "tokenCount": 3530
         }
       }
     }
   },
   "agentMetrics": {
     "main": {
-      "totalApiDurationMs": 38239,
-      "totalNanoAiu": 14015020000,
+      "totalApiDurationMs": 35696,
+      "totalNanoAiu": 13845820000,
       "modelMetrics": {
         "claude-opus-5.5": {
           "requests": {
             "count": 6,
-            "cost": 15
+            "cost": 30
           },
           "usage": {
-            "inputTokens": 75727,
-            "outputTokens": 3602,
-            "cacheReadTokens": 64586,
-            "cacheWriteTokens": 10629,
-            "reasoningTokens": 740
+            "inputTokens": 75071,
+            "outputTokens": 3530,
+            "cacheReadTokens": 63956,
+            "cacheWriteTokens": 10607,
+            "reasoningTokens": 716
           },
-          "totalNanoAiu": 14015020000,
+          "totalNanoAiu": 13845820000,
           "tokenDetails": {
             "input": {
-              "tokenCount": 512
+              "tokenCount": 508
             },
             "cache_read": {
-              "tokenCount": 64586
+              "tokenCount": 63956
             },
             "cache_write": {
-              "tokenCount": 10629
+              "tokenCount": 10607
             },
             "output": {
-              "tokenCount": 3602
+              "tokenCount": 3530
             }
           }
         }
@@ -104,29 +104,29 @@
       "metrics": {
         "requests": {
           "count": 6,
-          "cost": 15
+          "cost": 30
         },
         "usage": {
-          "inputTokens": 75727,
-          "outputTokens": 3602,
-          "cacheReadTokens": 64586,
-          "cacheWriteTokens": 10629,
-          "reasoningTokens": 740
+          "inputTokens": 75071,
+          "outputTokens": 3530,
+          "cacheReadTokens": 63956,
+          "cacheWriteTokens": 10607,
+          "reasoningTokens": 716
         },
-        "totalNanoAiu": 14015020000,
+        "totalNanoAiu": 13845820000,
         "aiCreditsStatus": "complete",
         "tokenDetails": {
           "input": {
-            "tokenCount": 512
+            "tokenCount": 508
           },
           "cache_read": {
-            "tokenCount": 64586
+            "tokenCount": 63956
           },
           "cache_write": {
-            "tokenCount": 10629
+            "tokenCount": 10607
           },
           "output": {
-            "tokenCount": 3602
+            "tokenCount": 3530
           }
         }
       },
@@ -134,6 +134,6 @@
     }
   ],
   "currentModel": "claude-opus-5.5",
-  "lastCallInputTokens": 14813,
-  "lastCallOutputTokens": 565
+  "lastCallInputTokens": 14777,
+  "lastCallOutputTokens": 445
 }

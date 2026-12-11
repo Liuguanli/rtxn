@@ -1,32 +1,32 @@
 {
   "totalPremiumRequestCost": 1,
   "totalUserRequests": 1,
-  "totalNanoAiu": 6644520000,
+  "totalNanoAiu": 6194350000,
   "aiCreditsStatus": "complete",
   "tokenDetails": {
     "input": {
-      "tokenCount": 22525
+      "tokenCount": 22755
     },
     "cache_read": {
-      "tokenCount": 15577
+      "tokenCount": 13485
     },
     "cache_write": {
-      "tokenCount": 3091
+      "tokenCount": 2550
     },
     "output": {
-      "tokenCount": 1211
+      "tokenCount": 871
     }
   },
-  "totalApiDurationMs": 22053,
-  "sessionStartTime": "2026-12-11T00:17:29.916Z",
+  "totalApiDurationMs": 16944,
+  "sessionStartTime": "2026-12-11T04:14:44.351Z",
   "codeChanges": {
-    "linesAdded": 18,
+    "linesAdded": 17,
     "linesRemoved": 3,
     "filesModifiedCount": 3,
     "filesModified": [
-      "/private/var/folders/j6/wh_dctws57j7wr1snhxl4_0m0000gp/T/eqgate-gpt-6.2-sol-rtxn-r3-1_trey1p/env/workspaces/A1/src/btree.py",
-      "/private/var/folders/j6/wh_dctws57j7wr1snhxl4_0m0000gp/T/eqgate-gpt-6.2-sol-rtxn-r3-1_trey1p/env/workspaces/A1/tests/test_btree.py",
-      "/private/var/folders/j6/wh_dctws57j7wr1snhxl4_0m0000gp/T/eqgate-gpt-6.2-sol-rtxn-r3-1_trey1p/env/workspaces/A1/paper/abstract.tex"
+      "/private/var/folders/j6/wh_dctws57j7wr1snhxl4_0m0000gp/T/eqgate-gpt-6.2-sol-rtxn-r3-hob98s1t/env/workspaces/A1/src/btree.py",
+      "/private/var/folders/j6/wh_dctws57j7wr1snhxl4_0m0000gp/T/eqgate-gpt-6.2-sol-rtxn-r3-hob98s1t/env/workspaces/A1/tests/test_btree.py",
+      "/private/var/folders/j6/wh_dctws57j7wr1snhxl4_0m0000gp/T/eqgate-gpt-6.2-sol-rtxn-r3-hob98s1t/env/workspaces/A1/paper/abstract.tex"
     ]
   },
   "modelMetrics": {
@@ -36,35 +36,35 @@
         "cost": 1
       },
       "usage": {
-        "inputTokens": 41193,
-        "outputTokens": 1211,
-        "cacheReadTokens": 15577,
-        "cacheWriteTokens": 3091,
-        "reasoningTokens": 79
+        "inputTokens": 38790,
+        "outputTokens": 871,
+        "cacheReadTokens": 13485,
+        "cacheWriteTokens": 2550,
+        "reasoningTokens": 140
       },
-      "cacheExpiresAt": "2026-12-11T00:47:55.604Z",
-      "totalNanoAiu": 6644520000,
+      "cacheExpiresAt": "2026-12-11T04:45:01.911Z",
+      "totalNanoAiu": 6194350000,
       "aiCreditsStatus": "complete",
       "tokenDetails": {
         "input": {
-          "tokenCount": 22525
+          "tokenCount": 22755
         },
         "cache_read": {
-          "tokenCount": 15577
+          "tokenCount": 13485
         },
         "cache_write": {
-          "tokenCount": 3091
+          "tokenCount": 2550
         },
         "output": {
-          "tokenCount": 1211
+          "tokenCount": 871
         }
       }
     }
   },
   "agentMetrics": {
     "main": {
-      "totalApiDurationMs": 22053,
-      "totalNanoAiu": 6644520000,
+      "totalApiDurationMs": 16944,
+      "totalNanoAiu": 6194350000,
       "modelMetrics": {
         "gpt-6.2-sol": {
           "requests": {
@@ -72,25 +72,25 @@
             "cost": 1
           },
           "usage": {
-            "inputTokens": 41193,
-            "outputTokens": 1211,
-            "cacheReadTokens": 15577,
-            "cacheWriteTokens": 3091,
-            "reasoningTokens": 79
+            "inputTokens": 38790,
+            "outputTokens": 871,
+            "cacheReadTokens": 13485,
+            "cacheWriteTokens": 2550,
+            "reasoningTokens": 140
           },
-          "totalNanoAiu": 6644520000,
+          "totalNanoAiu": 6194350000,
           "tokenDetails": {
             "input": {
-              "tokenCount": 22525
+              "tokenCount": 22755
             },
             "cache_read": {
-              "tokenCount": 15577
+              "tokenCount": 13485
             },
             "cache_write": {
-              "tokenCount": 3091
+              "tokenCount": 2550
             },
             "output": {
-              "tokenCount": 1211
+              "tokenCount": 871
             }
           }
         }
@@ -111,26 +111,26 @@
           "cost": 1
         },
         "usage": {
-          "inputTokens": 41193,
-          "outputTokens": 1211,
-          "cacheReadTokens": 15577,
-          "cacheWriteTokens": 3091,
-          "reasoningTokens": 79
+          "inputTokens": 38790,
+          "outputTokens": 871,
+          "cacheReadTokens": 13485,
+          "cacheWriteTokens": 2550,
+          "reasoningTokens": 140
         },
-        "totalNanoAiu": 6644520000,
+        "totalNanoAiu": 6194350000,
         "aiCreditsStatus": "complete",
         "tokenDetails": {
           "input": {
-            "tokenCount": 22525
+            "tokenCount": 22755
           },
           "cache_read": {
-            "tokenCount": 15577
+            "tokenCount": 13485
           },
           "cache_write": {
-            "tokenCount": 3091
+            "tokenCount": 2550
           },
           "output": {
-            "tokenCount": 1211
+            "tokenCount": 871
           }
         }
       },
@@ -138,6 +138,6 @@
     }
   ],
   "currentModel": "gpt-6.2-sol",
-  "lastCallInputTokens": 9350,
-  "lastCallOutputTokens": 157
+  "lastCallInputTokens": 8855,
+  "lastCallOutputTokens": 173
 }

@@ -292,9 +292,10 @@ DeliverNotification(a, f) ==
     /\ notifPending' = notifPending \ {<<a, f>>}
     /\ state' = [state EXCEPT ![a] = "REPAIR"]
     /\ refreshed' = [refreshed EXCEPT ![a] = FALSE]
+    /\ hasRefreshed' = [hasRefreshed EXCEPT ![a] = TRUE]
     /\ UNCHANGED <<
         mainSnap, sharedSnap, commitSeq, snapHistory, wsSnap, viewReads,
-        readSet, writeBase, writeConflict, trueDeps, hasRefreshed, launchRank,
+        readSet, writeBase, writeConflict, trueDeps, launchRank,
         writerRank, notifOwed, notifiedSinceRefresh, intent, crashed,
         staleCommitHappened, c1StaleCommitHappened
        >>

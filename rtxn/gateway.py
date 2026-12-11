@@ -124,7 +124,9 @@ def _snapshot_note_deps_json(conn: Any, txn: str, path: str) -> Optional[str]:
     )
     if not is_tracked:
         return None
+    snap_row = conn.execute("SELECT snapshot FROM txn WHERE id=?", (txn,)).fetchone()
     snap_data = {
+        "snapshot": str(snap_row[0]) if snap_row is not None else "",
         "reads": [
             [str(p), str(ob if ob is not None else b), int(sq)]
             for p, b, sq, ob in conn.execute(
@@ -370,6 +372,7 @@ class Session:
         env = self.env
         main, row = env.repo.resolve(MAIN_REF), self._row()
         moved = int(main != row["snapshot"])
+        prior_ref = int(row["refreshed"])
         stale = env.tracker.stale(env.store.conn, txn, main) if moved else []
         with env.store.tx() as c:
             env.tracker.notify(c, txn, main, stale)
@@ -442,10 +445,15 @@ class Session:
                     "blob=excluded.blob, obs_seq=excluded.obs_seq, obs_blob=excluded.obs_blob",
                     (fb_txn, fb_path, fb_blob, p_seq, p_blob),
                 )
+            if moved:
+                c.execute("DELETE FROM notification WHERE txn=? AND delivered=1", (txn,))
+            next_ref = prior_ref + moved
+            if deltas and next_ref == 0:
+                next_ref = 1
             c.execute(
-                "UPDATE txn SET snapshot=?, state='ACTIVE', refreshed=refreshed+? WHERE id=? "
+                "UPDATE txn SET snapshot=?, state='ACTIVE', refreshed=? WHERE id=? "
                 "AND state IN ('ACTIVE','REPAIR')",
-                (main, moved, txn),
+                (main, next_ref, txn),
             )
         git(["checkout", "-q", "--detach", "--force", main], cwd=row["workspace"])
         for path, blob in self._writes():
@@ -635,9 +643,25 @@ class Session:
             rows = c.execute(
                 "SELECT * FROM notification WHERE txn=? AND delivered=0 ORDER BY id", (self.txn,)
             ).fetchall()
-            c.execute(
-                "UPDATE notification SET delivered=1 WHERE txn=? AND delivered=0", (self.txn,)
-            )
+            if rows:
+                main = self.env.repo.resolve(MAIN_REF)
+                c.execute(
+                    "UPDATE notification SET delivered=1 WHERE txn=? AND delivered=0", (self.txn,)
+                )
+                c.execute(
+                    "UPDATE txn SET refreshed=1 WHERE id=? AND refreshed=0", (self.txn,)
+                )
+                live = {
+                    (d.kind, d.target, d.new_value)
+                    for d in self.env.tracker.stale(c, str(self.txn), main)
+                }
+                for n_id, n_kind, n_tgt, n_new in c.execute(
+                    "SELECT id, kind, target, new_value FROM notification "
+                    "WHERE txn=? AND delivered=1",
+                    (self.txn,),
+                ).fetchall():
+                    if (str(n_kind), str(n_tgt), str(n_new)) not in live:
+                        c.execute("DELETE FROM notification WHERE id=?", (n_id,))
         return [self._delta(row) for row in rows]
 
     def _delta(self, row: Any) -> Delta:

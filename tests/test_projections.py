@@ -146,7 +146,7 @@ class ProjectionUnitTests(unittest.TestCase):
         try:
             acc = os.path.join(root, "acc")
             os.makedirs(acc)
-            for t in ("u1", "u2", "u3", "u4", "u5"):
+            for t in ("u1", "u2", "u3", "u4", "u5", "u6", "u7"):
                 with open(os.path.join(acc, f"task_{t}.py"), "w", encoding="utf-8") as handle:
                     handle.write(
                         "import unittest\n"
@@ -253,6 +253,123 @@ class ProjectionUnitTests(unittest.TestCase):
             remaining_notes = {n.path: [d.target for d in n.deltas] for n in notes.stale_notes(env)}
             self.assertNotIn("CLAUDE.md", remaining_notes)
             self.assertEqual(remaining_notes.get("AGENTS.md"), ["users.py"])
+
+            # 3c. Projection ABA (r0 -> r1 [delivered] -> r0 -> r1) re-arms notification ([1,0,1])
+            # and Q1b: consuming a diff without refresh() across r0->r1->r0 downgrades C1 -> C2!
+            p_aba = Session(env, coord, "P")
+            w_aba = Session(env, coord, "W")
+            p_aba.begin("u5")
+            p_aba.read("results.csv", projection="csv:btree")  # r0: btree,130
+            p_aba.write("README.md", "# P edit\n")
+            aba_counts: list[int] = []
+            for btree_v, consume in ((99, True), (130, False), (99, False)):
+                w_aba.begin("u5")
+                w_aba.write("results.csv", f"index,us_per_query\nbtree,{btree_v}\nours,75\n")
+                out_w = w_aba.commit()
+                self.assertEqual(out_w.status, "PUBLISHED")
+                aba_counts.append(p_aba.pending())
+                if consume:
+                    self.assertEqual(len(p_aba.notifications()), 1)
+            self.assertEqual(aba_counts, [1, 0, 1])
+            # Revert back to 130 so P commits without calling refresh(), yet refreshed==1 (C2, Q1b)
+            self.assertEqual(len(p_aba.notifications()), 1)
+            w_aba.begin("u5")
+            w_aba.write("results.csv", "index,us_per_query\nbtree,130\nours,75\n")
+            self.assertEqual(w_aba.commit().status, "PUBLISHED")
+            p_tid = p_aba.txn
+            self.assertEqual(p_aba.commit().status, "PUBLISHED")
+            p_ref = env.store.conn.execute(
+                "SELECT refreshed FROM txn WHERE id=?", (p_tid,)
+            ).fetchone()[0]
+            self.assertGreaterEqual(int(p_ref), 1)
+
+            # 3d. Multi-file read: consuming diff on users.py at S1 must NOT re-arm or
+            # overwrite cause when an unrelated dependency (README.md) changes at S2,
+            # under both DELTA and FULL; and CTR refresh() across r0->r1->r2->r1->r2
+            # must deliver every step chronologically.
+            from rtxn.coordinator import CTR
+
+            m_reader = Session(env, coord, "MR")
+            m_writer = Session(env, coord, "MW")
+            m_reader.begin("u6")
+            m_reader.read("users.py")
+            m_reader.read("README.md")
+            m_writer.begin("u6")
+            m_writer.write("users.py", wl.USERS_V0 + "\nLIMIT = 10\n")
+            self.assertEqual(m_writer.commit().status, "PUBLISHED")
+            d1 = m_reader.notifications()
+            self.assertEqual([d.target for d in d1], ["users.py"])
+            s1_cause = d1[0].cause
+            m_writer.begin("u6")
+            m_writer.write("README.md", "# MW edit\n")
+            self.assertEqual(m_writer.commit().status, "PUBLISHED")
+            d2 = m_reader.notifications()
+            self.assertEqual([d.target for d in d2], ["README.md"])
+            # Under FULL, unrelated commit also must not re-arm already-delivered README.md/users.py
+            orig_strategy = env.tracker.strategy
+            env.tracker.strategy = FULL
+            try:
+                m_writer.begin("u6")
+                m_writer.write("results.csv", "index,us_per_query\nbtree,130\nours,76\n")
+                self.assertEqual(m_writer.commit().status, "PUBLISHED")
+                self.assertEqual(m_reader.pending(), 0)
+            finally:
+                env.tracker.strategy = orig_strategy
+            u_cause = env.store.conn.execute(
+                "SELECT cause FROM notification WHERE txn=? AND target='users.py'",
+                (m_reader.txn,),
+            ).fetchone()[0]
+            self.assertEqual(env.labels.name(u_cause), s1_cause)
+            m_reader.abort()
+
+            ctr_coord = Coordinator(env, CTR)
+            c_reader = Session(env, ctr_coord, "CR")
+            c_writer = Session(env, ctr_coord, "CW")
+            c_reader.begin("u7")
+            c_reader.read("README.md")
+            c_reader.write("CLAUDE.md", "ctr draft\n")
+            for step_v in ("v1", "v2", "v1", "v2"):
+                c_writer.begin("u7")
+                c_writer.write("README.md", f"# {step_v}\n")
+                self.assertEqual(c_writer.commit().status, "PUBLISHED")
+                self.assertEqual(c_reader.commit().status, "STALE")
+                rep = c_reader.refresh()
+                self.assertEqual([d.target for d in rep.deltas], ["README.md"])
+            self.assertEqual(c_reader.commit().status, "PUBLISHED")
+
+            # 3e. Queued multi-step consume (v0 -> v1 [unconsumed] -> v2 [consume] -> v1)
+            # and post-refresh note cause attribution when source was not reread.
+            q_reader = Session(env, coord, "QR")
+            q_writer = Session(env, coord, "QW")
+            q_reader.begin("u7")
+            q_reader.read("README.md")
+            q_writer.begin("u7")
+            q_writer.write("README.md", "# q1\n")
+            self.assertEqual(q_writer.commit().status, "PUBLISHED")
+            q_writer.begin("u7")
+            q_writer.write("README.md", "# q2\n")
+            self.assertEqual(q_writer.commit().status, "PUBLISHED")
+            self.assertEqual(len(q_reader.notifications()), 2)
+            q_writer.begin("u7")
+            q_writer.write("README.md", "# q1\n")
+            self.assertEqual(q_writer.commit().status, "PUBLISHED")
+            self.assertEqual(q_reader.pending(), 1)
+            q_reader.abort()
+
+            n_sess = Session(env, coord, "ND")
+            n_other = Session(env, coord, "NA")
+            n_sess.begin("u7")
+            n_sess.read("results.csv")
+            n_sess.write("GEMINI.md", "Note from initial results.csv\n")
+            n_other.begin("u7")
+            n_other.write("results.csv", "index,us_per_query\nbtree,88\nours,76\n")
+            self.assertEqual(n_other.commit().status, "PUBLISHED")
+            s_cause_expected = env.labels.name(env.repo.resolve("refs/heads/main"))
+            n_sess.refresh()
+            self.assertEqual(n_sess.commit().status, "PUBLISHED")
+            gem_notes = {n.path: n.deltas for n in notes.stale_notes(env)}
+            self.assertIn("GEMINI.md", gem_notes)
+            self.assertEqual(gem_notes["GEMINI.md"][0].cause, s_cause_expected)
 
             # 4. GC cleans projection_read rows for finished transactions while sparing NOTE
             report = gc.collect(env)

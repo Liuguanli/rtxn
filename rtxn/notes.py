@@ -324,6 +324,7 @@ def _filter_reread_before_note_write(
     conn: Any,
     env: Environment,
     pub_txn: str,
+    old_oid: str,
     new_oid: str,
     note_path: str,
     changed_paths: Set[str],
@@ -362,11 +363,30 @@ def _filter_reread_before_note_write(
         elif str(kind_n) == "search":
             search_causes[str(tgt_n)] = str(cause_n)
 
-    def _file_cause(p: str) -> str:
-        return file_causes.get(p, new_oid)
+    pub_history: List[Tuple[str, str]] = [(old_oid, new_oid)] + [
+        (str(po), str(pn))
+        for po, pn in conn.execute(
+            "SELECT old_oid, new_oid FROM publication WHERE state='PUBLISHED' ORDER BY id DESC"
+        ).fetchall()
+    ]
 
-    def _search_cause(pat: str) -> str:
-        return search_causes.get(pat, new_oid)
+    def _file_cause(p: str) -> str:
+        if p in file_causes:
+            return file_causes[p]
+        for p_old, p_new in pub_history:
+            if env.repo.blob_at(p_old, p) != env.repo.blob_at(p_new, p):
+                return p_new
+        return new_oid
+
+    def _search_cause(pat: str, exclude: Set[str]) -> str:
+        if pat in search_causes:
+            return search_causes[pat]
+        for p_old, p_new in pub_history:
+            if (set(env.repo.grep(p_old, pat)) - exclude) != (
+                set(env.repo.grep(p_new, pat)) - exclude
+            ):
+                return p_new
+        return new_oid
 
     fresh_proj_keys: Set[Tuple[str, str]] = set()
     fresh_proj_seq: Dict[Tuple[str, str], int] = {}
@@ -382,16 +402,27 @@ def _filter_reread_before_note_write(
         else:
             invalid_projs.append((p, q, pq_seq, pq_obs))
 
+    snap_snap = str(snap.get("snapshot") or old_oid)
+    snap_read_paths = {str(p_i) for p_i, _, _ in snap.get("reads", [])} | {
+        str(p_i) for p_i, _, _, _ in snap.get("projs", [])
+    }
     whole_obs: Dict[str, Tuple[int, str]] = {}
     for p_item, w_obs_item, w_seq_item in snap.get("writes", []):
         whole_obs[str(p_item)] = (int(w_seq_item), str(w_obs_item))
-    for p_w, new_bw, w_seq_r, w_obs_r in conn.execute(
-        "SELECT path, new_blob, write_seq, obs_blob FROM write_set WHERE txn=? AND path<>?",
+    for p_w, base_bw, new_bw, w_seq_r, w_obs_r in conn.execute(
+        "SELECT path, base_blob, new_blob, write_seq, obs_blob "
+        "FROM write_set WHERE txn=? AND path<>?",
         (pub_txn, note_path),
     ).fetchall():
         p = str(p_w)
         nb = str(new_bw)
-        if p not in whole_obs and str(w_obs_r or nb) == nb and p not in file_causes:
+        if (
+            p not in whole_obs
+            and p not in snap_read_paths
+            and str(w_obs_r or nb) == nb
+            and p not in file_causes
+            and str(base_bw) == env.repo.blob_at(snap_snap, p)
+        ):
             whole_obs[p] = (int(w_seq_r), nb)
 
     for p_item, r_obs_item, r_seq_item in snap.get("reads", []):
@@ -452,7 +483,7 @@ def _filter_reread_before_note_write(
         if eff_obs == new_set:
             filt_preds.append(pat)
         else:
-            stale_search_seeds[pat] = ("\n".join(sorted(eff_obs)), _search_cause(pat))
+            stale_search_seeds[pat] = ("\n".join(sorted(eff_obs)), _search_cause(pat, self_written))
 
     return filt_reads, filt_preds, filt_projs, stale_file_seeds, stale_search_seeds
 
@@ -500,6 +531,7 @@ def sync_published_notes(
                 conn,
                 env,
                 pub_txn,
+                old_oid,
                 new_oid,
                 path,
                 changed_paths,

@@ -467,7 +467,17 @@ def _spawn_agent(
 ) -> Tuple[subprocess.Popen[bytes], Any, Any]:
     out_h = open(os.path.join(work, f"{tag}-events.jsonl"), "wb")
     err_h = open(os.path.join(work, f"{tag}-stderr.txt"), "wb")
-    child_env = dict(os.environ, RTXN_AGENT=role_name, RTXN_TASK=task_name)
+    copilot_home = os.path.join(work, f"{tag}-copilot-home")
+    rtxn_home = os.path.join(work, f"{tag}-rtxn-home")
+    os.makedirs(copilot_home, exist_ok=True)
+    os.makedirs(rtxn_home, exist_ok=True)
+    child_env = dict(
+        os.environ,
+        COPILOT_HOME=copilot_home,
+        RTXN_HOME=rtxn_home,
+        RTXN_AGENT=role_name,
+        RTXN_TASK=task_name,
+    )
     proc = subprocess.Popen(
         _copilot_argv(tag, prompt_text, model_id, max_credits, work),
         cwd=cwd,
@@ -606,13 +616,14 @@ def _run_one_equal_gate(
                 os.path.join(work, f"{tg}-usage.json"),
                 os.path.join(log_dir, f"{tg}-usage.json"),
             )
-        hook_src = (
-            os.path.join(work, "mq", "B.events.jsonl")
-            if cell == "mq"
-            else os.path.join(state_dir, "hooks", "B.events.jsonl")
-        )
-        if os.path.exists(hook_src):
-            _copy(hook_src, os.path.join(log_dir, "B-hook.events.jsonl"))
+        for ag_nm in ("A", "B"):
+            hook_src = (
+                os.path.join(work, "mq", f"{ag_nm}.events.jsonl")
+                if cell == "mq"
+                else os.path.join(state_dir, "hooks", f"{ag_nm}.events.jsonl")
+            )
+            if os.path.exists(hook_src):
+                _copy(hook_src, os.path.join(log_dir, f"{ag_nm}-hook.events.jsonl"))
         barrier_src = os.path.join(marks_dir, "barrier.jsonl")
         if os.path.exists(barrier_src):
             _copy(barrier_src, os.path.join(log_dir, "barrier.jsonl"))
@@ -776,6 +787,12 @@ def _load_recorded_equal_gate(
             req = os.path.join(log_dir, f"{nm}-{suffix}")
             if not os.path.exists(req):
                 raise FileNotFoundError(f"Missing recorded equal-gate evidence: {req}")
+    for ev_file in ("A-events.jsonl", "B-events.jsonl", "B2-events.jsonl"):
+        ev_path = os.path.join(log_dir, ev_file)
+        if os.path.exists(ev_path):
+            with open(ev_path, encoding="utf-8") as ev_h:
+                if "Your directory already holds the new content" in ev_h.read():
+                    raise ValueError(f"Host rtxn.cli hook leak detected in {ev_path}")
     with open(summary_path, encoding="utf-8") as handle:
         row = dict(json.load(handle))
     hook_log = os.path.join(log_dir, "B-hook.events.jsonl")

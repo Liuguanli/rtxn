@@ -1,96 +1,96 @@
 {
   "totalPremiumRequestCost": 0.99,
   "totalUserRequests": 3,
-  "totalNanoAiu": 7241385000,
+  "totalNanoAiu": 23091890000,
   "aiCreditsStatus": "complete",
   "tokenDetails": {
     "input": {
-      "tokenCount": 906
+      "tokenCount": 3119
     },
     "cache_read": {
-      "tokenCount": 141741
+      "tokenCount": 746299
     },
     "cache_write": {
-      "tokenCount": 15151
+      "tokenCount": 29980
     },
     "output": {
-      "tokenCount": 7679
+      "tokenCount": 23139
     }
   },
-  "totalApiDurationMs": 81133,
-  "sessionStartTime": "2026-12-11T00:04:56.499Z",
+  "totalApiDurationMs": 283399,
+  "sessionStartTime": "2026-12-11T04:03:07.929Z",
   "codeChanges": {
-    "linesAdded": 10,
-    "linesRemoved": 4,
+    "linesAdded": 12,
+    "linesRemoved": 6,
     "filesModifiedCount": 3,
     "filesModified": [
-      "/private/var/folders/j6/wh_dctws57j7wr1snhxl4_0m0000gp/T/eqgate-claude-haiku-4.5-mq-r2-sowym05z/wt-B/paper/eval.tex",
-      "/private/var/folders/j6/wh_dctws57j7wr1snhxl4_0m0000gp/T/eqgate-claude-haiku-4.5-mq-r2-sowym05z/wt-B/paper/discussion.tex",
-      "/private/var/folders/j6/wh_dctws57j7wr1snhxl4_0m0000gp/T/eqgate-claude-haiku-4.5-mq-r2-sowym05z/wt-B/AGENTS.md"
+      "/private/var/folders/j6/wh_dctws57j7wr1snhxl4_0m0000gp/T/eqgate-claude-haiku-4.5-mq-r2-hmrlk574/wt-B/AGENTS.md",
+      "/private/var/folders/j6/wh_dctws57j7wr1snhxl4_0m0000gp/T/eqgate-claude-haiku-4.5-mq-r2-hmrlk574/wt-B/paper/eval.tex",
+      "/private/var/folders/j6/wh_dctws57j7wr1snhxl4_0m0000gp/T/eqgate-claude-haiku-4.5-mq-r2-hmrlk574/wt-B/paper/discussion.tex"
     ]
   },
   "modelMetrics": {
     "claude-haiku-4.5": {
       "requests": {
-        "count": 13,
+        "count": 44,
         "cost": 0.99
       },
       "usage": {
-        "inputTokens": 157798,
-        "outputTokens": 7679,
-        "cacheReadTokens": 141741,
-        "cacheWriteTokens": 15151,
-        "reasoningTokens": 2778
+        "inputTokens": 779398,
+        "outputTokens": 23139,
+        "cacheReadTokens": 746299,
+        "cacheWriteTokens": 29980,
+        "reasoningTokens": 9878
       },
-      "cacheExpiresAt": "2026-12-11T00:12:18.938Z",
-      "totalNanoAiu": 7241385000,
+      "cacheExpiresAt": "2026-12-11T04:13:52.843Z",
+      "totalNanoAiu": 23091890000,
       "aiCreditsStatus": "complete",
       "tokenDetails": {
         "input": {
-          "tokenCount": 906
+          "tokenCount": 3119
         },
         "cache_read": {
-          "tokenCount": 141741
+          "tokenCount": 746299
         },
         "cache_write": {
-          "tokenCount": 15151
+          "tokenCount": 29980
         },
         "output": {
-          "tokenCount": 7679
+          "tokenCount": 23139
         }
       }
     }
   },
   "agentMetrics": {
     "main": {
-      "totalApiDurationMs": 81133,
-      "totalNanoAiu": 7241385000,
+      "totalApiDurationMs": 283399,
+      "totalNanoAiu": 23091890000,
       "modelMetrics": {
         "claude-haiku-4.5": {
           "requests": {
-            "count": 13,
+            "count": 44,
             "cost": 0.99
           },
           "usage": {
-            "inputTokens": 157798,
-            "outputTokens": 7679,
-            "cacheReadTokens": 141741,
-            "cacheWriteTokens": 15151,
-            "reasoningTokens": 2778
+            "inputTokens": 779398,
+            "outputTokens": 23139,
+            "cacheReadTokens": 746299,
+            "cacheWriteTokens": 29980,
+            "reasoningTokens": 9878
           },
-          "totalNanoAiu": 7241385000,
+          "totalNanoAiu": 23091890000,
           "tokenDetails": {
             "input": {
-              "tokenCount": 906
+              "tokenCount": 3119
             },
             "cache_read": {
-              "tokenCount": 141741
+              "tokenCount": 746299
             },
             "cache_write": {
-              "tokenCount": 15151
+              "tokenCount": 29980
             },
             "output": {
-              "tokenCount": 7679
+              "tokenCount": 23139
             }
           }
         }
@@ -107,30 +107,30 @@
       "modelId": "claude-haiku-4.5",
       "metrics": {
         "requests": {
-          "count": 13,
+          "count": 44,
           "cost": 0.99
         },
         "usage": {
-          "inputTokens": 157798,
-          "outputTokens": 7679,
-          "cacheReadTokens": 141741,
-          "cacheWriteTokens": 15151,
-          "reasoningTokens": 2778
+          "inputTokens": 779398,
+          "outputTokens": 23139,
+          "cacheReadTokens": 746299,
+          "cacheWriteTokens": 29980,
+          "reasoningTokens": 9878
         },
-        "totalNanoAiu": 7241385000,
+        "totalNanoAiu": 23091890000,
         "aiCreditsStatus": "complete",
         "tokenDetails": {
           "input": {
-            "tokenCount": 906
+            "tokenCount": 3119
           },
           "cache_read": {
-            "tokenCount": 141741
+            "tokenCount": 746299
           },
           "cache_write": {
-            "tokenCount": 15151
+            "tokenCount": 29980
           },
           "output": {
-            "tokenCount": 7679
+            "tokenCount": 23139
           }
         }
       },
@@ -138,6 +138,6 @@
     }
   ],
   "currentModel": "claude-haiku-4.5",
-  "lastCallInputTokens": 15220,
-  "lastCallOutputTokens": 126
+  "lastCallInputTokens": 30053,
+  "lastCallOutputTokens": 328
 }

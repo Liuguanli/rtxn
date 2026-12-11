@@ -396,9 +396,10 @@ def _collect_cell_outcome(
         note_flagged = int(any(n.path == "AGENTS.md" for n in rtxn_notes.stale_notes(env)))
         b_notified = int(
             env.store.conn.execute(
-                "SELECT COUNT(*) FROM notification n JOIN txn t ON t.id = n.txn WHERE t.agent = 'B'"
+                "SELECT EXISTS(SELECT 1 FROM notification n JOIN txn t "
+                "ON t.id = n.txn WHERE t.agent = 'B') "
+                "OR EXISTS(SELECT 1 FROM txn WHERE agent = 'B' AND refreshed > 0)"
             ).fetchone()[0]
-            > 0
         )
         cas_rows = env.store.conn.execute(
             "SELECT t.agent FROM publication p JOIN txn t ON t.id = p.txn "
@@ -452,7 +453,17 @@ def _run_one_unbarriered(model_id: str, cell: str, rep: int, force: bool = False
                         open(os.path.join(work, f"{nm}-events.jsonl"), "wb")
                     )
                     err_h = stack.enter_context(open(os.path.join(work, f"{nm}-stderr.txt"), "wb"))
-                    child_env = dict(os.environ, RTXN_AGENT=nm, RTXN_TASK=tasks[nm])
+                    copilot_home = os.path.join(work, f"{nm}-copilot-home")
+                    rtxn_home = os.path.join(work, f"{nm}-rtxn-home")
+                    os.makedirs(copilot_home, exist_ok=True)
+                    os.makedirs(rtxn_home, exist_ok=True)
+                    child_env = dict(
+                        os.environ,
+                        COPILOT_HOME=copilot_home,
+                        RTXN_HOME=rtxn_home,
+                        RTXN_AGENT=nm,
+                        RTXN_TASK=tasks[nm],
+                    )
                     procs[nm] = subprocess.Popen(
                         _copilot_argv(nm, prompts[nm], model_id, max_credits, work),
                         cwd=cwds[nm],
@@ -491,6 +502,13 @@ def _run_one_unbarriered(model_id: str, cell: str, rep: int, force: bool = False
                 os.path.join(work, f"{nm}-usage.json"),
                 os.path.join(log_dir, f"{nm}-usage.json"),
             )
+            hook_src = (
+                os.path.join(work, "ci", f"{nm}.events.jsonl")
+                if cell == "git"
+                else os.path.join(state_dir, "hooks", f"{nm}.events.jsonl")
+            )
+            if os.path.exists(hook_src):
+                _copy(hook_src, os.path.join(log_dir, f"{nm}-hook.events.jsonl"))
 
         b_read_s = _first_csv_read_offset(os.path.join(work, "B-events.jsonl"), started)
         a_dur = round(ended["A"] - started, 2)
@@ -636,6 +654,10 @@ def _load_recorded_unbarriered(logs_dir: str, model_id: str, cell: str, rep: int
             req = os.path.join(log_dir, f"{nm}-{suffix}")
             if not os.path.exists(req):
                 raise FileNotFoundError(f"Missing recorded unbarriered evidence: {req}")
+        ev_path = os.path.join(log_dir, f"{nm}-events.jsonl")
+        with open(ev_path, encoding="utf-8") as ev_handle:
+            if "Your directory already holds the new content" in ev_handle.read():
+                raise ValueError(f"{model_id}/{run_id}: host rtxn.cli hook leak in {ev_path}")
     with open(summary_path, encoding="utf-8") as handle:
         row = dict(json.load(handle))
     ec, pf = _derive_split_flags(row)

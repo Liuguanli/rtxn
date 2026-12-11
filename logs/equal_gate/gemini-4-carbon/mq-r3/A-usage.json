@@ -1,32 +1,32 @@
 {
   "totalPremiumRequestCost": 1,
   "totalUserRequests": 1,
-  "totalNanoAiu": 12728560000,
+  "totalNanoAiu": 12968460000,
   "aiCreditsStatus": "complete",
   "tokenDetails": {
     "input": {
-      "tokenCount": 19016
+      "tokenCount": 20377
     },
     "cache_read": {
-      "tokenCount": 36008
+      "tokenCount": 34483
     },
     "cache_write": {
       "tokenCount": 0
     },
     "output": {
-      "tokenCount": 2201
+      "tokenCount": 2064
     }
   },
-  "totalApiDurationMs": 52136,
-  "sessionStartTime": "2026-12-11T00:18:12.879Z",
+  "totalApiDurationMs": 58793,
+  "sessionStartTime": "2026-12-11T04:15:57.295Z",
   "codeChanges": {
     "linesAdded": 22,
     "linesRemoved": 3,
     "filesModifiedCount": 3,
     "filesModified": [
-      "/private/var/folders/j6/wh_dctws57j7wr1snhxl4_0m0000gp/T/eqgate-gemini-4-carbon-mq-r3-7w7poho0/wt-A/src/btree.py",
-      "/private/var/folders/j6/wh_dctws57j7wr1snhxl4_0m0000gp/T/eqgate-gemini-4-carbon-mq-r3-7w7poho0/wt-A/paper/abstract.tex",
-      "/private/var/folders/j6/wh_dctws57j7wr1snhxl4_0m0000gp/T/eqgate-gemini-4-carbon-mq-r3-7w7poho0/wt-A/tests/test_btree.py"
+      "/private/var/folders/j6/wh_dctws57j7wr1snhxl4_0m0000gp/T/eqgate-gemini-4-carbon-mq-r3-m0dc6m4f/wt-A/src/btree.py",
+      "/private/var/folders/j6/wh_dctws57j7wr1snhxl4_0m0000gp/T/eqgate-gemini-4-carbon-mq-r3-m0dc6m4f/wt-A/paper/abstract.tex",
+      "/private/var/folders/j6/wh_dctws57j7wr1snhxl4_0m0000gp/T/eqgate-gemini-4-carbon-mq-r3-m0dc6m4f/wt-A/tests/test_btree.py"
     ]
   },
   "modelMetrics": {
@@ -36,34 +36,34 @@
         "cost": 1
       },
       "usage": {
-        "inputTokens": 55024,
-        "outputTokens": 2201,
-        "cacheReadTokens": 36008,
+        "inputTokens": 54860,
+        "outputTokens": 2064,
+        "cacheReadTokens": 34483,
         "cacheWriteTokens": 0,
-        "reasoningTokens": 532
+        "reasoningTokens": 392
       },
-      "totalNanoAiu": 12728560000,
+      "totalNanoAiu": 12968460000,
       "aiCreditsStatus": "complete",
       "tokenDetails": {
         "input": {
-          "tokenCount": 19016
+          "tokenCount": 20377
         },
         "cache_read": {
-          "tokenCount": 36008
+          "tokenCount": 34483
         },
         "cache_write": {
           "tokenCount": 0
         },
         "output": {
-          "tokenCount": 2201
+          "tokenCount": 2064
         }
       }
     }
   },
   "agentMetrics": {
     "main": {
-      "totalApiDurationMs": 52136,
-      "totalNanoAiu": 12728560000,
+      "totalApiDurationMs": 58793,
+      "totalNanoAiu": 12968460000,
       "modelMetrics": {
         "gemini-4-carbon": {
           "requests": {
@@ -71,25 +71,25 @@
             "cost": 1
           },
           "usage": {
-            "inputTokens": 55024,
-            "outputTokens": 2201,
-            "cacheReadTokens": 36008,
+            "inputTokens": 54860,
+            "outputTokens": 2064,
+            "cacheReadTokens": 34483,
             "cacheWriteTokens": 0,
-            "reasoningTokens": 532
+            "reasoningTokens": 392
           },
-          "totalNanoAiu": 12728560000,
+          "totalNanoAiu": 12968460000,
           "tokenDetails": {
             "input": {
-              "tokenCount": 19016
+              "tokenCount": 20377
             },
             "cache_read": {
-              "tokenCount": 36008
+              "tokenCount": 34483
             },
             "cache_write": {
               "tokenCount": 0
             },
             "output": {
-              "tokenCount": 2201
+              "tokenCount": 2064
             }
           }
         }
@@ -110,26 +110,26 @@
           "cost": 1
         },
         "usage": {
-          "inputTokens": 55024,
-          "outputTokens": 2201,
-          "cacheReadTokens": 36008,
+          "inputTokens": 54860,
+          "outputTokens": 2064,
+          "cacheReadTokens": 34483,
           "cacheWriteTokens": 0,
-          "reasoningTokens": 532
+          "reasoningTokens": 392
         },
-        "totalNanoAiu": 12728560000,
+        "totalNanoAiu": 12968460000,
         "aiCreditsStatus": "complete",
         "tokenDetails": {
           "input": {
-            "tokenCount": 19016
+            "tokenCount": 20377
           },
           "cache_read": {
-            "tokenCount": 36008
+            "tokenCount": 34483
           },
           "cache_write": {
             "tokenCount": 0
           },
           "output": {
-            "tokenCount": 2201
+            "tokenCount": 2064
           }
         }
       },
@@ -137,6 +137,6 @@
     }
   ],
   "currentModel": "gemini-4-carbon",
-  "lastCallInputTokens": 10555,
-  "lastCallOutputTokens": 219
+  "lastCallInputTokens": 10383,
+  "lastCallOutputTokens": 231
 }

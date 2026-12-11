@@ -103,7 +103,7 @@ class TestFormalVerification(unittest.TestCase):
             allow_unreread_semantic_drift=True,
         )
         self.assertIsNone(c1_uncond.violated_invariant)
-        self.assertEqual(c1_uncond.distinct_states, 74527)
+        self.assertEqual(c1_uncond.distinct_states, 75931)
 
         # C2 with covering test gate also passes full CommitConsistency across R5b
         c2_tested = check.explore_reference_model(
@@ -115,7 +115,7 @@ class TestFormalVerification(unittest.TestCase):
             test_covers_stale_dep=True,
         )
         self.assertIsNone(c2_tested.violated_invariant)
-        self.assertEqual(c2_tested.distinct_states, 71557)
+        self.assertEqual(c2_tested.distinct_states, 72961)
 
         # 2PC ablation without pre-CAS intent row: loses post-CAS notifications on crash
         no_int = check.explore_reference_model(
@@ -135,7 +135,7 @@ class TestFormalVerification(unittest.TestCase):
             check_inflight_notify=True,
         )
         self.assertIsNone(rtxn_res.violated_invariant)
-        self.assertEqual(rtxn_res.distinct_states, 62863)
+        self.assertEqual(rtxn_res.distinct_states, 64267)
 
     def test_scope_boundary_unreread_semantic_drift(self) -> None:
         """Skipping re-read while keeping old context violates CommitConsistency."""
@@ -252,7 +252,7 @@ class TestFormalVerification(unittest.TestCase):
             )
             self.assertEqual(by_name["proposed-rtxn-c2-tested"].actual_verdict, "PASS")
             self.assertEqual(by_name["proposed-rtxn-2a-crash"].actual_verdict, "PASS")
-            self.assertEqual(by_name["proposed-rtxn-2a-crash"].distinct_states, 62863)
+            self.assertEqual(by_name["proposed-rtxn-2a-crash"].distinct_states, 64267)
             with open(csv_path, encoding="utf-8") as handle:
                 rows = list(csv.DictReader(handle))
             self.assertEqual(len(rows), 18)
