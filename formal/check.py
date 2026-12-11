@@ -43,9 +43,9 @@ REPO_ROOT = os.path.dirname(FORMAL_DIR)
 SPEC_FILE = os.path.join(FORMAL_DIR, "AgentConcurrency.tla")
 DEFAULT_OUT = os.path.join(REPO_ROOT, "results", "formal_verification.csv")
 
-TLA2TOOLS_VERSION = "v1.8.0"
+TLA2TOOLS_VERSION = "v1.7.4"
 TLA2TOOLS_URL = f"https://github.com/tlaplus/tlaplus/releases/download/{TLA2TOOLS_VERSION}/tla2tools.jar"
-TLA2TOOLS_SHA256 = "28db9aefb82351b746c3d87cfab58a9c82ae704ebcc9ee7544b79e68462d6f1b"
+TLA2TOOLS_SHA256 = "936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88"
 DEFAULT_JAR = os.path.join(
     REPO_ROOT, "build", "tla", f"tla2tools-{TLA2TOOLS_VERSION}.jar"
 )
@@ -1399,6 +1399,10 @@ def run_tlc_config(java_exe: str, jar_path: str, cfg: ModelConfig) -> TlcOutcome
     _verify_jar_sha256(abs_jar)
     meta_dir = tempfile.mkdtemp(prefix=f"rtxn-tlc-{cfg.name}-")
     try:
+        shutil.copy2(SPEC_FILE, os.path.join(meta_dir, "AgentConcurrency.tla"))
+        shutil.copy2(
+            os.path.join(FORMAL_DIR, cfg.cfg_file), os.path.join(meta_dir, cfg.cfg_file)
+        )
         argv = [
             java_exe,
             f"-Djava.io.tmpdir={meta_dir}",
@@ -1406,11 +1410,10 @@ def run_tlc_config(java_exe: str, jar_path: str, cfg: ModelConfig) -> TlcOutcome
             "-cp",
             abs_jar,
             "tlc2.TLC",
-            "-noGenerateSpecTE",
             "-workers",
             cfg.workers,
             "-metadir",
-            meta_dir,
+            os.path.join(meta_dir, "states"),
             "-config",
             cfg.cfg_file,
             "AgentConcurrency.tla",
@@ -1418,7 +1421,7 @@ def run_tlc_config(java_exe: str, jar_path: str, cfg: ModelConfig) -> TlcOutcome
         t0 = time.perf_counter()
         proc = subprocess.run(
             argv,
-            cwd=FORMAL_DIR,
+            cwd=meta_dir,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             text=True,
