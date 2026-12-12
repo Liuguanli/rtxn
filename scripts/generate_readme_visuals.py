@@ -106,64 +106,64 @@ TEX_WALKTHROUGH = COMMON_PREAMBLE + r"""
 \newcommand{\sqlhdr}[2]{{\setlength{\fboxsep}{0.9pt}\colorbox{#1}{\strut\ttfamily\fontsize{5.55}{6.4}\selectfont\bfseries\textcolor{white}{#2}}}}
 
 % Top Banner Header
-\fill[cNavy, rounded corners=3pt] (0,0.92) rectangle (17.8,0.18);
+\fill[cNavy, rounded corners=3pt] (0,0.92) rectangle (19.16,0.18);
 \node[anchor=west, font=\sffamily\fontsize{9.0}{10.2}\selectfont\bfseries, text=white] at (0.22,0.65)
-  {How \textsc{rtxn} Works: Lock-Free Read Tracking, Indexed Delta Notification \& Value-Based CAS Gate};
+  {How \textsc{rtxn} Works: Non-Blocking Read Tracking, Indexed Delta Notification \& Value-Based CAS Gate};
 \node[anchor=west, font=\sffamily\fontsize{6.6}{7.5}\selectfont, text=cSky!25!white] at (0.22,0.36)
   {Project files stay in Git worktrees; a shared SQLite or PostgreSQL control plane tracks version lineage across active sessions and pinned notes.};
 
 % Window (top) and Metadata DB (bottom)
 \begin{scope}[on background layer]
-  \fill[black!3.8, rounded corners=3pt] (0,0) rectangle (17.8,-3.14);
-  \begin{scope}\clip[rounded corners=3pt] (0,0) rectangle (17.8,-3.14); \fill[black!9.5] (0,0) rectangle (17.8,-0.28);\end{scope}
-  \draw[black!38, line width=0.5pt, rounded corners=3pt] (0,0) rectangle (17.8,-3.14);
-  \fill[cBlue!3.5, rounded corners=3pt] (0,-3.34) rectangle (17.8,-6.18);
-  \draw[cBlue!60, line width=0.55pt, rounded corners=3pt] (0,-3.34) rectangle (17.8,-6.18);
+  \fill[black!3.8, rounded corners=3pt] (0,0) rectangle (19.16,-3.14);
+  \begin{scope}\clip[rounded corners=3pt] (0,0) rectangle (19.16,-3.14); \fill[black!9.5] (0,0) rectangle (19.16,-0.28);\end{scope}
+  \draw[black!38, line width=0.5pt, rounded corners=3pt] (0,0) rectangle (19.16,-3.14);
+  \fill[cBlue!3.5, rounded corners=3pt] (0,-3.34) rectangle (19.16,-6.18);
+  \draw[cBlue!60, line width=0.55pt, rounded corners=3pt] (0,-3.34) rectangle (19.16,-6.18);
 \end{scope}
 
 % Window chrome & legend (clean non-overlapping spacing)
 \fill[cVerm!50] (0.16,-0.14) circle (0.046); \fill[cOrange!55] (0.30,-0.14) circle (0.046); \fill[cGreen!50] (0.44,-0.14) circle (0.046);
 \node[anchor=west, inner sep=0pt] at (0.60,-0.14) {\textbf{Two sessions, private worktrees, with \rtxn{}}};
-\node[anchor=west, inner sep=0pt] at (5.35,-0.14) {\nw{blue}: new data \quad \st{orange}: stale \quad \ok{green}: repaired};
-\draw[dbop] (10.45,-0.14) -- ++(0.38,0);
-\node[anchor=west, inner sep=0pt] at (10.90,-0.14) {DB record / join};
-\draw[commitop] (12.88,-0.14) -- ++(0.38,0);
-\node[anchor=west, inner sep=0pt] at (13.33,-0.14) {CAS \code{main}};
-\draw[notifyop] (14.88,-0.14) -- ++(0.38,0);
-\node[anchor=west, inner sep=0pt] at (15.33,-0.14) {live diff notice};
+\node[anchor=west, inner sep=0pt] at (5.65,-0.14) {\nw{blue}: new data \quad \st{orange}: stale \quad \ok{green}: repaired};
+\draw[dbop] (11.55,-0.14) -- ++(0.38,0);
+\node[anchor=west, inner sep=0pt] at (12.00,-0.14) {DB record / join};
+\draw[commitop] (14.15,-0.14) -- ++(0.38,0);
+\node[anchor=west, inner sep=0pt] at (14.60,-0.14) {CAS \code{main}};
+\draw[notifyop] (16.25,-0.14) -- ++(0.38,0);
+\node[anchor=west, inner sep=0pt] at (16.70,-0.14) {live diff notice};
 
 % Two session panes
-\draw[pane] (0.10,-0.36) rectangle (8.84,-2.47);
-\draw[pane] (8.96,-0.36) rectangle (17.70,-2.47);
+\draw[pane] (0.10,-0.36) rectangle (9.38,-2.47);
+\draw[pane] (9.52,-0.36) rectangle (19.06,-2.47);
 \pic[scale=0.88] at (0.31,-0.56) {robot=cBlue!85!black};
-\pic[scale=0.88] at (9.17,-0.56) {robot=cOrange!85!black};
+\pic[scale=0.88] at (9.73,-0.56) {robot=cOrange!85!black};
 \node[ln] at (0.57,-0.62) {\textbf{Session A} \quad \vr{txn \code{A1} (worktree A)}};
 \node[ln] at (0.20,-0.90) {\pr{B-tree baseline fixed: rerun benchmark, update abstract}};
 \node[ln] at (0.20,-1.18) {\tc{cBlue}\code{Run bench.py}: \code{results.csv} \vr{$r_0\to r_1$}, speedup \nw{1.3$\times$}};
 \node[ln] at (0.20,-1.46) {\tc{cBlue}\code{Read}, \code{Write abstract.tex} ``\ldots{} \nw{1.3$\times$} faster than a B-tree.''};
 \node[ln] at (0.20,-1.76) {\tc{cGreen!65!black}\code{Commit (C1)}: reads current \yes{} checks pass \yes{} $\to$ CAS \code{main}};
 
-\node[ln] at (9.43,-0.62) {\textbf{Session B} \quad \vr{txn \code{B1} (worktree B)}};
-\node[ln] at (9.06,-0.90) {\pr{draft the evaluation section}};
-\node[ln] at (9.06,-1.16) {\tc{cOrange!85!black}\code{Read results.csv} \vr{$r_0$, at $S_0$}: speedup \st{2.1$\times$} \stp1};
-\node[ln] at (9.06,-1.42) {\tc{cOrange!85!black}\code{Write eval.tex} \vr{$e_0$}: ``Ours is \st{2.1$\times$} faster.''};
-\node[ln, fill=cOrange!14, draw=cOrange!85!black, line width=0.45pt, inner xsep=2pt, inner ysep=1.2pt, rounded corners=1.2pt] (nb) at (9.10,-1.72)
+\node[ln] at (9.99,-0.62) {\textbf{Session B} \quad \vr{txn \code{B1} (worktree B)}};
+\node[ln] at (9.62,-0.90) {\pr{draft the evaluation section}};
+\node[ln] at (9.62,-1.16) {\tc{cOrange!85!black}\code{Read results.csv} \vr{$r_0$, at $S_0$}: speedup \st{2.1$\times$} \stp1};
+\node[ln] at (9.62,-1.42) {\tc{cOrange!85!black}\code{Write eval.tex} \vr{$e_0$}: ``Ours is \st{2.1$\times$} faster.''};
+\node[ln, fill=cOrange!14, draw=cOrange!85!black, line width=0.45pt, inner xsep=2pt, inner ysep=1.2pt, rounded corners=1.2pt] (nb) at (9.66,-1.72)
   {\stp2~\textbf{\rtxn{} diff}: $S_1$ updates \code{results.csv}, \vr{$r_0\to r_1$}: speedup \nw{1.3$\times$}};
-\node[ln] at (9.06,-2.05) {\tc{cGreen!65!black}\code{Refresh}, then \code{Write eval.tex} \vr{$e_0\to e_1$}: ``Ours is \ok{1.3$\times$} faster'' \stp3};
-\node[ln] at (9.06,-2.32) {\tc{cGreen!65!black}\code{Commit (C2)}: reads current \yes{} checks pass \yes{}};
+\node[ln] at (9.62,-2.05) {\tc{cGreen!65!black}\code{Refresh}, then \code{Write eval.tex} \vr{$e_0\to e_1$}: ``Ours is \ok{1.3$\times$} faster'' \stp3};
+\node[ln] at (9.62,-2.32) {\tc{cGreen!65!black}\code{Commit (C2)}: reads current \yes{} checks pass \yes{}};
 
 % main snapshot timeline
 \node[anchor=east, font=\ttfamily\fontsize{6.3}{7.0}\selectfont\bfseries] at (0.62,-2.85) {main};
 \node[commit] (s0) at (0.90,-2.85) {$S_0$};
 \node[commit] (s1) at (4.60,-2.85) {$S_1$};
-\node[commit, draw=cGreen!80!black, fill=cGreen!10] (s2) at (11.60,-2.85) {$S_2$};
+\node[commit, draw=cGreen!80!black, fill=cGreen!10] (s2) at (12.15,-2.85) {$S_2$};
 \begin{scope}[on background layer]
   \draw[black!78, line width=1.05pt] (s0) -- (s1) -- (s2);
 \end{scope}
 \node[anchor=west, inner sep=1.5pt, fill=black!3.8, text=black!62] at ([xshift=0.10cm]s0.east) {\code{AGENTS.md} (\code{note}, $r_0$)};
 \draw[commitop] (4.60,-2.47) -- (s1.north);
 \node[anchor=west, inner sep=1.5pt, fill=black!3.8, text=cGreen!55!black] at ([xshift=0.12cm]s1.east) {A publishes};
-\draw[commitop] (11.60,-2.47) -- (s2.north);
+\draw[commitop] (12.15,-2.47) -- (s2.north);
 \node[anchor=east, inner sep=1.5pt, fill=black!3.8, text=cGreen!55!black] at ([xshift=-0.12cm]s2.west) {B publishes};
 \node[anchor=west, inner sep=0pt] at ([xshift=0.16cm]s2.east) {at $S_2$: both say \ok{1.3$\times$} \quad \yes~\textbf{consistent repository}};
 
@@ -177,7 +177,7 @@ TEX_WALKTHROUGH = COMMON_PREAMBLE + r"""
 
 \node[anchor=west, inner sep=0pt] at (2.72,-3.50) {\stp2 \textbf{Notify}: \code{delta} joins \code{read\_set} and \code{txn}};
 \node[anchor=west, inner sep=0pt] at (7.45,-3.50) {\stp1 \textbf{Record}: non-blocking row inserts};
-\node[anchor=east, inner sep=0pt, text=black!65] at (17.20,-3.50) {\code{B1}: \code{ACTIVE}$\to$\code{REPAIR}, \code{note} (\code{AGENTS.md}): flagged};
+\node[anchor=east, inner sep=0pt, text=black!65] at (18.60,-3.50) {\code{B1}: \code{ACTIVE}$\to$\code{REPAIR}, \code{note} (\code{AGENTS.md}): flagged};
 
 % 4 Relational Tables
 \matrix (dl) [dbt,
@@ -234,7 +234,7 @@ TEX_WALKTHROUGH = COMMON_PREAMBLE + r"""
   row 1 column 4/.style={nodes={fill=cBlue!24, font=\sffamily\fontsize{6.2}{7.0}\selectfont\bfseries}},
   row 1 column 5/.style={nodes={fill=cOrange!26, font=\sffamily\fontsize{6.2}{7.0}\selectfont\bfseries}},
   row 2/.style={nodes={fill=cOrange!13}}, row 3/.style={nodes={fill=cOrange!13}},
-] at (12.82,-3.92) {
+] at (13.68,-3.92) {
   holder \& object \& old \& new \& cause \\
   \code{B1} \& \code{results.csv} \& $r_0$ \& $r_1$ \& $S_1$ \\
   \code{note} \& \code{results.csv} \& $r_0$ \& $r_1$ \& $S_1$ \\
@@ -280,9 +280,9 @@ TEX_WALKTHROUGH = COMMON_PREAMBLE + r"""
 \draw[->, black!48, line width=0.65pt] (sq3.east) -- (sq4.west);
 
 \draw[dbop] (s1.south) -- (4.60,-3.23) -- (1.96,-3.23) -- (1.96,-3.67);
-\draw[black!3.8, line width=2.4pt] (9.35,-2.77) -- (9.35,-2.93);
-\draw[dbop] (9.35,-2.47) -- (9.35,-3.23) -- (6.50,-3.23) -- (6.50,-3.92);
-\draw[notifyop] (nf-2-5.east) -- (17.50,-4.32) -- (17.50,-1.72) -- (nb.east);
+\draw[black!3.8, line width=2.4pt] (9.90,-2.77) -- (9.90,-2.93);
+\draw[dbop] (9.90,-2.47) -- (9.90,-3.23) -- (6.50,-3.23) -- (6.50,-3.92);
+\draw[notifyop] (nf-2-5.east) -- (18.96,-4.32) -- (18.96,-1.72) -- (nb.east);
 \end{tikzpicture}
 \end{document}
 """
