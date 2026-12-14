@@ -1,0 +1,156 @@
+TLC2 Version 2.19 of 08 August 2024 (rev: 5a47802)
+Semantic processing of module Naturals
+Semantic processing of module Sequences
+Semantic processing of module FiniteSets
+Semantic processing of module TLC
+Semantic processing of module AgentConcurrency
+Computing initial states...
+Finished computing initial states: 1 distinct state generated.
+Error: Invariant ConflictDetection is violated.
+Error: The behavior up to this point is:
+State 1: <Initial predicate>
+/\ staleCommitHappened = FALSE
+/\ c1StaleCommitHappened = FALSE
+/\ trueDeps = (A1 :> (FA :> 0 @@ FB :> 0) @@ A2 :> (FA :> 0 @@ FB :> 0))
+/\ notifPending = {}
+/\ writeConflict = (A1 :> (FA :> FALSE @@ FB :> FALSE) @@ A2 :> (FA :> FALSE @@ FB :> FALSE))
+/\ refreshed = (A1 :> FALSE @@ A2 :> FALSE)
+/\ state = (A1 :> "IDLE" @@ A2 :> "IDLE")
+/\ sharedSnap = (FA :> 1 @@ FB :> 1)
+/\ intent = [phase |-> "NONE", agent |-> NoAgent, newSnap |-> (FA :> 1 @@ FB :> 1)]
+/\ mainSnap = (FA :> 1 @@ FB :> 1)
+/\ writeBase = (A1 :> (FA :> 0 @@ FB :> 0) @@ A2 :> (FA :> 0 @@ FB :> 0))
+/\ launchRank = (A1 :> 0 @@ A2 :> 0)
+/\ hasRefreshed = (A1 :> FALSE @@ A2 :> FALSE)
+/\ viewReads = (A1 :> (FA :> 0 @@ FB :> 0) @@ A2 :> (FA :> 0 @@ FB :> 0))
+/\ crashed = FALSE
+/\ snapHistory = <<(FA :> 1 @@ FB :> 1)>>
+/\ notifiedSinceRefresh = {}
+/\ wsSnap = (A1 :> (FA :> 1 @@ FB :> 1) @@ A2 :> (FA :> 1 @@ FB :> 1))
+/\ commitSeq = 0
+/\ readSet = (A1 :> (FA :> 0 @@ FB :> 0) @@ A2 :> (FA :> 0 @@ FB :> 0))
+/\ notifOwed = {}
+/\ writerRank = (FA :> 0 @@ FB :> 0)
+
+State 2: <Begin line 186, col 5 to line 207, col 9 of module AgentConcurrency>
+/\ staleCommitHappened = FALSE
+/\ c1StaleCommitHappened = FALSE
+/\ trueDeps = (A1 :> (FA :> 0 @@ FB :> 0) @@ A2 :> (FA :> 0 @@ FB :> 0))
+/\ notifPending = {}
+/\ writeConflict = (A1 :> (FA :> FALSE @@ FB :> FALSE) @@ A2 :> (FA :> FALSE @@ FB :> FALSE))
+/\ refreshed = (A1 :> FALSE @@ A2 :> FALSE)
+/\ state = (A1 :> "ACTIVE" @@ A2 :> "IDLE")
+/\ sharedSnap = (FA :> 1 @@ FB :> 1)
+/\ intent = [phase |-> "NONE", agent |-> NoAgent, newSnap |-> (FA :> 1 @@ FB :> 1)]
+/\ mainSnap = (FA :> 1 @@ FB :> 1)
+/\ writeBase = (A1 :> (FA :> 0 @@ FB :> 0) @@ A2 :> (FA :> 0 @@ FB :> 0))
+/\ launchRank = (A1 :> 0 @@ A2 :> 0)
+/\ hasRefreshed = (A1 :> FALSE @@ A2 :> FALSE)
+/\ viewReads = (A1 :> (FA :> 0 @@ FB :> 0) @@ A2 :> (FA :> 0 @@ FB :> 0))
+/\ crashed = FALSE
+/\ snapHistory = <<(FA :> 1 @@ FB :> 1)>>
+/\ notifiedSinceRefresh = {}
+/\ wsSnap = (A1 :> (FA :> 1 @@ FB :> 1) @@ A2 :> (FA :> 1 @@ FB :> 1))
+/\ commitSeq = 0
+/\ readSet = (A1 :> (FA :> 0 @@ FB :> 0) @@ A2 :> (FA :> 0 @@ FB :> 0))
+/\ notifOwed = {}
+/\ writerRank = (FA :> 0 @@ FB :> 0)
+
+State 3: <Begin line 186, col 5 to line 207, col 9 of module AgentConcurrency>
+/\ staleCommitHappened = FALSE
+/\ c1StaleCommitHappened = FALSE
+/\ trueDeps = (A1 :> (FA :> 0 @@ FB :> 0) @@ A2 :> (FA :> 0 @@ FB :> 0))
+/\ notifPending = {}
+/\ writeConflict = (A1 :> (FA :> FALSE @@ FB :> FALSE) @@ A2 :> (FA :> FALSE @@ FB :> FALSE))
+/\ refreshed = (A1 :> FALSE @@ A2 :> FALSE)
+/\ state = (A1 :> "ACTIVE" @@ A2 :> "ACTIVE")
+/\ sharedSnap = (FA :> 1 @@ FB :> 1)
+/\ intent = [phase |-> "NONE", agent |-> NoAgent, newSnap |-> (FA :> 1 @@ FB :> 1)]
+/\ mainSnap = (FA :> 1 @@ FB :> 1)
+/\ writeBase = (A1 :> (FA :> 0 @@ FB :> 0) @@ A2 :> (FA :> 0 @@ FB :> 0))
+/\ launchRank = (A1 :> 0 @@ A2 :> 0)
+/\ hasRefreshed = (A1 :> FALSE @@ A2 :> FALSE)
+/\ viewReads = (A1 :> (FA :> 0 @@ FB :> 0) @@ A2 :> (FA :> 0 @@ FB :> 0))
+/\ crashed = FALSE
+/\ snapHistory = <<(FA :> 1 @@ FB :> 1)>>
+/\ notifiedSinceRefresh = {}
+/\ wsSnap = (A1 :> (FA :> 1 @@ FB :> 1) @@ A2 :> (FA :> 1 @@ FB :> 1))
+/\ commitSeq = 0
+/\ readSet = (A1 :> (FA :> 0 @@ FB :> 0) @@ A2 :> (FA :> 0 @@ FB :> 0))
+/\ notifOwed = {}
+/\ writerRank = (FA :> 0 @@ FB :> 0)
+
+State 4: <ReadFile line 210, col 5 to line 222, col 9 of module AgentConcurrency>
+/\ staleCommitHappened = FALSE
+/\ c1StaleCommitHappened = FALSE
+/\ trueDeps = (A1 :> (FA :> 0 @@ FB :> 0) @@ A2 :> (FA :> 0 @@ FB :> 0))
+/\ notifPending = {}
+/\ writeConflict = (A1 :> (FA :> FALSE @@ FB :> FALSE) @@ A2 :> (FA :> FALSE @@ FB :> FALSE))
+/\ refreshed = (A1 :> FALSE @@ A2 :> FALSE)
+/\ state = (A1 :> "ACTIVE" @@ A2 :> "ACTIVE")
+/\ sharedSnap = (FA :> 1 @@ FB :> 1)
+/\ intent = [phase |-> "NONE", agent |-> NoAgent, newSnap |-> (FA :> 1 @@ FB :> 1)]
+/\ mainSnap = (FA :> 1 @@ FB :> 1)
+/\ writeBase = (A1 :> (FA :> 0 @@ FB :> 0) @@ A2 :> (FA :> 0 @@ FB :> 0))
+/\ launchRank = (A1 :> 0 @@ A2 :> 0)
+/\ hasRefreshed = (A1 :> FALSE @@ A2 :> FALSE)
+/\ viewReads = (A1 :> (FA :> 1 @@ FB :> 0) @@ A2 :> (FA :> 0 @@ FB :> 0))
+/\ crashed = FALSE
+/\ snapHistory = <<(FA :> 1 @@ FB :> 1)>>
+/\ notifiedSinceRefresh = {}
+/\ wsSnap = (A1 :> (FA :> 1 @@ FB :> 1) @@ A2 :> (FA :> 1 @@ FB :> 1))
+/\ commitSeq = 0
+/\ readSet = (A1 :> (FA :> 0 @@ FB :> 0) @@ A2 :> (FA :> 0 @@ FB :> 0))
+/\ notifOwed = {}
+/\ writerRank = (FA :> 0 @@ FB :> 0)
+
+State 5: <WriteFile line 225, col 5 to line 245, col 9 of module AgentConcurrency>
+/\ staleCommitHappened = FALSE
+/\ c1StaleCommitHappened = FALSE
+/\ trueDeps = (A1 :> (FA :> 0 @@ FB :> 0) @@ A2 :> (FA :> 0 @@ FB :> 0))
+/\ notifPending = {}
+/\ writeConflict = (A1 :> (FA :> FALSE @@ FB :> FALSE) @@ A2 :> (FA :> FALSE @@ FB :> FALSE))
+/\ refreshed = (A1 :> FALSE @@ A2 :> FALSE)
+/\ state = (A1 :> "ACTIVE" @@ A2 :> "ACTIVE")
+/\ sharedSnap = (FA :> 1 @@ FB :> 1)
+/\ intent = [phase |-> "NONE", agent |-> NoAgent, newSnap |-> (FA :> 1 @@ FB :> 1)]
+/\ mainSnap = (FA :> 1 @@ FB :> 1)
+/\ writeBase = (A1 :> (FA :> 0 @@ FB :> 0) @@ A2 :> (FA :> 1 @@ FB :> 0))
+/\ launchRank = (A1 :> 0 @@ A2 :> 0)
+/\ hasRefreshed = (A1 :> FALSE @@ A2 :> FALSE)
+/\ viewReads = (A1 :> (FA :> 1 @@ FB :> 0) @@ A2 :> (FA :> 0 @@ FB :> 0))
+/\ crashed = FALSE
+/\ snapHistory = <<(FA :> 1 @@ FB :> 1)>>
+/\ notifiedSinceRefresh = {}
+/\ wsSnap = (A1 :> (FA :> 1 @@ FB :> 1) @@ A2 :> (FA :> 1 @@ FB :> 1))
+/\ commitSeq = 0
+/\ readSet = (A1 :> (FA :> 0 @@ FB :> 0) @@ A2 :> (FA :> 0 @@ FB :> 0))
+/\ notifOwed = {}
+/\ writerRank = (FA :> 0 @@ FB :> 0)
+
+State 6: <BaselineCommit line 399, col 5 to line 428, col 9 of module AgentConcurrency>
+/\ staleCommitHappened = FALSE
+/\ c1StaleCommitHappened = FALSE
+/\ trueDeps = (A1 :> (FA :> 0 @@ FB :> 0) @@ A2 :> (FA :> 0 @@ FB :> 0))
+/\ notifPending = {}
+/\ writeConflict = (A1 :> (FA :> FALSE @@ FB :> FALSE) @@ A2 :> (FA :> FALSE @@ FB :> FALSE))
+/\ refreshed = (A1 :> FALSE @@ A2 :> FALSE)
+/\ state = (A1 :> "ACTIVE" @@ A2 :> "COMMITTED")
+/\ sharedSnap = (FA :> 1 @@ FB :> 1)
+/\ intent = [phase |-> "NONE", agent |-> NoAgent, newSnap |-> (FA :> 1 @@ FB :> 1)]
+/\ mainSnap = (FA :> 2 @@ FB :> 1)
+/\ writeBase = (A1 :> (FA :> 0 @@ FB :> 0) @@ A2 :> (FA :> 1 @@ FB :> 0))
+/\ launchRank = (A1 :> 0 @@ A2 :> 0)
+/\ hasRefreshed = (A1 :> FALSE @@ A2 :> FALSE)
+/\ viewReads = (A1 :> (FA :> 1 @@ FB :> 0) @@ A2 :> (FA :> 0 @@ FB :> 0))
+/\ crashed = FALSE
+/\ snapHistory = <<(FA :> 1 @@ FB :> 1), (FA :> 2 @@ FB :> 1)>>
+/\ notifiedSinceRefresh = {<<A1, FA>>}
+/\ wsSnap = (A1 :> (FA :> 1 @@ FB :> 1) @@ A2 :> (FA :> 1 @@ FB :> 1))
+/\ commitSeq = 1
+/\ readSet = (A1 :> (FA :> 0 @@ FB :> 0) @@ A2 :> (FA :> 0 @@ FB :> 0))
+/\ notifOwed = {}
+/\ writerRank = (FA :> 0 @@ FB :> 0)
+
+253 states generated, 171 distinct states found, 119 states left on queue.
+The depth of the complete state graph search is 6.

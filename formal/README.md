@@ -35,14 +35,14 @@ and `TLC` model-checking suite ([`check.py`](check.py)) answering one bounded qu
 - Arbitrarily delayed notifications (`DeliverNotification` decoupled from `FinalizePublish`).
 - Concurrent commits racing between lock-free validation (`ValidateLockFree`) and the commit gate (`PrepareIntent` / `RejectStaleAtGate`).
 - Repeated conflicts arising mid-repair (`MaxCommits = 3`, advancing `v1 -> v2 -> v3` while an agent refreshes and repairs).
-- Mid-publication coordinator crashes before and after `ExecuteRefCAS`, recovered by `CoordinatorRecover`.
+- Mid-publication coordinator crashes before and after `ExecuteRefCAS`, recovered by `CoordinatorRecover` (`AgentConcurrency.tla` conservatively abstracts pre-CAS `PREPARED` crash recovery as clearing `intent` and returning the agent to `ACTIVE` for full re-validation, subsuming the optimistic CAS retry fallback in `rtxn/coordinator.py` when `main` advances).
 
 ## 4. Explicit Scope Boundary
 
 This `TLA+` specification models **file-version lineage and read-dependency consistency**—not LLM reasoning or the semantic correctness of agent-generated prose/code:
 
 - When an agent refreshes to a new snapshot, re-reads every invalidated file, and rewrites its staged edit (`RepairWrite`), `AgentConcurrency.tla` treats the updated dependency stamp as consistent.
-- If an agent refreshes its file view (`C2`) yet emits text still influenced by un-erased model context without re-reading or without a failing gate test, version metadata alone cannot inspect natural-language semantics (evaluated empirically via live LLM benchmarks in [`EXPERIMENTS.md`](../EXPERIMENTS.md) and formalized as prefix recertification `RQ1` in the paper).
+- If an agent refreshes its file view (`C2`) yet emits text still influenced by un-erased model context without re-reading or without a failing gate test, version metadata alone cannot inspect natural-language semantics (evaluated empirically via live LLM benchmarks in [`EXPERIMENTS.md`](../EXPERIMENTS.md) and formalized as prefix recertification in Vision §5.1).
 
 ## 5. Reproducing the `TLC` Results
 
@@ -50,9 +50,11 @@ This `TLA+` specification models **file-version lineage and read-dependency cons
 # Fast reference BFS + 18-config 2-agent TLC suite (~12 s)
 python3 -B -m formal.check --tlc --quick
 
-# Full 20-config exhaustive TLC suite including 3-agent symmetry C1 and C2 spaces (~2.5 min) -> results/formal_verification.csv
+# Full 20-config exhaustive TLC suite -> results/formal_verification.csv + formal/traces/*.log (~2.5 min)
 make verify
 ```
+
+Sanitized `TLC` stdout and counterexample state traces for all 20 configurations are committed in [`formal/traces/`](traces/).
 
 | Config | Mode | Agents / Files / MaxCommits | Crash Injection | Distinct States (`TLC`) | Search Depth | Result |
 |---|---|:---:|:---:|---:|---:|---|

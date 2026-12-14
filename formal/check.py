@@ -42,6 +42,7 @@ FORMAL_DIR = os.path.dirname(os.path.abspath(__file__))
 REPO_ROOT = os.path.dirname(FORMAL_DIR)
 SPEC_FILE = os.path.join(FORMAL_DIR, "AgentConcurrency.tla")
 DEFAULT_OUT = os.path.join(REPO_ROOT, "results", "formal_verification.csv")
+DEFAULT_TRACES_DIR = os.path.join(FORMAL_DIR, "traces")
 
 TLA2TOOLS_VERSION = "v1.7.4"
 TLA2TOOLS_URL = f"https://github.com/tlaplus/tlaplus/releases/download/{TLA2TOOLS_VERSION}/tla2tools.jar"
@@ -356,6 +357,7 @@ class TlcOutcome:
     search_depth: int
     wall_ms: float
     trace_actions: tuple[str, ...]
+    trace_log: str = ""
 
 
 # ---------------------------------------------------------------------------
@@ -1392,6 +1394,41 @@ _INV_ERR_RE = re.compile(r"Error:\s+Invariant\s+(\w+)\s+is\s+violated\.")
 _STATES_RE = re.compile(r"(\d+)\s+states generated,\s+(\d+)\s+distinct states found")
 _DEPTH_RE = re.compile(r"The depth of the complete state graph search is\s+(\d+)\.")
 _TRACE_ACT_RE = re.compile(r"^State\s+\d+:\s+<([^\s>]+)")
+_INIT_TS_RE = re.compile(
+    r"^(Finished computing initial states:\s+\d+\s+distinct states? generated)\s+at\s+.*$"
+)
+_STATES_SUMMARY_RE = re.compile(
+    r"^\d+\s+states generated,\s+(\d+)\s+distinct states found,.*$"
+)
+_VOLATILE_PREFIXES: tuple[str, ...] = (
+    "Running breadth-first search Model-Checking",
+    "Parsing file ",
+    "Starting... (",
+    "Progress(",
+    "Finished in ",
+    "The probability that the completeness of the search",
+    "based on the actual fingerprints",
+    "The average outdegree of the complete state graph",
+)
+
+
+def sanitize_tlc_output(raw_output: str, workers: str = "1") -> str:
+    """Normalize TLC stdout into a deterministic, machine-independent trace log."""
+    cleaned: list[str] = []
+    for raw_line in raw_output.splitlines():
+        line = raw_line.rstrip()
+        if any(line.startswith(prefix) for prefix in _VOLATILE_PREFIXES):
+            continue
+        if workers != "1" and line.startswith(
+            "The depth of the complete state graph search is "
+        ):
+            continue
+        line = _INIT_TS_RE.sub(r"\1.", line)
+        if workers != "1":
+            line = _STATES_SUMMARY_RE.sub(r"\1 distinct states found.", line)
+        cleaned.append(line)
+    body = "\n".join(cleaned).strip()
+    return f"{body}\n" if body else ""
 
 
 def run_tlc_config(java_exe: str, jar_path: str, cfg: ModelConfig) -> TlcOutcome:
@@ -1410,6 +1447,12 @@ def run_tlc_config(java_exe: str, jar_path: str, cfg: ModelConfig) -> TlcOutcome
             "-cp",
             abs_jar,
             "tlc2.TLC",
+            "-fp",
+            "1",
+            "-seed",
+            "1",
+            "-checkpoint",
+            "0",
             "-workers",
             cfg.workers,
             "-metadir",
@@ -1422,8 +1465,7 @@ def run_tlc_config(java_exe: str, jar_path: str, cfg: ModelConfig) -> TlcOutcome
         proc = subprocess.run(
             argv,
             cwd=meta_dir,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
+            capture_output=True,
             text=True,
             check=False,
         )
@@ -1453,7 +1495,8 @@ def run_tlc_config(java_exe: str, jar_path: str, cfg: ModelConfig) -> TlcOutcome
             verdict = "COUNTEREXAMPLE"
             violated = inv_match.group(1)
         else:
-            tail = output[-1200:]
+            combined = f"{output}\n{proc.stderr}".strip()
+            tail = combined[-1200:]
             raise RuntimeError(
                 f"Unexpected TLC failure on {cfg.cfg_file} (exit={proc.returncode}):\n{tail}"
             )
@@ -1481,6 +1524,7 @@ def run_tlc_config(java_exe: str, jar_path: str, cfg: ModelConfig) -> TlcOutcome
             search_depth=depth,
             wall_ms=wall_ms,
             trace_actions=trace_acts,
+            trace_log=sanitize_tlc_output(output, workers=cfg.workers),
         )
     finally:
         shutil.rmtree(meta_dir, ignore_errors=True)
@@ -1490,6 +1534,7 @@ def run_tlc_suite(
     quick: bool = False,
     download_jar: bool = True,
     out_csv: str | None = None,
+    traces_dir: str | None = None,
 ) -> list[TlcOutcome]:
     java_exe = find_java()
     if java_exe is None:
@@ -1502,6 +1547,13 @@ def run_tlc_suite(
 
     selected = [m for m in MODELS if m.agents < 3] if quick else list(MODELS)
     outcomes = [run_tlc_config(java_exe, jar_path, cfg) for cfg in selected]
+
+    if traces_dir:
+        os.makedirs(traces_dir, exist_ok=True)
+        for res in outcomes:
+            trace_path = os.path.join(traces_dir, f"{res.config}.log")
+            with open(trace_path, "w", encoding="utf-8", newline="\n") as handle:
+                handle.write(res.trace_log)
 
     if out_csv:
         os.makedirs(os.path.dirname(os.path.abspath(out_csv)), exist_ok=True)
@@ -1595,6 +1647,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument(
         "--out", default=None, help="Optional output CSV path for TLC results"
     )
+    parser.add_argument(
+        "--traces-dir",
+        default=None,
+        help="Optional directory to write sanitized per-config TLC trace logs",
+    )
     args = parser.parse_args(argv)
 
     logging.basicConfig(
@@ -1605,10 +1662,16 @@ def main(argv: Sequence[str] | None = None) -> int:
         out_path = (
             args.out if args.out is not None else (None if args.quick else DEFAULT_OUT)
         )
+        traces_dir = (
+            args.traces_dir
+            if args.traces_dir is not None
+            else (DEFAULT_TRACES_DIR if (args.out is None and not args.quick) else None)
+        )
         run_tlc_suite(
             quick=args.quick,
             download_jar=not args.no_download,
             out_csv=out_path,
+            traces_dir=traces_dir,
         )
     return 0
 

@@ -32,18 +32,18 @@
     </td>
     <td width="33%" valign="top">
       <b>🛡️ Split-State 2PC & C1/C2 Gate</b><br>
-      <sub>Pairs value-based backward validation with <code>VALIDATED</code> DB intents and <code>reference-transaction</code>-guarded Git ref CAS—delivering <b>0 / 3,404 lost notifications</b> across 2,052 mid-publish kills and preserving all invariants up to <b>64 processes</b>.</sub>
+      <sub>Pairs value-based backward validation with <code>VALIDATED</code> DB intents and <code>reference-transaction</code>-guarded Git ref CAS—delivering <b>0 / 3,404 lost notifications</b> across 2,052 injected mid-publication crashes and preserving all invariants up to <b>64 processes</b>.</sub>
     </td>
     <td width="34%" valign="top">
       <b>📌 Unmodified CLI & Pinned Notes</b><br>
-      <sub>Attaches to stock <b>GitHub Copilot CLI</b> via lifecycle hooks with zero prompt edits: <b>0 / 12 stale reports</b> (vs. <b>12 / 12</b> Git/MQ, <b>7 / 12</b> STORM) and <b>0 / 12 stale <code>AGENTS.md</code> claims</b> across 4 models (cutting frontier AI credits by <b>8–22%</b>).</sub>
+      <sub>Attaches to stock <b>GitHub Copilot CLI</b> via lifecycle hooks with zero prompt edits: <b>0 / 9 stale reports</b> across 3 frontier models (<b>0 / 12</b> across all 4 archived models vs. <b>12 / 12</b> Git/MQ) and <b>97 / 97</b> replayed post-publication view flags.</sub>
     </td>
   </tr>
 </table>
 
 ## Overview
 
-Parallel AI sessions and persistent repository notes (`AGENTS.md`, `CLAUDE.md`) routinely act on context derived from files that change meanwhile: two disjoint edits merge cleanly in Git yet contradict each other, and an earlier note steers future sessions with an outdated benchmark claim. Rather than forcing external repositories into a DBMS or trusting ad-hoc harness files, **`rtxn` bolts a decoupled transactional and view control plane onto uncooperative Git files and stateful agents** (*Agent Inconsistency Is a Transaction Problem [Vision]*):
+Parallel AI sessions and persistent repository notes (`AGENTS.md`, `CLAUDE.md`) routinely act on context derived from files that change meanwhile: two disjoint edits merge cleanly in Git yet contradict each other, and an earlier note steers future sessions with an outdated benchmark claim. Rather than forcing external repositories into a DBMS or trusting ad-hoc harness files, **`rtxn` bolts a decoupled transactional and view control plane onto uncooperative Git files and stateful agents** (*Agent Inconsistency Is a Transaction and View Problem [Vision]*):
 
 | Method | Shared State | Isolates Writes | Catches Stale Reads | Pushes Live Diffs | Keeps Unaffected Work | Gates Publication |
 |---|---|:---:|:---:|:---:|:---:|:---:|
@@ -82,7 +82,7 @@ Parallel AI sessions and persistent repository notes (`AGENTS.md`, `CLAUDE.md`) 
 | **Run the full local test & verification suite** | [`Makefile`](Makefile) | `make check` (~2 min, stdlib only, zero API keys) |
 | **Inspect a live SQLite metadata store & worktrees** | [`example/`](example/README.md) | `python3 -B -m example reactive --workdir /tmp/rtxn-demo` |
 | **Connect Claude Code / Copilot via MCP tools** | [`rtxn/agent_config.py`](rtxn/README.md#connecting-a-coding-agent-mcp--skill--settings) | `python3 -B -m rtxn.agent_config --root ENV --agent B --task b` |
-| **Rebuild paper tables or run full benchmarks** | [`EXPERIMENTS.md`](EXPERIMENTS.md#reproducing-the-results) | `make repro` or `python3 -B -m pilot.{fig1,notes,cooper}_summary` |
+| **Rebuild paper tables or run full benchmarks** | [`EXPERIMENTS.md`](EXPERIMENTS.md#reproducing-the-results) | `make frontier-summary`, `make repro`, or `python3 -B -m pilot.{fig1,notes,cooper}_summary` |
 
 ```bash
 git clone https://github.com/Liuguanli/rtxn && cd rtxn
@@ -111,12 +111,12 @@ make stress    # Successive invalidation, bad repair, and mid-CAS crash recovery
 
 ## Key Results
 
-### 1. Live Agents in Unmodified GitHub Copilot CLI (`228` main runs / `444` sessions)
+### 1. Live Agents in Unmodified GitHub Copilot CLI (`171` frontier paper runs / `228` archived runs)
 
-Four models (`Claude Haiku 4.5`, `Claude Opus 5.5`, `Gemini 4 Carbon`, `GPT-6.2 Sol` × 3 runs/cell) using stock CLI tools and prompts mentioning neither `rtxn` nor other agents:
-- **`156` controlled runs (`288` sessions)** in the table below;
-- **`48` equal-gate runs (`108` sessions, isolated `COPILOT_HOME` / `RTXN_HOME`)** under identical cross-file consistency checks (`0 / 12` stale across `MQ`, `OCC`, `CTR`, and `rtxn`), where mid-turn diffs in `rtxn` cut median consumer tokens by **`23–52%`** (`80.1k` vs. `104.7k` OCC, `106.4k` CTR, `168.5k` MQ), consumer credits by **`14–24%`** (`12.5` vs. `14.4` CTR, `15.7` MQ, `16.5` OCC, lowest median on all 4 models), and active consumer time by **`13–38%`** (`49.2s` vs. `56.4s`, `76.6s`, `79.6s`; `2` blocked stops vs. `14` CTR, `16` MQ, and `12/12` OCC cold restarts);
-- **`24` simultaneous `t = 0` zero-barrier runs (`48` sessions)** where `rtxn` yields `9 / 12` consistent `eval.tex` (repairing all `9 / 9` P1 overlaps vs. `0 / 12` in Git) and flags `3 / 3` P2 pinned notes (`0 / 3` unpinned `eval.tex`).
+*Agent Inconsistency Is a Transaction and View Problem [Vision]* reports the balanced **3-model frontier cohort**—one model per provider (`Claude Opus 5.5`, `Gemini 4 Carbon`, `GPT-6.2 Sol` × 3 runs/cell = **`171` runs / `333` CLI invocations**: `117` controlled, `36` equal-gate, `18` unbarriered; `19–30%` pooled consumer token reduction, `8–28%` consumer AI credit reduction, `2–26%` active consumer time reduction; `python3 -B scripts/frontier_summary.py`)—while retaining the complete **4-model archive** (`+ Claude Haiku 4.5` = **`228` runs / `444` sessions**) in `results/` and `logs/`:
+- **`117` frontier controlled runs (`156` across all 4 archived models)** in the table below (`0 / 9` stale sales reports under `rtxn` vs. `9 / 9` Git/MQ and `4 / 9` STORM on the 3 frontier models; `0 / 12` vs. `12 / 12` and `7 / 12` across all 4 models);
+- **`36` frontier equal-gate runs (`48` across all 4 models, isolated `COPILOT_HOME` / `RTXN_HOME`)** under identical cross-file consistency checks (`0` stale across `MQ`, `OCC`, `CTR`, and `rtxn`): across the 3 frontier models (`9` runs/method), `rtxn` cuts pooled median consumer tokens by **`19–30%`** (`82.0k` vs. `100.9k` OCC, `105.4k` CTR, `117.7k` MQ), consumer AI credits by **`8–28%`** (`13.8` vs. `15.0` CTR, `15.7` MQ, `19.4` OCC), and active consumer time by **`2–26%`** (`47.1s` vs. `48.2s`, `54.4s`, `63.9s`; `1` cold restart in each OCC run). Across all 4 archived models (`12` runs/method), pooled consumer reductions are **`23–52%`** tokens, **`14–24%`** credits, and **`13–38%`** active time;
+- **`18` frontier zero-barrier `t = 0` runs (`24` across all 4 models)** where `rtxn` repairs all `8 / 8` overlapping P1 runs (`9 / 9` across 4 models vs. `0` consistent under Git) and flags the pinned `AGENTS.md` note in the consumer-first P2 run (`1 / 1` frontier, `3 / 3` across 4 models).
 
 | Method | Sales Report: Stale ↓ | Sales Report: Correct ↑ | `AGENTS.md` Note: Stale ↓ | Semantic Pair: Broken `main` ↓ | Semantic Pair: Correct ↑ |
 |---|:---:|:---:|:---:|:---:|:---:|
@@ -134,7 +134,7 @@ Four models (`Claude Haiku 4.5`, `Claude Opus 5.5`, `Gemini 4 Carbon`, `GPT-6.2 
 | **TLA+ / TLC Verification** | `20` configs (`6.66M` C1 & `6.03M` C1+C2 3-agent states) | **`rtxn` passes all invariants** (`SnapshotConsistency`, unconditional `C1CommitConsistency` across `6.66M` 3-agent states without tests, test-gated `CommitConsistency` across `6.03M` states, `ConflictDetection`, `InFlightNotification`, `NotificationIntegrity` with 3-way write rebase and `Q1b` diff-delivery downgrade), while `TLC` finds safety counterexamples across write-only/streaming baselines (`git`, untested `mq`, `storm`, `claim`, `coagent`) and live-notice or crash-intent gaps in `occ`, `ctr`, and unlogged 2PC ([`formal/`](formal/README.md)). |
 | **CooperBench Replay** | `199` features (`652` pairs + `374` groups, `24,624` + `3,912` runs) | Lowest safe makespan (**`0.83 → 0.62×`** serial vs. `0.93 → 0.69×` CTR, `1.16 → 1.11×` OCC, `0.88×` worktree CoAgent with `2.2` idle turns); beats cold OCC until **`2.6–3.3`** repair calls/conflict. |
 | **AsynCodeBench Cross-File** | `40` disjoint contracts × `5` seeds (`200` runs/method) | **`0 / 103`** in-flight stale outputs (vs. `103 / 103` Git/MQ, `51 / 157` CoAgent, `5 / 137` STORM); `NOTE` view pinning flags **`97 / 97`** post-commit stale runs. |
-| **Crash & Forgery Tests** | `2,052` mid-publish kills + `27` metadata attacks | **`0 / 3,404`** lost notifications with pre-CAS intents (`307 / 3,548` lost without); blocks **`9 / 13`** forgery attacks (vs. `1 / 7` STORM, `2 / 7` Claim Plane). |
+| **Crash & Forgery Tests** | `2,052` injected mid-publication crashes + `27` metadata attacks | **`0 / 3,404`** lost notifications with pre-CAS intents (`307 / 3,548` lost without); stops **`9 / 13`** forgery attacks (`7` blocked, `2` caught by tests; vs. `1 / 7` STORM, `2 / 7` Claim Plane). |
 | **Relational Substrate** | `1–64` processes, `0` & `10k` stored txns | **SQLite** and **PostgreSQL** preserve every invariant up to `64` processes (`≥22×` faster than locked JSON at `10k` txns; unlocked JSON / per-agent logs corrupt or drop state). |
 
 Per-model breakdowns, recorded SQLite row walkthrough, plots, and commands: **[`EXPERIMENTS.md`](EXPERIMENTS.md)**.

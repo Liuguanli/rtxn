@@ -10,11 +10,16 @@ reproduces it. The [README](README.md) shows the headline results;
 * **Real models** run in the unmodified GitHub Copilot CLI in the live runs and the
   pilots. Their sessions are not deterministic, so new sessions do not repeat the recorded
   counts; every table is derived from the recorded logs.
-* **Paper sections.** *Agent Inconsistency Is a Transaction Problem [Vision]* reports the
-  metadata-store comparison in §3.2, the protocol and overhead bounds in §3.3, the
-  CooperBench, AsynCodeBench, CoAgent, and live Copilot CLI evaluations in §4 (Case
-  Study), and the hook-coverage, forgery, and scaling bounds in §5.1; earlier `§5.*`
-  subsection labels in the generated tables below group the full benchmark suite.
+* **Paper sections.** *Agent Inconsistency Is a Transaction and View Problem [Vision]*
+  reports the metadata-store comparison in §3.2, the protocol and delta-join bounds in
+  §3.3, the C1/C2 guarantees and TLA+/TLC model checking in §3.4, the CooperBench,
+  AsynCodeBench, CoAgent, and live Copilot CLI evaluations in §4.1–§4.3 (using the
+  balanced 3-model frontier cohort—one model per provider: `Claude Opus 5.5`,
+  `Gemini 4 Carbon`, `GPT-6.2 Sol`, `171` runs / `333` CLI invocations; run
+  `make frontier-summary` to compare against the full 4-model archive below), and the
+  prefix-recertification, hook-coverage, forgery, and prose-view bounds in §5.1–§5.3;
+  earlier `§5.*` subsection labels in the generated tables below group the full benchmark
+  suite.
 
 ## Contents
 
@@ -219,11 +224,15 @@ Evidence: `results/native.csv` (per cell), `results/native_runs.csv` (per run), 
 
 ### Hook coverage
 
-In the 132 controlled sessions that rtxn's hooks attached to (the `reactive`, `ctr`, and
-`occ` cells of the CooperBench pair, the `rtxn` and `shared` cells of Figure 1, and the
-`rtxn` cell of `pilot.notes`), the CLI ran rtxn's post-tool hook after each of the 3,274
-successful tool calls (`63 ms` median, `1.2 s` p95), and ran the `sessionStart` hook in all 12
-`pilot.notes` sessions (`49 ms` median): no successful call went unrecorded. The counts
+Across all four archived models, in the 132 controlled sessions that rtxn's hooks attached
+to (the `reactive`, `ctr`, and `occ` cells of the CooperBench pair, the `rtxn` and
+`shared` cells of Figure 1, and the `rtxn` cell of `pilot.notes`; **99 hooked CLI sessions
+across 54 controlled runs in the 3-model frontier cohort reported in Vision §5.2**, where
+hooks observe **1,989 / 1,989** successful tool calls and **486 / 1,989 = 24.4%** are
+shell commands), the CLI ran rtxn's post-tool hook after each of the 3,274
+successful tool calls (`63 ms` median, `1.2 s` p95; `1,261 / 3,274 = 38.5%` shell calls
+across all 4 models), and ran the `sessionStart` hook in all 12
+`pilot.notes` sessions (`49 ms` median; 9 in the 3-model cohort): no successful call went unrecorded. The counts
 come from each session's event log (`*-events.jsonl`, successful
 `tool.execution_complete` events) and hook log (`*-hook.events.jsonl`), with 84
 equal-gate and 24 unbarriered `rtxn` hook sessions (108 additional hook sessions)
@@ -247,10 +256,20 @@ leaks across all 48 runs; 4 models × 4 methods × 3 repetitions = 48 runs, 108 
 | Commit-time repair (`ctr`) | 12 | 12/12 | 0/12 | 0/12 | 14 | 0 | 16.5 | 106.4k | 14.4 | 56.4 | 100.7 |
 | **rtxn** (`rtxn`) | 12 | 12/12 | 0/12 | 10/12 | 2 | 0 | 14.0 | 80.1k | 12.5 | 49.2 | 83.4 |
 
-* At `0/12` stale across all four methods, mid-turn diffs in `rtxn` reduce median consumer
+* At `0/12` stale across all four methods (`0/9` in the 3-model frontier cohort reported
+  in Vision §4.3), mid-turn diffs in `rtxn` reduce **4-model** pooled median consumer
   tokens by `23–52%` (`80.1k` vs. `104.7k` OCC, `106.4k` CTR, `168.5k` MQ), consumer AI
   credits by `14–24%` (`12.5` vs. `14.4` CTR, `15.7` MQ, `16.5` OCC, lowest median on every
-  model), and active consumer time by `13–38%` (`49.2 s` vs. `56.4 s`, `76.6 s`, `79.6 s`).
+  model), and active consumer time by `13–38%` (`49.2 s` vs. `56.4 s`, `76.6 s`, `79.6 s`),
+  and reduce **3-model frontier** (`Claude Opus 5.5`, `Gemini 4 Carbon`, `GPT-6.2 Sol`,
+  `9` runs/method, `1` cold restart in each OCC run) pooled median consumer tokens by
+  **`19–30%`** (`82.0k` vs. `100.9k` OCC [`18.7%`], `105.4k` CTR [`22.2%`], `117.7k` MQ
+  [`30.3%`]; per-model median token reductions vs. OCC are `6.1%` Opus [`78.5k` vs.
+  `83.6k`], `3.1%` Gemini [`161.2k` vs. `166.3k`], and `16.8%` Sol [`82.0k` vs. `98.6k`],
+  reflecting Gemini's ~2× higher baseline token scale when pooling the nine runs),
+  consumer AI credits by **`8–28%`** (`13.8` vs. `15.0` CTR, `15.7` MQ, `19.4` OCC), and
+  active consumer time by **`2–26%`** (`47.1 s` vs. `48.2 s`, `54.4 s`, `63.9 s`; `2`
+  blocked stops vs. `9` CTR and `9` MQ).
 
 Evidence: `results/equal_gate_runs.csv` and `results/equal_gate_summary.csv`; raw logs in
 `logs/equal_gate/<model>/<run>/` (including both `A-hook.events.jsonl` and

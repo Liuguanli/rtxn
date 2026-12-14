@@ -32,7 +32,7 @@ NEED_BASELINES = @test -d "$(EVAL_ROOT)/baselines/STORM" && test -d "$(EVAL_ROOT
 
 .PHONY: help check test verify example stress smoke bench-overhead bench-workload bench-scale \
 	bench-cooperbench bench-xfile bench-projection bench-scan bench-robust bench-forge bench-agents bench-store bench figures \
-	check-readme repro sync-paper check-paper clean pilot pilot-summary pg-start pg-stop \
+	check-readme frontier-summary repro sync-paper check-paper clean pilot pilot-summary pg-start pg-stop \
 	check-pg
 
 help: ## List the targets
@@ -45,9 +45,9 @@ check: test smoke check-readme ## What CI runs: tests, smoke benchmarks, results
 test: ## Unit and end-to-end tests (standard-library unittest)
 	$(PYTHON) -B -m unittest discover -s tests -t .
 
-verify: ## Exhaustive TLA+ / TLC model checking of Baseline Git vs. Proposed rtxn -> results/formal_verification.csv; recorded
+verify: ## Exhaustive TLA+ / TLC model checking of Baseline Git vs. Proposed rtxn -> results/formal_verification.csv, formal/traces/*.log; recorded
 	$(RECORD) --name verify --outputs results/formal_verification.csv -- \
-		$(PYTHON) -B -m formal.check --tlc --out results/formal_verification.csv
+		$(PYTHON) -B -m formal.check --tlc --out results/formal_verification.csv --traces-dir formal/traces
 
 example: ## Code example, 6 modes and 27 checks (paper §5.1); recorded in logs/
 	$(RECORD) --name example -- $(PYTHON) -B -m example all
@@ -142,8 +142,12 @@ figures: ## figures/*.png and the generated results in EXPERIMENTS.md, from resu
 	$(UV) run --script scripts/make_figures.py
 	$(PYTHON) scripts/update_readme.py
 
-check-readme: ## Fail if the generated results in EXPERIMENTS.md are stale; re-checks the synthetic-workload runs and the invariants of the replay, robustness, forgery, many-agent, and store benchmarks
+check-readme: ## Fail if the generated results in EXPERIMENTS.md are stale; re-checks the synthetic-workload runs, 3-model frontier vs. 4-model archive summaries, and the invariants of the replay, robustness, forgery, many-agent, and store benchmarks
 	$(PYTHON) scripts/update_readme.py --check
+	$(PYTHON) -B scripts/frontier_summary.py --check
+
+frontier-summary: ## Print 3-model frontier paper cohort vs. 4-model archive summary from results/ and logs/
+	$(PYTHON) -B scripts/frontier_summary.py
 
 repro: ## Re-run all but new LLM sessions and container test runs in $(REPRO); compare with results/ (needs PostgreSQL, eval/setup.sh incl. baselines)
 	$(NEED_PG_URL)
