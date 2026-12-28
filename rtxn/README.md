@@ -11,7 +11,7 @@ the PostgreSQL store also needs psycopg 3.
 * `projections.py` – deterministic sub-file projections (`py:<symbol>` AST slices and `csv:<key>` row slices) evaluating $\pi_i(v_i) = \pi_i(v_i')$ with conservative fallback to whole-file comparison.
 * `gateway.py` – the trusted tool gateway (begin/read/search/write/edit/notifications/refresh/commit/abort/status); records read, predicate and write sets; agents write only to private worktrees.
 * `mcp_server.py` – the MCP (stdio) front end of the gateway, one server process per agent; it answers both the legacy `initialize` handshake and 2026-07-28 requests with per-request `_meta`.
-* `hooks.py` – attaches an unmodified agent product (GitHub Copilot CLI or Codex) through its hooks instead of MCP: `start` (`sessionStart`) warns if a tracked repository note relies on files changed since the note was written; `post` (`postToolUse`) records the files each call read and the worktree's edits and delivers notifications; `stop` (`agentStop`) commits and blocks the stop unless the commit is published.
+* `hooks.py` – attaches a native agent to a private worktree. `start` and `prompt` check open tasks and pinned notes. `post` records reads and edits before refreshing the worktree. `stop` commits and blocks the stop unless the commit is published.
 * `notes.py` – persistent note holders (`state='NOTE'` in `txn`, e.g. `AGENTS.md` or `CLAUDE.md`): records the versions a note's writer read, keeps them pinned across `rtxn.gc`, flags the note through `DependencyTracker`'s publish-time join when any relied-on file changes, and renders diffs at `sessionStart`.
 * `shared.py` – the same for agents that share one directory instead of private worktrees: writes are found by a directory scan and attributed to the agent whose hook sees them first, a change to a file another agent saw is notified to it at once, and an agent may stop only after it has been shown every such change and the checks pass on a snapshot of the directory. There is no isolation: unfinished work is visible to the others, and nothing is published atomically.
 * `store.py` – SQLite schema for transactions, read/predicate/write sets, notifications, publication intents, and an event log. Write transactions run one at a time (`BEGIN IMMEDIATE`, WAL mode).
@@ -69,12 +69,25 @@ objects. Use `--dry-run` to count what it would delete and `--keep-log` to keep
 
 ## Attaching via Product Hooks (GitHub Copilot CLI)
 
+The ordinary `rtxn install` adapter runs `rtxn hook prompt` before a new turn.
+If another agent edits `results.csv` after your last turn, the next prompt
+can include a diff and a warning about a dependent `AGENTS.md`, even when
+the same session stays open. The hook checks recorded versions against the
+workspace; it does not parse the prompt, rewrite files, or mark a note repaired.
+An unchanged stale-note warning is not repeated on every prompt.
+
+Copilot uses `userPromptSubmitted`; Claude Code and Codex use `UserPromptSubmit`.
+Cursor's `beforeSubmitPrompt` can check but cannot inject context. It leaves
+changes queued for the next tool result. After upgrading an existing installation,
+rerun `rtxn install` with the original target and scope and `--force` to add
+the new event. For example: `rtxn install --target copilot --user --force`.
+
 `rtxn` attaches to unmodified agent CLIs in three modes:
 
 | Mode | Observation & Gating | Workspace | Entry point |
 |---|---|---|---|
-| **Hooks + private worktrees** | `sessionStart`, `postToolUse`, `agentStop` | One Git worktree per agent; coordinator owns `main` | `python3 -m rtxn.hooks start\|post\|stop` |
-| **Hooks + shared directory** | Same hooks; directory scan attributes writes | Shared directory (no isolation, as in STORM) | `python3 -m rtxn.shared post\|stop` |
+| **Hooks + private worktrees** | `sessionStart`, `userPromptSubmitted`, `postToolUse`, `agentStop` | One Git worktree per agent; coordinator owns `main` | `python3 -m rtxn.hooks start\|prompt\|post\|stop` |
+| **Hooks + shared directory** | Same hooks; changes discovered at turn start count as external | Shared directory (no isolation, as in STORM) | `python3 -m rtxn.shared start\|prompt\|post\|stop` |
 | **MCP server + skill** | Explicit calls to 10 `rtxn` gateway tools | One Git worktree per agent | `python3 -m rtxn.agent_config` |
 
 With CLI hooks, each agent keeps native shell, file, and search tools, and its prompt mentions neither `rtxn` nor other agents. Writing `.github/hooks/rtxn.json` into an agent worktree (`ENV` from `rtxn.env.bootstrap()`, `CHECKS` directory of trusted checks; see `prepare_rtxn()` in [`../pilot/native.py`](../pilot/native.py)) enables full lifecycle tracking:
@@ -85,7 +98,13 @@ With CLI hooks, each agent keeps native shell, file, and search tools, and its p
   "hooks": {
     "sessionStart": [{
       "type": "command", "exec": "/path/to/python3", "cwd": "/path/to/rtxn",
-      "args": ["-B", "-m", "rtxn.hooks", "start", "--root", "ENV"]
+      "args": ["-B", "-m", "rtxn.hooks", "start", "--root", "ENV",
+               "--agent", "B", "--task", "analysis", "--acceptance", "CHECKS"]
+    }],
+    "userPromptSubmitted": [{
+      "type": "command", "exec": "/path/to/python3", "cwd": "/path/to/rtxn",
+      "args": ["-B", "-m", "rtxn.hooks", "prompt", "--root", "ENV",
+               "--agent", "B", "--task", "analysis", "--acceptance", "CHECKS"]
     }],
     "postToolUse": [{
       "type": "command", "exec": "/path/to/python3", "cwd": "/path/to/rtxn",

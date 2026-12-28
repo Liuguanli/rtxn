@@ -133,6 +133,27 @@ class HookTest(unittest.TestCase):
         self.assertEqual(h.hook("stop", "B"), {})
         self.assertEqual(h.main_file("analysis.md"), FIXED)
 
+    def test_prompt_detects_a_missed_notice_without_overwriting_the_worktree(self) -> None:
+        h = self.harness(REACTIVE)
+        h.consumer_writes_stale()
+        h.provider_publishes()
+        env = open_environment(h.root, ACCEPTANCE)
+        try:
+            with env.store.tx() as conn:
+                conn.execute("DELETE FROM notification WHERE txn='B1'")
+        finally:
+            env.store.close()
+        draft = STALE + "Uncaptured edit.\n"
+        h.write("B", "analysis.md", draft)
+        reply = h.hook("prompt", "B", {}, "--product", "claude")
+        context = reply["hookSpecificOutput"]
+        self.assertEqual(context["hookEventName"], "UserPromptSubmit")
+        self.assertIn("data.csv", context["additionalContext"])
+        self.assertEqual(h.read("B", "analysis.md"), draft)
+        self.assertIn("+3,300", h.tool("B", "bash", command="ls")["additionalContext"])
+        self.assertEqual(h.read("B", "analysis.md"), draft)
+        self.assertEqual(h.hook("prompt", "B"), {})
+
     def test_ctr_blocks_the_stop_with_the_diff(self):
         h = self.harness(CTR)
         h.consumer_writes_stale()

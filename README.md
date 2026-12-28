@@ -83,6 +83,7 @@ Parallel AI sessions and persistent repository notes (`AGENTS.md`, `CLAUDE.md`) 
 | **Inspect a live SQLite metadata store & worktrees** | [`example/`](example/README.md) | `python3 -B -m example reactive --workdir /tmp/rtxn-demo` |
 | **Connect Claude Code / Copilot via MCP tools** | [`rtxn/agent_config.py`](rtxn/README.md#connecting-a-coding-agent-mcp--skill--settings) | `python3 -B -m rtxn.agent_config --root ENV --agent B --task b` |
 | **Rebuild paper tables or run full benchmarks** | [`EXPERIMENTS.md`](EXPERIMENTS.md#reproducing-the-results) | `make frontier-summary`, `make repro`, or `python3 -B -m pilot.{fig1,notes,cooper}_summary` |
+| **Run the rolling comparison** | [Protocol models, MemTX and DUNE](bench/README.md#paired-consistency-benchmark) | `make bench-consistency` (pinned versions; no LLM calls) |
 
 ```bash
 git clone https://github.com/Liuguanli/rtxn && cd rtxn
@@ -98,14 +99,16 @@ make stress    # Successive invalidation, bad repair, and mid-CAS crash recovery
 {
   "version": 1,
   "hooks": {
-    "sessionStart": [{"type": "command", "exec": "python3", "args": ["-B", "-m", "rtxn.hooks", "start", "--root", "ENV"]}],
+    "sessionStart": [{"type": "command", "exec": "python3", "args": ["-B", "-m", "rtxn.hooks", "start", "--root", "ENV", "--agent", "B", "--task", "analysis", "--acceptance", "CHECKS"]}],
+    "userPromptSubmitted": [{"type": "command", "exec": "python3", "args": ["-B", "-m", "rtxn.hooks", "prompt", "--root", "ENV", "--agent", "B", "--task", "analysis", "--acceptance", "CHECKS"]}],
     "postToolUse":  [{"type": "command", "exec": "python3", "args": ["-B", "-m", "rtxn.hooks", "post", "--root", "ENV", "--agent", "B", "--task", "analysis", "--acceptance", "CHECKS"]}],
     "agentStop":    [{"type": "command", "exec": "python3", "timeoutSec": 300, "args": ["-B", "-m", "rtxn.hooks", "stop", "--root", "ENV", "--agent", "B", "--task", "analysis", "--acceptance", "CHECKS"]}]
   }
 }
 ```
 
-- **Shared-directory mode (no worktrees):** replace `rtxn.hooks` with `rtxn.shared` (`post` / `stop`).
+- **Between turns:** `rtxn install` checks tracked files and pinned notes at session start and when a prompt arrives, even without a session restart. [Hook behavior and upgrades](rtxn/README.md#attaching-via-product-hooks-github-copilot-cli).
+- **Shared-directory mode (no worktrees):** initialize the directory with `rtxn.shared.init(root, workspace, agents)` using a list of `(agent, task)` pairs. Run `rtxn.shared` with `--workspace DIR` and **omit** the fixed `--agent` and `--task` arguments from the shared hook file. Set `RTXN_AGENT` and `RTXN_TASK` separately for each process, as in [the shared launcher](pilot/fig1.py).
 - **PostgreSQL backend:** `make pg-start && make check-pg && make pg-stop` (tests identical SQL semantics on PostgreSQL 18).
 </details>
 

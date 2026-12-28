@@ -126,6 +126,39 @@ class SharedDirectoryTest(unittest.TestCase):
         self.assertEqual(states, {"T1-A": "COMMITTED", "T2-B": "COMMITTED"})
         self.assertEqual(len(self.rows("SELECT * FROM publication WHERE state='PUBLISHED'")), 2)
 
+    def test_prompt_detects_idle_edits_without_crediting_the_reader(self) -> None:
+        self.hook("post", "B", "view", path=os.path.join(self.ws, "data.csv"))
+        for path, change in [
+            ("source/orders.csv", "+3,300"),
+            ("data.csv", "-3,300"),
+            ("source/orders.csv", "+3,300"),
+        ]:
+            self.edit("data.csv", SEED[path])
+            reply = self.hook("prompt", "B")
+            self.assertIn(change, reply["additionalContext"])
+            self.assertEqual(self.rows("SELECT path FROM write_set"), [])
+            self.assertEqual(self.hook("post", "B", "bash", command="ls"), {})
+
+    def test_prompt_drops_pending_notice_if_source_has_reverted(self) -> None:
+        self.figure1_until_a_reloads()
+        self.edit("data.csv", SEED["data.csv"])
+        self.assertEqual(self.hook("prompt", "B"), {})
+        pending = self.rows("SELECT txn, target FROM notification WHERE delivered=0")
+        self.assertEqual([tuple(row) for row in pending], [("T1-A", "data.csv")])
+
+    def test_reader_wakes_after_another_hook_scans_during_pause(self) -> None:
+        self.hook("post", "B", "view", path=os.path.join(self.ws, "data.csv"))
+        with sqlite3.connect(os.path.join(self.root, shared.STORE_FILE)) as conn:
+            conn.execute("UPDATE txn SET state='PAUSED' WHERE id='T2-B'")
+        self.edit("data.csv", SEED["source/orders.csv"])
+        self.hook("post", "A", "edit", path=os.path.join(self.ws, "data.csv"))
+        self.assertEqual(self.rows("SELECT state FROM txn WHERE id='T2-B'")[0][0], "PAUSED")
+        with sqlite3.connect(os.path.join(self.root, shared.STORE_FILE)) as conn:
+            conn.execute("UPDATE txn SET state='ACTIVE' WHERE id='T2-B'")
+        ctx = self.hook("prompt", "B")["additionalContext"]
+        self.assertIn("changed by agent A", ctx)
+        self.assertIn("+3,300", ctx)
+
     def test_failed_checks_block_the_stop(self) -> None:
         self.figure1_until_a_reloads()
         self.hook("post", "B", "view", path=os.path.join(self.ws, "data.csv"))  # sees the change

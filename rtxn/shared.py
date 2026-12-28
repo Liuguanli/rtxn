@@ -1,6 +1,6 @@
 """rtxn for agents that work in one shared directory (no worktrees), attached by hooks.
 
-    python3 -B -m rtxn.shared post|stop --root STATE --workspace DIR --acceptance DIR
+    python3 -B -m rtxn.shared start|prompt|post|stop --root STATE --workspace DIR --acceptance DIR
         [--agent A --task T] [--product copilot|codex] [--max-blocks 6]
 
 Without worktrees there is no isolation: an agent's writes are visible to the others at
@@ -38,14 +38,17 @@ import time
 import traceback
 from typing import Any
 
+from .deps import reconcile_directory_reads
 from .env import file_lock
 from .gateway import _file_delta
 from .gitstore import NULL_OID, Repo, git
 from .hooks import (
+    CONTEXT_EVENTS,
     CONTEXT_LIMIT,
     PRODUCTS,
     _clip,
     _context,
+    _format_context,
     _stop_block_reply,
     observed,
     parse_event,
@@ -210,9 +213,8 @@ class Shared:
         return str(row["id"]) if row else None
 
     # record -----------------------------------------------------------
-    def sync_writes(self, agent: str, txn: str) -> tuple[dict[str, str], list[str]]:
-        """Attribute the directory's changes since the last hook to ``agent``; notify
-        every other active agent that saw an older version of a changed file."""
+    def sync_writes(self, agent: str, txn: str | None) -> tuple[dict[str, str], list[str]]:
+        """A change observed before a turn belongs to no agent (txn=None)."""
         known_path = os.path.join(self.root, KNOWN_FILE)
         known: dict[str, str] = _load(known_path, {})
         current = self.substrate.scan()
@@ -224,38 +226,46 @@ class Shared:
         notified: list[str] = []
         with self.store.tx() as c:
             for path, (old, new) in sorted(changed.items()):
-                if (
-                    c.execute(
+                if txn is not None:
+                    updated = c.execute(
                         "UPDATE write_set SET new_blob=? WHERE txn=? AND path=?", (new, txn, path)
                     ).rowcount
-                    == 0
-                ):
-                    c.execute(
-                        "INSERT INTO write_set(txn, path, base_blob, new_blob) VALUES (?,?,?,?)",
-                        (txn, path, old, new),
-                    )
-                _saw(c, txn, path, new)  # an agent knows what it wrote
+                    if updated == 0:
+                        c.execute(
+                            "INSERT INTO write_set(txn, path, base_blob, new_blob) VALUES (?,?,?,?)",
+                            (txn, path, old, new),
+                        )
+                    _saw(c, txn, path, new)
                 c.execute(
                     "INSERT INTO event_log(agent, txn, kind, detail) VALUES (?,?,?,?)",
                     (agent, txn, "write", f"{path} {old[:12]} -> {new[:12]}"),
                 )
                 for other, seen in c.execute(
                     "SELECT r.txn, r.blob FROM read_set r JOIN txn t ON t.id = r.txn "
-                    "WHERE r.path=? AND r.txn != ? AND t.state IN ('ACTIVE','REPAIR') "
-                    "AND r.blob != ? ORDER BY r.txn",
-                    (path, txn, new),
+                    "WHERE r.path=? AND r.txn != ? AND t.state IN ('ACTIVE','REPAIR','PAUSED') "
+                    "ORDER BY r.txn",
+                    (path, txn or ""),
                 ).fetchall():
                     c.execute(
                         "DELETE FROM notification WHERE txn=? AND kind='file' AND "
-                        "target=? AND delivered=0",
-                        (other, path),
+                        "target=? AND (delivered=0 OR new_value=?)",
+                        (other, path, new),
                     )
+                    if seen == new:
+                        c.execute(
+                            "UPDATE txn SET state='ACTIVE' WHERE id=? AND state='REPAIR' "
+                            "AND NOT EXISTS (SELECT 1 FROM notification WHERE txn=? AND delivered=0)",
+                            (other, other),
+                        )
+                        continue
                     c.execute(
                         "INSERT OR IGNORE INTO notification(txn, cause, kind, target, "
                         "old_value, new_value) VALUES (?,?, 'file', ?,?,?)",
-                        (other, txn, path, seen, new),
+                        (other, txn or "external", path, seen, new),
                     )
-                    c.execute("UPDATE txn SET state='REPAIR' WHERE id=?", (other,))
+                    c.execute(
+                        "UPDATE txn SET state='REPAIR' WHERE id=? AND state='ACTIVE'", (other,)
+                    )
                     notified.append(f"{other}[{path}]")
         _save(known_path, current)
         return {p: f"{old[:12]} -> {new[:12]}" for p, (old, new) in changed.items()}, notified
@@ -305,7 +315,8 @@ class Shared:
                 self.substrate, str(row["old_value"]), str(row["new_value"]), str(row["target"])
             )
             writer = row["cause"].split("-", 1)[-1]
-            parts.append(f"{row['target']} changed by agent {writer}: {headline}\n{diff}".rstrip())
+            by = "externally" if row["cause"] == "external" else f"by agent {writer}"
+            parts.append(f"{row['target']} changed {by}: {headline}\n{diff}".rstrip())
         return parts
 
     # admit ------------------------------------------------------------
@@ -392,6 +403,25 @@ def init(root: str, ws: str, agents: list[tuple[str, str]]) -> None:
 
 
 # ---------------------------------------------------------------------- hooks
+def activate(opts: argparse.Namespace, layer: Shared, entry: dict[str, Any]) -> dict[str, Any]:
+    txn = layer.txn_of(opts.agent)
+    if txn is None:
+        return {}
+    entry["txn"] = txn
+    entry["external"], entry["notified"] = layer.sync_writes("external", None)
+    current = _load(os.path.join(layer.root, KNOWN_FILE), {})
+    with layer.store.tx() as conn:
+        reconcile_directory_reads(conn, txn, current, layer.substrate.get_text)
+    if opts.product == "cursor" and opts.event == "prompt":
+        return {"continue": True}
+    deltas = layer.deliver(opts.agent, txn)
+    entry["delivered"] = len(deltas)
+    if not deltas:
+        return {}
+    intro = "[rtxn] Files you used changed. Review these changes before continuing:"
+    return _context(opts.product, _format_context([intro, *deltas]), CONTEXT_EVENTS[opts.event])
+
+
 def post(
     opts: argparse.Namespace, layer: Shared, payload: dict[str, Any], entry: dict[str, Any]
 ) -> dict[str, Any]:
@@ -402,6 +432,8 @@ def post(
         return {}
     entry["writes"], entry["notified"] = layer.sync_writes(opts.agent, txn)
     entry["reads"] = layer.record_reads(opts.agent, txn, tool, args, result)
+    if opts.product == "cursor" and payload.get("hook_event_name") == "afterFileEdit":
+        return {}
     deltas = layer.deliver(opts.agent, txn)
     entry["delivered"] = len(deltas)
     if not deltas:
@@ -436,7 +468,7 @@ def stop(
 
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
-    parser.add_argument("event", choices=("post", "stop"))
+    parser.add_argument("event", choices=("start", "prompt", "post", "stop"))
     parser.add_argument("--root", required=True, help="the layer's state directory")
     parser.add_argument("--workspace", required=True, help="the shared directory")
     parser.add_argument("--acceptance", required=True, help="tests run at admission")
@@ -474,11 +506,12 @@ def main(argv: list[str] | None = None) -> int:
             try:
                 state_path = os.path.join(hooks_dir, f"{opts.agent}.state.json")
                 state = _load(state_path, {})
-                reply = (
-                    post(opts, layer, payload, entry)
-                    if opts.event == "post"
-                    else stop(opts, layer, state, entry)
-                )
+                if opts.event in ("start", "prompt"):
+                    reply = activate(opts, layer, entry)
+                elif opts.event == "post":
+                    reply = post(opts, layer, payload, entry)
+                else:
+                    reply = stop(opts, layer, state, entry)
                 _save(state_path, state)
             finally:
                 layer.close()

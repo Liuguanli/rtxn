@@ -41,6 +41,52 @@ V = TypeVar("V")
 Changed = Mapping[str, Tuple[str, str]]
 
 
+def reconcile_directory_reads(
+    conn: Any, txn: str, current: Mapping[str, str], read_text: Callable[[str], str | None]
+) -> None:
+    """Recheck a single directory reader, independently of the last global scan."""
+    observed = dict(conn.execute("SELECT path, blob FROM read_set WHERE txn=?", (txn,)))
+    for path, query, old, digest in conn.execute(
+        "SELECT path, query, blob, digest FROM projection_read WHERE txn=?", (txn,)
+    ).fetchall():
+        new = current.get(path, NULL_OID)
+        if path in observed or new == old:
+            continue
+        text = read_text(new) if new != NULL_OID else None
+        projection = evaluate_projection(text, query) if text is not None else None
+        if projection is None or projection.digest != digest:
+            observed[path] = old
+
+    stale = {
+        path: (old, current.get(path, NULL_OID))
+        for path, old in observed.items()
+        if old != current.get(path, NULL_OID)
+    }
+    for nid, path, old, new in conn.execute(
+        "SELECT id, target, old_value, new_value FROM notification "
+        "WHERE txn=? AND kind='file' AND delivered=0",
+        (txn,),
+    ).fetchall():
+        if stale.get(path) == (old, new):
+            del stale[path]  # Preserve the actual writer and the original notice ID.
+        else:
+            conn.execute("DELETE FROM notification WHERE id=?", (nid,))
+    for path, (old, new) in sorted(stale.items()):
+        conn.execute(
+            "INSERT INTO notification(txn, cause, kind, target, old_value, new_value) "
+            "VALUES (?, 'external', 'file', ?, ?, ?) "
+            "ON CONFLICT(txn, kind, target, new_value) DO UPDATE SET "
+            "old_value=excluded.old_value, cause=excluded.cause, delivered=0",
+            (txn, path, old, new),
+        )
+    conn.execute(
+        "UPDATE txn SET state=CASE WHEN EXISTS "
+        "(SELECT 1 FROM notification WHERE txn=? AND delivered=0) THEN 'REPAIR' ELSE 'ACTIVE' END "
+        "WHERE id=? AND state IN ('ACTIVE','REPAIR')",
+        (txn, txn),
+    )
+
+
 def decode_blob_bytes(raw: bytes) -> Optional[str]:
     """Decode Git blob bytes with normalized LF line endings, or ``None`` if binary."""
     try:

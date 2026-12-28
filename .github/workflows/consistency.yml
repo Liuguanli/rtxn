@@ -1,0 +1,31 @@
+name: Paired consistency benchmark
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 4 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Check benchmark invariants
+        run: python -B -m unittest tests.test_consistency
+      - name: Compare reviewed revisions
+        shell: bash
+        run: python -B -m bench.consistency --fetch | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: consistency-${{ github.run_id }}-${{ github.run_attempt }}
+          path: build/consistency/
+          if-no-files-found: error

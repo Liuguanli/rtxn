@@ -1,12 +1,14 @@
 """Attach rtxn to an unmodified agent product (GitHub Copilot CLI or Codex) via hooks.
 
-    python3 -B -m rtxn.hooks post|stop --root ENV --agent A --task T --acceptance DIR
+    python3 -B -m rtxn.hooks start|prompt|post|stop --root ENV --agent A --task T --acceptance DIR
         [--mode M] [--product copilot|codex]
         [--role consumer|provider|none --watch PATH --barrier DIR --hold S]
 
 The agent keeps its native tools and edits its own worktree; neither its prompt nor
 its tools mention rtxn. The product runs this module as a hook:
 
+* ``start`` and ``prompt`` check pinned notes and open tasks before the agent
+  acts. They do not check out a new snapshot over uncaptured worktree edits.
 * ``post`` runs after every tool call. It records the files the call read (and a
   predicate read for a literal grep), adopts the worktree's edits as tentative
   writes, and delivers pending notifications, with diffs, as additional context on
@@ -28,6 +30,7 @@ consumer has written it.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import posixpath
@@ -43,14 +46,15 @@ from .coordinator import MODES, REACTIVE, CommitOutcome, Coordinator
 from .deps import DELTA, FULL
 from .env import Environment, file_lock, open_environment
 from .gateway import ProtocolError, RefreshReport, Session, _path_problem
-from .gitstore import git
+from .gitstore import MAIN_REF, git
 from .mcp_server import _render_deltas, open_session
-from .notes import render_note_warnings, stale_notes
+from .notes import stale_notes
 from .substrate import is_strict_subpath, same_path
 
 OBSERVED, PUBLISHED = "observed", "published"  # the marks pilot.barrier uses
 ROLES = ("consumer", "provider", "none")
 PRODUCTS = ("copilot", "claude", "codex", "cursor")
+CONTEXT_EVENTS = {"start": "SessionStart", "prompt": "UserPromptSubmit", "post": "PostToolUse"}
 CONTEXT_LIMIT = 8000  # Copilot caps a hook's output at 10 KB
 _POLL_S = 0.1
 _BUSY_TIMEOUT_MS = 30000
@@ -454,7 +458,18 @@ def _provider_hold(opts: argparse.Namespace, state: Dict[str, Any]) -> Optional[
 def _clip(text: str) -> str:
     if len(text) <= CONTEXT_LIMIT:
         return text
-    return text[:CONTEXT_LIMIT] + "\n[rtxn] (diff truncated)"
+    suffix = "\n[rtxn] (diff truncated)"
+    return text[: CONTEXT_LIMIT - len(suffix)] + suffix
+
+
+def _format_context(parts: list[str]) -> str:
+    """Keep later filenames and note warnings visible when one diff is long."""
+    text = "\n\n".join(parts)
+    if len(text) <= CONTEXT_LIMIT:
+        return text
+    headers = [part.partition("\n")[0] for part in parts]
+    bodies = [part.partition("\n")[2] for part in parts]
+    return _clip("\n".join(headers) + "\n\n" + "\n\n".join(filter(None, bodies)))
 
 
 def _notice(report: RefreshReport, intro: str) -> str:
@@ -478,6 +493,8 @@ def _fresh(notes: List[str], state: Dict[str, Any]) -> List[str]:
 def _context(product: str, text: str, event_name: str = "PostToolUse") -> Dict[str, Any]:
     if product in ("claude", "codex"):
         return {"hookSpecificOutput": {"hookEventName": event_name, "additionalContext": text}}
+    if product == "cursor":
+        return {"additional_context": text}
     return {"additionalContext": text}
 
 
@@ -485,6 +502,16 @@ def _stop_block_reply(product: str, reason: str) -> Dict[str, Any]:
     if product == "cursor":
         return {"followup_message": reason}
     return {"decision": "block", "reason": reason}
+
+
+def _note_context(env: Environment, state: dict[str, Any], entry: dict[str, Any]) -> list[str]:
+    flagged = stale_notes(env)
+    entry["stale_notes"] = [note.path for note in flagged]
+    versions = [(n.path, d.target, d.headline, d.diff) for n in flagged for d in n.deltas]
+    key = hashlib.sha256(json.dumps(versions).encode()).hexdigest() if versions else None
+    previous = state.get("note_warned")
+    state["note_warned"] = key
+    return [n.render() for n in flagged] if key != previous else []
 
 
 def start(
@@ -496,12 +523,37 @@ def start(
 ) -> Dict[str, Any]:
     if opts.mode != REACTIVE:
         return {}
-    flagged = stale_notes(env)
-    entry["stale_notes"] = [n.path for n in flagged]
-    if not flagged:
+    session = open_session(env, opts.mode, opts.agent)
+    main = env.repo.resolve(MAIN_REF)
+    context: list[str] = []
+    if opts.event == "start":
+        state.pop("note_warned", None)
+        state.pop("activation", None)
+    if session.txn is not None:
+        stale = env.tracker.stale(env.store.conn, session.txn, main)
+        if stale:
+            with env.store.tx() as conn:
+                env.tracker.notify(conn, session.txn, main, stale)
+                conn.execute(
+                    "UPDATE txn SET state='REPAIR' WHERE id=? AND state='ACTIVE'", (session.txn,)
+                )
+            entry["stale_inputs"] = [dep.describe() for dep in stale]
+        versions = [session.txn, [[d.kind, d.target, d.new_value] for d in stale]]
+        if stale and state.get("activation") != versions:
+            context.append(
+                "[rtxn] Inputs changed on main: "
+                + ", ".join(entry["stale_inputs"])
+                + ". Your private worktree still has the earlier snapshot. "
+                "Review the diff on the next tool result before relying on prior work."
+            )
+        state["activation"] = versions
+    if opts.product == "cursor" and opts.event == "prompt":
+        state["prompt_notes"] = True
+        return {"continue": True}
+    context.extend(_note_context(env, state, entry))
+    if not context:
         return {}
-    state["note_warned"] = [n.path for n in flagged]
-    return _context(opts.product, _clip(render_note_warnings(flagged)), "SessionStart")
+    return _context(opts.product, _format_context(context), CONTEXT_EVENTS[opts.event])
 
 
 def post(
@@ -522,18 +574,16 @@ def post(
     entry["writes"] = sync_writes(session, notes)
     entry["barrier"] = _consumer_hold(opts, session, state)
     context = _fresh(notes, state)
-    if opts.mode == REACTIVE and not state.get("note_warned"):
-        flagged = stale_notes(env)
-        if flagged:
-            state["note_warned"] = [n.path for n in flagged]
-            entry["stale_notes"] = state["note_warned"]
-            context.append(render_note_warnings(flagged))
+    if opts.product == "cursor" and payload.get("hook_event_name") == "afterFileEdit":
+        return {}
+    if opts.mode == REACTIVE and (state.pop("prompt_notes", False) or not state.get("note_warned")):
+        context.extend(_note_context(env, state, entry))
     if session.pending():
         env.labels.sync(env.repo)  # name the versions published while this hook ran
         report = session.refresh()
         entry["refresh"] = report.render()
         context.append(_notice(report, _POST_INTRO))
-    return _context(opts.product, _clip("\n\n".join(context))) if context else {}
+    return _context(opts.product, _format_context(context)) if context else {}
 
 
 def _reason(
@@ -587,7 +637,7 @@ def stop(
 # ----------------------------------------------------------------------- main
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("event", choices=("start", "post", "stop"))
+    parser.add_argument("event", choices=("start", "prompt", "post", "stop"))
     parser.add_argument("--root", required=True, help="environment created by bootstrap()")
     parser.add_argument("--agent", required=True)
     parser.add_argument("--task", required=True, help="task id; selects acceptance tests")
@@ -632,7 +682,7 @@ def handle(
             env.store.conn.execute(f"PRAGMA busy_timeout={_BUSY_TIMEOUT_MS}")
         state_path = os.path.join(opts.root, "hooks", f"{opts.agent}.state.json")
         state = _load(state_path)
-        handler = {"start": start, "post": post, "stop": stop}[opts.event]
+        handler = {"start": start, "prompt": start, "post": post, "stop": stop}[opts.event]
         reply = handler(opts, env, payload, state, entry)
         _save(state_path, state)
         return reply

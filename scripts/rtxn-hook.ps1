@@ -2,7 +2,7 @@ param(
     [string]$Event = "start"
 )
 
-if ($Event -notin @("start", "pre", "post", "stop", "end")) {
+if ($Event -notin @("start", "prompt", "pre", "post", "stop", "end")) {
     exit 0
 }
 
@@ -22,7 +22,7 @@ $InputJson = if ($PipeItems.Count -gt 0) {
     ""
 }
 
-if (Get-Command rtxn -ErrorAction SilentlyContinue) {
+if ($Event -ne "prompt" -and (Get-Command rtxn -ErrorAction SilentlyContinue)) {
     $InputJson | & rtxn hook $Event
     if ($LASTEXITCODE -eq 0) { exit 0 }
 }
@@ -37,6 +37,10 @@ foreach ($PyCmd in @("python", "python3")) {
 }
 if (Get-Command py -ErrorAction SilentlyContinue) {
     $InputJson | & py -3 -B $EntryScript hook $Event
+    if ($LASTEXITCODE -eq 0) { exit 0 }
+}
+if ($Event -eq "prompt" -and (Get-Command rtxn -ErrorAction SilentlyContinue)) {
+    $InputJson | & rtxn hook prompt
     if ($LASTEXITCODE -eq 0) { exit 0 }
 }
 exit 0

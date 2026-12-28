@@ -9,6 +9,14 @@
         "timeoutSec": 15
       }
     ],
+    "userPromptSubmitted": [
+      {
+        "type": "command",
+        "bash": "root=\"${COPILOT_PLUGIN_ROOT:-${PLUGIN_ROOT:-}}\"; if [ -z \"$root\" ] && [ -n \"${COPILOT_HOOK_DIR:-}\" ]; then root=\"$COPILOT_HOOK_DIR/../..\"; fi; if [ -n \"$root\" ] && [ -f \"$root/scripts/rtxn-hook.sh\" ]; then bash \"$root/scripts/rtxn-hook.sh\" prompt; elif command -v rtxn >/dev/null 2>&1; then rtxn hook prompt; fi",
+        "powershell": "$r = if ($env:COPILOT_PLUGIN_ROOT) { $env:COPILOT_PLUGIN_ROOT } elseif ($env:PLUGIN_ROOT) { $env:PLUGIN_ROOT } elseif ($env:COPILOT_HOOK_DIR) { Split-Path -Parent (Split-Path -Parent $env:COPILOT_HOOK_DIR) }; if ($r -and (Test-Path -LiteralPath (Join-Path $r 'scripts/rtxn-hook.ps1'))) { & (Join-Path $r 'scripts/rtxn-hook.ps1') prompt } elseif (Get-Command rtxn -ErrorAction SilentlyContinue) { [Console]::In.ReadToEnd() | & rtxn hook prompt }",
+        "timeoutSec": 15
+      }
+    ],
     "preToolUse": [
       {
         "type": "command",

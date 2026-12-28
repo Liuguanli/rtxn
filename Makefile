@@ -31,7 +31,7 @@ NEED_BASELINES = @test -d "$(EVAL_ROOT)/baselines/STORM" && test -d "$(EVAL_ROOT
 	{ echo "no STORM or Claim Plane checkout in $(EVAL_ROOT)/baselines: run bash eval/setup.sh baselines" >&2; exit 2; }
 
 .PHONY: help check test verify example stress smoke bench-overhead bench-workload bench-scale \
-	bench-cooperbench bench-xfile bench-projection bench-scan bench-robust bench-forge bench-agents bench-store bench figures \
+	bench-cooperbench bench-xfile bench-consistency bench-projection bench-scan bench-robust bench-forge bench-agents bench-store bench figures \
 	check-readme frontier-summary repro sync-paper check-paper clean pilot pilot-summary pg-start pg-stop \
 	check-pg
 
@@ -41,6 +41,9 @@ help: ## List the targets
 check: test smoke check-readme ## What CI runs: tests, smoke benchmarks, results check (EXPERIMENTS.md, figures), example, stress cases
 	$(PYTHON) -B -m example all
 	$(PYTHON) -B -m example.stress all
+
+bench-consistency: ## Paired consistency checks: pinned MemTX and DUNE, CoAgent v2 models, no LLM calls
+	$(REPLAY_PY) -B -m bench.consistency --fetch
 
 test: ## Unit and end-to-end tests (standard-library unittest)
 	$(PYTHON) -B -m unittest discover -s tests -t .

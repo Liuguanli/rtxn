@@ -5,7 +5,7 @@ Subcommands:
   rtxn gc [--cwd DIR | --root ENV] [--dry-run] [--include-paused] [--keep-log] [--no-vacuum]
   rtxn pause | resume | finish [--cwd DIR | --root ENV] [--session ID | --all]
   rtxn install [--repo DIR | --user] [--force]
-  rtxn hook <start|pre|post|stop|end> [--cwd DIR] [--product copilot|codex]
+  rtxn hook <start|prompt|pre|post|stop|end> [--cwd DIR] [--product PRODUCT]
 """
 
 from __future__ import annotations
@@ -26,15 +26,18 @@ from dataclasses import dataclass
 from typing import Any, TypeVar
 
 from .coordinator import _LOCK_FILE as PUBLISH_LOCK_FILE
+from .deps import reconcile_directory_reads
 from .env import file_lock, open_environment
 from .gateway import _file_delta
 from .gc import TABLES as GC_TABLES
 from .gc import collect as collect_env
 from .gitstore import NULL_OID, Repo, git
 from .hooks import (
+    CONTEXT_EVENTS,
     PRODUCTS,
     _clip,
     _context,
+    _format_context,
     _stop_block_reply,
     observed,
     parse_event,
@@ -242,8 +245,18 @@ def _sync_note_holder(
     note_path: str,
     new_blob: str,
     head_oid: str,
+    ws: str,
 ) -> None:
     holder = f"{NOTE_PREFIX}{note_path}"
+    owner = conn.execute("SELECT workspace FROM txn WHERE id=?", (holder,)).fetchone()
+    if owner is not None and owner[0] not in ("-", ws):
+        holder = f"{holder}@{ws}"
+    elif owner is None:
+        existing = conn.execute(
+            "SELECT id FROM txn WHERE task=? AND state='NOTE' AND workspace=?", (note_path, ws)
+        ).fetchone()
+        if existing is not None:
+            holder = str(existing[0])
     if new_blob == NULL_OID:
         for tbl in ("read_set", "predicate_read", "projection_read", "notification"):
             conn.execute(f"DELETE FROM {_quote_table(tbl)} WHERE txn=?", (holder,))
@@ -251,9 +264,9 @@ def _sync_note_holder(
         return
     conn.execute(
         "INSERT INTO txn(id, agent, task, snapshot, state, workspace) "
-        "VALUES (?, 'note', ?, ?, 'NOTE', '-') "
-        "ON CONFLICT(id) DO UPDATE SET snapshot=excluded.snapshot",
-        (holder, note_path, head_oid),
+        "VALUES (?, 'note', ?, ?, 'NOTE', ?) "
+        "ON CONFLICT(id) DO UPDATE SET snapshot=excluded.snapshot, workspace=excluded.workspace",
+        (holder, note_path, head_oid, ws),
     )
     rows = conn.execute(
         "SELECT path, blob FROM read_set WHERE txn=? AND path != ?",
@@ -278,12 +291,14 @@ def _queue_file_notifications(
 ) -> list[str]:
     query = (
         "SELECT r.txn, r.blob, t.state FROM read_set r JOIN txn t ON t.id = r.txn "
-        "WHERE r.path=? AND t.state IN ('ACTIVE','REPAIR','PAUSED','NOTE') AND r.blob != ?"
+        "WHERE r.path=? AND t.state IN ('ACTIVE','REPAIR','PAUSED','NOTE') AND r.blob != ? "
+        "AND t.workspace IN (?, '-')"
     )
-    params: tuple[Any, ...] = (path, new_blob)
+    ws = substrate.workspace if substrate else "-"
+    params: tuple[Any, ...] = (path, new_blob, ws)
     if actor_txn is not None:
         query += " AND r.txn != ?"
-        params = (path, new_blob, actor_txn)
+        params += (actor_txn,)
     query += " ORDER BY r.txn"
 
     notified: list[str] = []
@@ -308,12 +323,13 @@ def _queue_file_notifications(
     p_query = (
         "SELECT pr.txn, pr.query, pr.blob, pr.digest, t.state "
         "FROM projection_read pr JOIN txn t ON t.id = pr.txn "
-        "WHERE pr.path=? AND t.state IN ('ACTIVE','REPAIR','PAUSED','NOTE') AND pr.blob != ?"
+        "WHERE pr.path=? AND t.state IN ('ACTIVE','REPAIR','PAUSED','NOTE') AND pr.blob != ? "
+        "AND t.workspace IN (?, '-')"
     )
-    p_params: tuple[Any, ...] = (path, new_blob)
+    p_params: tuple[Any, ...] = (path, new_blob, ws)
     if actor_txn is not None:
         p_query += " AND pr.txn != ?"
-        p_params = (path, new_blob, actor_txn)
+        p_params += (actor_txn,)
     p_rows = conn.execute(p_query + " ORDER BY pr.txn, pr.query", p_params).fetchall()
     if p_rows:
         new_src = read_substrate_text(substrate, repo, new_blob)
@@ -348,8 +364,8 @@ def _queue_file_notifications(
     pend_rows = conn.execute(
         "SELECT DISTINCT n.txn, t.state FROM notification n JOIN txn t ON t.id = n.txn "
         "WHERE n.kind='file' AND n.target=? AND n.delivered=0 "
-        "AND t.state IN ('ACTIVE','REPAIR','PAUSED','NOTE')",
-        (path,),
+        "AND t.state IN ('ACTIVE','REPAIR','PAUSED','NOTE') AND t.workspace IN (?, '-')",
+        (path, ws),
     ).fetchall()
     for p_txn_r, p_st_r in pend_rows:
         p_txn, p_st = str(p_txn_r), str(p_st_r)
@@ -398,7 +414,7 @@ def _deliver_notifications(
         conn.execute("UPDATE notification SET delivered=1 WHERE txn=? AND delivered=0", (txn_id,))
         for row in rows:
             target = str(row["target"])
-            _saw(conn, txn_id, target, current_blobs.get(target, str(row["new_value"])))
+            _saw(conn, txn_id, target, current_blobs.get(target, NULL_OID))
         conn.execute(
             "UPDATE txn SET state='ACTIVE', refreshed=refreshed+1 WHERE id=?",
             (txn_id,),
@@ -427,16 +443,22 @@ def _stale_note_messages(
     store: BaseStore,
     substrate: WorkspaceSubstrate | None,
     repo: Repo | None,
+    hook_state: dict[str, Any],
 ) -> list[str]:
     rows = store.conn.execute(
-        "SELECT n.txn, n.target, n.old_value, n.new_value "
+        "SELECT n.id, t.task, n.target, n.old_value, n.new_value "
         "FROM notification n JOIN txn t ON t.id = n.txn "
-        "WHERE t.state='NOTE' AND n.delivered=0 ORDER BY n.id"
+        "WHERE t.state='NOTE' AND t.workspace IN (?, '-') AND n.delivered=0 ORDER BY n.id",
+        (substrate.workspace if substrate else "-",),
     ).fetchall()
+    # A note stays stale for other sessions until its dependencies are updated.
+    warned = set(hook_state.get("warned_notes", []))
+    hook_state["warned_notes"] = [r["id"] for r in rows]
     out: list[str] = []
     for r in rows:
-        note_id = str(r["txn"])
-        note_name = note_id[len(NOTE_PREFIX) :] if note_id.startswith(NOTE_PREFIX) else note_id
+        if r["id"] in warned:
+            continue
+        note_name = str(r["task"])
         target = str(r["target"])
         headline, diff = _render_blob_delta(
             substrate, repo, str(r["old_value"]), str(r["new_value"]), target
@@ -522,12 +544,11 @@ def _sync_workspace_delta(
                             "VALUES (?,?,?,?)",
                             (actor_txn, path, old, new),
                         )
-                    if new != NULL_OID:
-                        _saw(conn, actor_txn, path, new)
+                    _saw(conn, actor_txn, path, new)
                     if path in NOTE_SET:
-                        _sync_note_holder(conn, actor_txn, path, new, head)
+                        _sync_note_holder(conn, actor_txn, path, new, head, ws)
                 elif path in NOTE_SET and new == NULL_OID:
-                    _sync_note_holder(conn, "", path, new, head)
+                    _sync_note_holder(conn, "", path, new, head, ws)
                 conn.execute(
                     "INSERT INTO event_log(agent, txn, kind, detail) VALUES (?,?,?,?)",
                     (cause_label, actor_txn, "write", f"{path} {old[:12]} -> {new[:12]}"),
@@ -584,7 +605,7 @@ def _checkpoint_sqlite_passive(store: BaseStore) -> None:
             logger.debug("WAL passive checkpoint skipped: %s", exc)
 
 
-def _hook_start(
+def _hook_activate(
     store: BaseStore,
     substrate: WorkspaceSubstrate | None,
     repo: Repo | None,
@@ -593,9 +614,26 @@ def _hook_start(
     txn_id: str,
     payload: Mapping[str, Any],
     product: str,
+    event: str,
+    hook_state: dict[str, Any],
 ) -> dict[str, Any]:
     current, _, _ = _sync_workspace_delta(store, substrate, repo, known_path, ws, None, "external")
     _, resumed = _ensure_session_txn(store, substrate, txn_id, ws)
+    with store.tx() as conn:
+        notes = conn.execute(
+            "SELECT id FROM txn WHERE state='NOTE' AND workspace IN (?, '-')", (ws,)
+        ).fetchall()
+        for holder in [txn_id, *(row[0] for row in notes)]:
+            reconcile_directory_reads(
+                conn, holder, current, lambda oid: read_substrate_text(substrate, repo, oid)
+            )
+    if event == "prompt" and product == "cursor":
+        # beforeSubmitPrompt can allow/block, but cannot inject model context.
+        hook_state["prompt_notes"] = True
+        return {}
+    if event == "start" or resumed:
+        hook_state.pop("warned_notes", None)
+    deltas = _deliver_notifications(store, substrate, repo, txn_id, current)
     parts: list[str] = []
     if resumed or str(payload.get("source") or "") == "resume":
         r_cnt = int(
@@ -606,20 +644,25 @@ def _hook_start(
                 0
             ]
         )
-        deltas = _deliver_notifications(store, substrate, repo, txn_id, current)
         if deltas:
             parts.append(
                 f"[rtxn] Resumed session {txn_id} ({r_cnt} tracked reads, {w_cnt} writes). "
                 "While paused, files you used changed or were rolled back; do not rely on "
-                "stale context:\n" + "\n\n".join(deltas)
+                "stale context:"
             )
         elif r_cnt or w_cnt:
             parts.append(
                 f"[rtxn] Resumed session {txn_id} with {r_cnt} tracked reads and "
                 f"{w_cnt} writes (all unchanged on disk)."
             )
-    parts.extend(_stale_note_messages(store, substrate, repo))
-    return _context(product, _clip("\n\n".join(parts)), "SessionStart") if parts else {}
+    elif deltas:
+        parts.append(
+            "[rtxn] Files you used changed since your last turn. Review these changes "
+            "before relying on earlier work:"
+        )
+    parts.extend(deltas)
+    parts.extend(_stale_note_messages(store, substrate, repo, hook_state))
+    return {"messages": parts}
 
 
 def _extract_virtual_reads(
@@ -684,7 +727,7 @@ def _explicit_foreign_reads(
     return hits
 
 
-def _hook_post(
+def _record_tool_effects(
     store: BaseStore,
     substrate: WorkspaceSubstrate | None,
     repo: Repo | None,
@@ -693,11 +736,8 @@ def _hook_post(
     hook_cwd: str,
     txn_id: str,
     payload: Mapping[str, Any],
-    hook_state: dict[str, Any],
-    state_path: str,
-    product: str,
-    allow_relative_reads: bool = True,
-) -> dict[str, Any]:
+    allow_relative_reads: bool,
+) -> dict[str, str]:
     existing_row = store.conn.execute("SELECT 1 FROM txn WHERE id=?", (txn_id,)).fetchone()
     if existing_row is None:
         _sync_workspace_delta(store, substrate, repo, known_path, ws, None, "external")
@@ -723,21 +763,33 @@ def _hook_post(
             for p in read_paths:
                 _saw(conn, txn_id, p, current[p])
             for note_path in touched_notes:
-                _sync_note_holder(conn, txn_id, note_path, current[note_path], head)
+                _sync_note_holder(conn, txn_id, note_path, current[note_path], head, ws)
             conn.execute(
                 "INSERT INTO event_log(agent, txn, kind, detail) VALUES (?,?,?,?)",
                 (txn_id, txn_id, "read", ", ".join(read_paths)),
             )
+    return current
+
+
+def _post_context(
+    store: BaseStore,
+    substrate: WorkspaceSubstrate | None,
+    repo: Repo | None,
+    txn_id: str,
+    current: Mapping[str, str],
+    hook_state: dict[str, Any],
+) -> dict[str, Any]:
     deltas = _deliver_notifications(store, substrate, repo, txn_id, current)
-    hook_state["blocks"] = 0
-    _save_json_atomic(state_path, hook_state)
-    if not deltas:
-        return {}
-    intro = (
-        "[rtxn] Files you read or wrote were modified or rolled back outside this step. "
-        "Your directory already holds the new content; update dependent work:"
-    )
-    return _context(product, _clip("\n\n".join([intro, *deltas])), "PostToolUse")
+    context: list[str] = []
+    if deltas:
+        context.append(
+            "[rtxn] Files you read or wrote were modified or rolled back outside this step. "
+            "Your directory already holds the new content; update dependent work:"
+        )
+        context.extend(deltas)
+    if hook_state.pop("prompt_notes", False):
+        context.extend(_stale_note_messages(store, substrate, repo, hook_state))
+    return {"messages": context}
 
 
 def _hook_stop(
@@ -899,15 +951,6 @@ def _update_session_workspaces(
         logger.debug("Session workspace index update skipped: %s", exc)
 
 
-def _unwrap_context_text(reply: Mapping[str, Any]) -> str:
-    if isinstance(reply.get("additionalContext"), str):
-        return str(reply["additionalContext"])
-    spec = reply.get("hookSpecificOutput")
-    if isinstance(spec, Mapping) and isinstance(spec.get("additionalContext"), str):
-        return str(spec["additionalContext"])
-    return ""
-
-
 def _tag_secondary_text(ws: str, text: str, is_primary: bool) -> str:
     if is_primary or not text:
         return text
@@ -961,24 +1004,12 @@ def _run_target_hook(
                 return {}, False
             if event == "pre":
                 return {}, True
-            if event == "post":
-                repo_s = Repo(target.git_dir) if target.git_dir else None
-                current, _, _ = _sync_workspace_delta(
-                    store, sub, repo_s, known_path, ws, None, "external"
-                )
-                deltas = _deliver_notifications(store, sub, repo_s, txn_id, current)
-                if not deltas:
-                    return {}, True
-                intro = (
-                    "[rtxn] Files you read or wrote were modified or rolled back "
-                    "outside this step. Your directory already holds the new content; "
-                    "update dependent work:"
-                )
-                return _context(product, _clip("\n\n".join([intro, *deltas])), "PostToolUse"), True
         repo = Repo(target.git_dir) if target.git_dir else None
         hook_state: dict[str, Any] = _load_json(state_path, {})
-        if event == "start":
-            reply = _hook_start(store, sub, repo, known_path, ws, txn_id, payload, product)
+        if event in ("start", "prompt"):
+            reply = _hook_activate(
+                store, sub, repo, known_path, ws, txn_id, payload, product, event, hook_state
+            )
             hook_state["blocks"] = 0
             _save_json_atomic(state_path, hook_state)
             return reply, True
@@ -987,20 +1018,21 @@ def _run_target_hook(
             _ensure_session_txn(store, sub, txn_id, ws)
             return {}, True
         if event == "post":
-            reply = _hook_post(
-                store,
-                sub,
-                repo,
-                known_path,
-                ws,
-                eff_cwd,
-                txn_id,
-                payload,
-                hook_state,
-                state_path,
-                product,
-                allow_relative_reads=allow_relative_reads,
-            )
+            if saved_only:
+                current, _, _ = _sync_workspace_delta(
+                    store, sub, repo, known_path, ws, None, "external"
+                )
+            else:
+                current = _record_tool_effects(
+                    store, sub, repo, known_path, ws, eff_cwd, txn_id, payload, allow_relative_reads
+                )
+                hook_state["blocks"] = 0
+            if product == "cursor" and payload.get("hook_event_name") == "afterFileEdit":
+                return {}, True
+            save_state = not saved_only or "prompt_notes" in hook_state
+            reply = _post_context(store, sub, repo, txn_id, current, hook_state)
+            if save_state:
+                _save_json_atomic(state_path, hook_state)
             return reply, True
         if event == "stop":
             return (
@@ -1070,9 +1102,6 @@ def handle_hook(
             seen_roots.add(t_saved.root)
             entries.append((t_saved, True, False, None, False))
 
-    if not entries:
-        return {}
-
     touched_ws: list[str] = []
     stale_saved_ws: list[str] = []
     context_parts: list[str] = []
@@ -1114,23 +1143,24 @@ def handle_hook(
             reason_txt = str(reply.get("reason") or "").strip()
             if reason_txt:
                 block_reasons.append(_tag_secondary_text(target.workspace, reason_txt, is_primary))
-        elif event in ("start", "post"):
-            ctx_txt = _unwrap_context_text(reply).strip()
-            if ctx_txt:
-                context_parts.append(_tag_secondary_text(target.workspace, ctx_txt, is_primary))
+        elif reply.get("messages"):
+            if not is_primary:
+                context_parts.append(f"[workspace: {target.workspace}]")
+            context_parts.extend(reply["messages"])
 
-    if event in ("start", "pre", "post", "stop", "end") and (touched_ws or stale_saved_ws):
+    if touched_ws or stale_saved_ws:
         _update_session_workspaces(
             txn_id,
-            touched_ws if event in ("start", "pre", "post") else (),
+            touched_ws if event in ("start", "prompt", "pre", "post") else (),
             stale_saved_ws,
         )
 
     if event == "stop" and block_reasons:
         return _stop_block_reply(product, _clip("\n\n".join(block_reasons)))
-    if event in ("start", "post") and context_parts:
-        ev_label = "SessionStart" if event == "start" else "PostToolUse"
-        return _context(product, _clip("\n\n".join(context_parts)), ev_label)
+    if event == "prompt" and product == "cursor":
+        return {"continue": True}
+    if context_parts:
+        return _context(product, _format_context(context_parts), CONTEXT_EVENTS[event])
     return {}
 
 
@@ -1617,6 +1647,7 @@ def build_copilot_hooks_config(code_dir: str, python_exe: str | None = None) -> 
     ps_dir, ps_py = _ps_quote(code_dir), _ps_quote(py)
     events = (
         ("sessionStart", "start", 15),
+        ("userPromptSubmitted", "prompt", 15),
         ("preToolUse", "pre", 15),
         ("postToolUse", "post", 15),
         ("agentStop", "stop", 30),
@@ -1641,6 +1672,7 @@ def build_copilot_hooks_config(code_dir: str, python_exe: str | None = None) -> 
 def build_claude_hooks_config(code_dir: str, python_exe: str | None = None) -> dict[str, Any]:
     events = (
         ("SessionStart", "start", 15),
+        ("UserPromptSubmit", "prompt", 15),
         ("PreToolUse", "pre", 15),
         ("PostToolUse", "post", 15),
         ("Stop", "stop", 30),
@@ -1656,6 +1688,7 @@ def build_claude_hooks_config(code_dir: str, python_exe: str | None = None) -> d
 def build_codex_hooks_config(code_dir: str, python_exe: str | None = None) -> dict[str, Any]:
     events = (
         ("SessionStart", "start", 15),
+        ("UserPromptSubmit", "prompt", 15),
         ("PreToolUse", "pre", 15),
         ("PostToolUse", "post", 15),
         ("Stop", "stop", 30),
@@ -1680,6 +1713,8 @@ def build_codex_hooks_config(code_dir: str, python_exe: str | None = None) -> di
 
 def build_cursor_hooks_config(code_dir: str, python_exe: str | None = None) -> dict[str, Any]:
     events = (
+        ("sessionStart", "start", 15),
+        ("beforeSubmitPrompt", "prompt", 15),
         ("preToolUse", "pre", 15),
         ("postToolUse", "post", 15),
         ("afterFileEdit", "post", 15),
@@ -1824,31 +1859,45 @@ def change_session_state(
             src_states, dst_state = ("ACTIVE", "REPAIR", "PAUSED"), "COMMITTED"
 
         marks = ",".join("?" * len(src_states))
+        where = f"state IN ({marks})"
+        params: tuple[str, ...] = src_states
+        sid = None
         if session_id and not apply_all:
             sid = session_id if session_id.startswith("S-") else f"S-{session_id}"
-            with store.tx() as conn:
-                n = conn.execute(
-                    f"UPDATE txn SET state=? WHERE (id=? OR id=?) AND state IN ({marks})",
-                    (dst_state, session_id, sid, *src_states),
-                ).rowcount
-                if n:
-                    conn.execute(
-                        "INSERT INTO event_log(agent, txn, kind, detail) VALUES (?,?,?,?)",
-                        (sid, sid, action, f"manual {action}"),
-                    )
-        else:
-            with store.tx() as conn:
-                n = conn.execute(
-                    f"UPDATE txn SET state=? WHERE state IN ({marks})",
-                    (dst_state, *src_states),
-                ).rowcount
-                if n:
-                    conn.execute(
-                        "INSERT INTO event_log(agent, txn, kind, detail) VALUES (?,?,?,?)",
-                        ("cli", None, action, f"manual {action} ({n} session(s))"),
-                    )
+            where += " AND id IN (?,?)"
+            params += (session_id, sid)
+        with store.tx() as conn:
+            ids = conn.execute(f"SELECT id, workspace FROM txn WHERE {where}", params).fetchall()
+            n = len(ids)
+            repairs = 0
+            if n:
+                conn.execute(f"UPDATE txn SET state=? WHERE {where}", (dst_state, *params))
+                if action == "resume" and target.substrate is not None:
+                    # Never advance the workspace-wide write attribution baseline on resume.
+                    current = target.substrate.scan()
+                    for row in ids:
+                        if row["workspace"] != target.workspace:
+                            continue
+                        reconcile_directory_reads(
+                            conn,
+                            row["id"],
+                            current,
+                            lambda oid: read_substrate_text(target.substrate, None, oid),
+                        )
+                        repairs += int(
+                            conn.execute(
+                                "SELECT COUNT(*) FROM txn WHERE id=? AND state='REPAIR'",
+                                (row["id"],),
+                            ).fetchone()[0]
+                        )
+                conn.execute(
+                    "INSERT INTO event_log(agent, txn, kind, detail) VALUES (?,?,?,?)",
+                    (sid or "cli", sid, action, f"manual {action} ({n} session(s))"),
+                )
         if action == "pause":
             _checkpoint_sqlite_passive(store)
+        if repairs:
+            return f"resume: updated {n} session(s) -> {n - repairs} ACTIVE, {repairs} REPAIR"
         return f"{action}: updated {n} session(s) -> {dst_state}"
 
 
@@ -1903,7 +1952,7 @@ def _build_parser() -> argparse.ArgumentParser:
     p_inst.add_argument("--force", action="store_true", help="Overwrite existing rtxn hook entries")
 
     p_hook = sub.add_parser("hook", help="Internal lifecycle hook invoked by agent CLIs/IDEs")
-    p_hook.add_argument("event", choices=("start", "pre", "post", "stop", "end"))
+    p_hook.add_argument("event", choices=("start", "prompt", "pre", "post", "stop", "end"))
     p_hook.add_argument("--cwd", default=None)
     p_hook.add_argument("--product", choices=PRODUCTS, default="copilot")
     p_hook.add_argument("--max-blocks", type=int, default=6)

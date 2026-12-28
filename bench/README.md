@@ -195,6 +195,57 @@ README run the same commands and record each run in `logs/`.
 
 Timings depend on the machine; tool-call counts and rounds do not.
 
+## Paired consistency benchmark
+
+Run `make bench-consistency` from the repository root with Git, Python 3.12 and
+`uv`, or `python3.12 -B -m bench.consistency --fetch` without `uv`. The runner
+fetches **only** the reviewed commits in `bench/consistency.py`. For an offline
+run, use `--baselines DIR` instead of `--fetch`, with clean `DIR/dune` and
+`DIR/memtx` Git checkouts at those commits. Unset `RTXN_STORE`. No API key,
+Docker service or model calls are needed.
+
+Each run creates `build/consistency/consistency-v1/<UTC timestamp>/` with
+`observations.csv`, `summary.txt` and `manifest.json` (revisions, local changes,
+source and output hashes). A run from an uncommitted tree also saves the
+measured Python sources in `source.zip`. Extract it over the recorded
+revision to reproduce the run. A source change during execution aborts the
+run instead of publishing results with mismatched hashes. Nothing in
+`results/` is overwritten. The
+[workflow](../.github/workflows/consistency.yml) runs manually or Mondays at
+04:17 UTC on the default branch and archives a separate result per run.
+An upstream revision change is reported, not executed. Review new code and
+update `PINS` explicitly. Bump `VERSION` when inputs, schedules, or scoring change.
+
+Read each suite separately. **There is no combined score.**
+
+* **Commit freshness.** All 20 interleavings of a producer (begin / write /
+  finish) and a reader (read / draft / finish). Each writes a different object.
+  Check the draft against the source at the reader's actual commit, allowing
+  cooperative repair. The rtxn implementation uses Git and SQLite. ROCC and
+  MTPO are local models of [CoAgent v2, Algorithms 1 and 2 and §5.3](https://arxiv.org/abs/2606.15376v2),
+  not the authors' code or the old launch-order replay. One producer writes
+  once, with no abort or compensation. MTPO can defer the reader's finish;
+  ROCC checks a mailbox at finish. `flagged` is a separate diagnostic for
+  the pinned `AGENTS.md` after both commits. Unmeasured flags are null.
+* **Late writes.** All 15 S2 cases from [MemTX](https://github.com/lxy1134/MEMTX_/tree/4e1124ccd5fd384857463020e3497aa73ec93be6).
+  Run the published scripted runner and map each `(entity, attribute)` to a
+  file for rtxn. Replay the actual memory IDs returned by the read, the same
+  candidate values and the same two commit attempts. No retry or oracle test
+  at commit. The common check requires all expected slots and no conflicting
+  values for them. Report the ten stale updates separately from the five
+  legitimate controls. This tests the final slot values, not tool actions,
+  authority, access control or all 90 MemTX scenarios.
+* **Lineage.** Supply exactly the three direct links in `root -> view1 ->
+  view2 -> view3`, replace the root, then repeat from scratch with an unrelated
+  update. Each row is a node, not an independent trial. Observe whether rtxn
+  flags the note, [DUNE](https://github.com/makexine/DUNE/tree/ddc0a424ca7f9f033dbc471b5a1cba5f0eb96b18)
+  marks the node invalid, or MemTX removes the summary from the active view.
+  Use DUNE's released `run_hlmrf_inference` on explicit edges (confidence 1,
+  snapshot CLI dependency weight 12, warm start, native `state_valid`).
+  `MemTX+revoke` explicitly retracts the original record before replacement;
+  plain `MemTX` uses supersession alone. These distinct signals are **not**
+  rewritten answers, DRM-Bench QA scores or end-to-end performance.
+
 ## Files
 
 * `overhead.py` – the overhead benchmark (Figure 5 a, b).
