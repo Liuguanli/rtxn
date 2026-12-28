@@ -21,6 +21,7 @@ from .store import BaseStore, is_postgres, new_store, open_store
 from .validator import Validator
 
 logger = logging.getLogger("rtxn")
+PUBLISH_LOCK_FILE = "publish.lock"
 _STORE_URL = "store.url"  # present when the environment's store is PostgreSQL
 _WORKTREE_LOCK = "worktree.lock"
 

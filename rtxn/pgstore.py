@@ -36,6 +36,8 @@ def _psycopg() -> Any:
 class Row(tuple):
     """A result row readable by position and by column name, like ``sqlite3.Row``."""
 
+    _index: dict[str, int]
+
     def __new__(cls, values: Sequence[Any], index: Dict[str, int]) -> "Row":
         row = super().__new__(cls, values)
         row._index = index
@@ -151,6 +153,12 @@ class PgStore(BaseStore):
             conn.execute(SCHEMA)
             for tbl, col, spec in EXTRA_COLUMNS:
                 conn.execute(f"ALTER TABLE {tbl} ADD COLUMN IF NOT EXISTS {col} {_ddl(spec)}")
+
+    @contextmanager
+    def read_tx(self) -> Iterator[PgConn]:
+        with self.conn.raw.transaction():
+            self.conn.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
+            yield self.conn
 
     @contextmanager
     def tx(self) -> Iterator[PgConn]:

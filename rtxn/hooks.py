@@ -507,7 +507,10 @@ def _stop_block_reply(product: str, reason: str) -> Dict[str, Any]:
 def _note_context(env: Environment, state: dict[str, Any], entry: dict[str, Any]) -> list[str]:
     flagged = stale_notes(env)
     entry["stale_notes"] = [note.path for note in flagged]
-    versions = [(n.path, d.target, d.headline, d.diff) for n in flagged for d in n.deltas]
+    versions = [
+        (n.path, n.via, [(d.target, d.headline, d.diff) for d in n.deltas] if not n.via else [])
+        for n in flagged
+    ]
     key = hashlib.sha256(json.dumps(versions).encode()).hexdigest() if versions else None
     previous = state.get("note_warned")
     state["note_warned"] = key

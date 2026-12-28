@@ -6,17 +6,21 @@ import json
 import os
 import tempfile
 import unittest
-from typing import Dict
+from collections.abc import Iterator
+from contextlib import contextmanager
+from typing import Any
 from unittest import mock
 
 from rtxn import gc, hooks, notes
+from rtxn.cli import inspect_status, resolve_target
 from rtxn.coordinator import REACTIVE, Coordinator
-from rtxn.deps import DELTA, FULL, DependencyTracker
-from rtxn.env import bootstrap, open_environment
+from rtxn.deps import DELTA, FULL, DependencyTracker, StaleDep
+from rtxn.env import Environment, bootstrap, open_environment
 from rtxn.gateway import Session
-from rtxn.gitstore import MAIN_REF
+from rtxn.gitstore import MAIN_REF, Repo
+from rtxn.store import is_postgres
 
-SEED: Dict[str, str] = {
+SEED: dict[str, str] = {
     "results.csv": "index,us_per_query\nbtree,210\nours,100\n",
     "abstract.tex": "Our index is 2.1x faster than a B-tree.\n",
     "README.md": "# Benchmark Project\n",
@@ -61,6 +65,142 @@ class TestNotes(unittest.TestCase):
 
     def tearDown(self) -> None:
         self._tmp.cleanup()
+
+    @contextmanager
+    def _registered_views(self, views: dict[str, list[str]]) -> Iterator[Environment]:
+        seed = {path: f"{path}\n" for path in views}
+        env = bootstrap(self.root, {**SEED, **seed}, self.checks)
+        try:
+            for path, reads in views.items():
+                notes.record_note(env, path, reads)
+            self.assertEqual(notes.stale_notes(env), [])
+            yield env
+        finally:
+            env.store.close()
+
+    def _publish_results(self, env: Environment, text: str = UPDATED_RESULTS) -> None:
+        writer = Session(env, Coordinator(env, REACTIVE), "A")
+        writer.begin("rerun")
+        writer.write("results.csv", text)
+        self.assertEqual(writer.commit().status, "PUBLISHED")
+
+    def test_stale_notes_follow_registered_chain_and_clear_on_revert(self) -> None:
+        chain = {"facts": ["results.csv"], "report": ["facts"], "brief": ["report"]}
+        with self._registered_views({**chain, "other": ["README.md"]}) as env:
+            self._publish_results(env)
+            with self.subTest("only results.csv changed"):
+                self.assertCountEqual([n.path for n in notes.stale_notes(env)], chain)
+            self._publish_results(env, SEED["results.csv"])
+            self.assertEqual(notes.stale_notes(env), [])
+
+    def test_stale_notes_deduplicate_diamond_with_cycle(self) -> None:
+        views = {
+            "base": ["results.csv", "join"],
+            "left": ["base"],
+            "right": ["base"],
+            "join": ["left", "right"],
+        }
+        with self._registered_views(views) as env:
+            self._publish_results(env)
+            flagged = notes.stale_notes(env)
+            self.assertCountEqual([n.path for n in flagged], views)
+            for note in flagged:
+                self.assertEqual([d.target for d in note.deltas], ["results.csv"], note.path)
+
+    def test_stale_notes_clear_on_upstream_reregistration(self) -> None:
+        views = {"facts": ["results.csv"], "report": ["facts"]}
+        with self._registered_views(views) as env:
+            self._publish_results(env)
+            with self.subTest("before re-registration"):
+                self.assertCountEqual([n.path for n in notes.stale_notes(env)], views)
+            notes.record_note(env, "facts", ["results.csv"])
+            self.assertEqual(notes.stale_notes(env), [])
+
+    def test_concurrent_registration_enters_the_next_scan_without_blocking(self) -> None:
+        with self._registered_views({"facts": ["results.csv"]}) as env:
+            self._publish_results(env)
+            writer = open_environment(self.root, self.checks)
+            original = env.tracker.stale
+
+            def register(conn: Any, txn: str, head: str) -> list[StaleDep]:
+                deps = original(conn, txn, head)
+                notes.record_note(writer, "abstract.tex", ["facts"])
+                return deps
+
+            with writer.store, mock.patch.object(env.tracker, "stale", register):
+                if is_postgres(writer.db_path):
+                    writer.store.conn.execute("SET lock_timeout='1s'")
+                else:
+                    writer.store.conn.execute("PRAGMA busy_timeout=500")
+                self.assertEqual([n.path for n in notes.stale_notes(env)], ["facts"])
+            self.assertCountEqual(
+                [n.path for n in notes.stale_notes(env)], ["facts", "abstract.tex"]
+            )
+
+    def test_status_checks_historical_pins_even_without_a_notification(self) -> None:
+        with self._registered_views({}) as env:
+            initial = env.repo.resolve(MAIN_REF)
+            self._publish_results(env)
+            notes.record_note(env, "abstract.tex", ["results.csv"], snapshot=initial)
+            notes.record_note(env, "README.md", ["abstract.tex"])
+            target = resolve_target(root=env.root)
+            assert target is not None
+            status = inspect_status(target)
+            self.assertEqual(status["pending_notifications"], 0)
+            self.assertCountEqual(
+                [n["path"] for n in status["notes"] if n["stale"]], ["abstract.tex", "README.md"]
+            )
+            notes.record_note(env, "abstract.tex", ["results.csv"])
+            self.assertFalse(any(n["stale"] for n in inspect_status(target)["notes"]))
+
+    def test_registration_after_head_capture_is_not_mixed_into_the_scan(self) -> None:
+        with self._registered_views({}) as env:
+            initial = env.repo.resolve(MAIN_REF)
+            self._publish_results(env)
+            writer = open_environment(self.root, self.checks)
+            original = Repo.resolve
+
+            def register(repo: Repo, ref: str) -> str:
+                current = original(repo, ref)
+                if repo is env.repo:
+                    notes.record_note(writer, "abstract.tex", ["results.csv"], snapshot=initial)
+                return current
+
+            with writer.store, mock.patch.object(Repo, "resolve", register):
+                self.assertEqual(notes.stale_notes(env), [])
+            self.assertEqual([n.path for n in notes.stale_notes(env)], ["abstract.tex"])
+
+    def test_read_of_tentative_parent_survives_another_write(self) -> None:
+        with self._registered_views({"facts": ["results.csv"], "brief": []}) as env:
+            agent = Session(env, Coordinator(env, REACTIVE), "A")
+            agent.begin("note_task")
+            agent.write("facts", "claim")
+            agent.write("brief", agent.read("facts"))
+            agent.write("facts", "claim\n")
+            self.assertEqual(agent.commit().status, "PUBLISHED")
+            self._publish_results(env)
+            self.assertEqual(
+                {n.path: n.via for n in notes.stale_notes(env)}, {"facts": None, "brief": "facts"}
+            )
+
+    def test_projected_parent_remains_an_input_after_cowrite(self) -> None:
+        with self._registered_views({"facts.csv": ["results.csv"]}) as env:
+            agent = Session(env, Coordinator(env, REACTIVE), "A")
+            agent.begin("note_task")
+            agent.write("facts.csv", "key,value\nours,100\n")
+            self.assertEqual(agent.commit().status, "PUBLISHED")
+            agent.begin("note_task")
+            agent.read("facts.csv", projection="csv:ours")
+            agent.write("AGENTS.md", "ours: 100")
+            self.assertEqual(agent.commit().status, "PUBLISHED")
+            agent.begin("note_task")
+            agent.write("facts.csv", "key,value\nours,100\nother,50\n")
+            agent.write("AGENTS.md", "# ours: 100")
+            self.assertEqual(agent.commit().status, "PUBLISHED")
+            self._publish_results(env)
+            self.assertCountEqual(
+                [n.path for n in notes.stale_notes(env)], ["facts.csv", "AGENTS.md"]
+            )
 
     def test_note_recorded_at_commit_and_flagged_when_source_changes(self) -> None:
         env = bootstrap(self.root, SEED, self.checks)

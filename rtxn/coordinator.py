@@ -1,27 +1,74 @@
 """Commit coordinator: OCC validation, independent validation, atomic publication."""
 from __future__ import annotations
 
+import hashlib
+import json
+import logging
 import os
+from collections.abc import Callable, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass
+from types import MappingProxyType
 from typing import Iterator, List, Optional, Tuple
 
 from .deps import StaleDep
-from .env import Environment, file_lock
-from .gitstore import MAIN_REF
-from .notes import is_note_id, sync_published_notes
+from .env import PUBLISH_LOCK_FILE, Environment, file_lock
+from .gitstore import MAIN_REF, NULL_OID, Repo
+from .notes import NOTE_PATHS, is_note_id, note_id, sync_published_notes
 
+logger = logging.getLogger(__name__)
 OCC = "occ"            # baseline: stale dependency => abort, agent restarts
 REACTIVE = "reactive"  # ours: stale dependency => notify, agent repairs
 CTR = "ctr"            # baseline: commit-time repair; the agent keeps its patch and
 #                        learns of a stale dependency only when its commit returns STALE
 MODES = (REACTIVE, CTR, OCC)
 _MAX_ATTEMPTS = 3
-_LOCK_FILE = "publish.lock"
 
 
 class SimulatedCrash(RuntimeError):
     """Injected failure of the trusted process at a named point."""
+
+
+@dataclass(frozen=True)
+class CheckedOutput:
+    """Trusted, pure task definition for one complete output, never supplied by the agent."""
+
+    target: str
+    inputs: tuple[str, ...]
+    render: Callable[..., str]
+    rule_id: str
+
+    @property
+    def identity(self) -> str:
+        """The application versions its renderer; no executable code goes into the store."""
+        if not self.rule_id or not self.target or self.target in self.inputs:
+            raise ValueError("Provide a versioned rule and a distinct output path")
+        return json.dumps(
+            {"id": self.rule_id, "target": self.target, "inputs": self.inputs},
+            separators=(",", ":"),
+        )
+
+    @classmethod
+    def assignment(cls, target: str, value: str) -> CheckedOutput:
+        """An external caller fixes the exact assignment independently of any agent reads."""
+        digest = hashlib.sha256(value.encode("utf-8")).hexdigest()
+        return cls(target, (), lambda: value, f"assignment:{digest}")
+
+    def mismatch(self, repo: Repo, head: str, writes: dict[str, str]) -> str | None:
+        if set(writes) != {self.target}:
+            return "expected exactly one write to the checked output"
+        inputs = [repo.blob_at(head, path) for path in self.inputs]
+        if NULL_OID in inputs:
+            return "missing input for the checked output"
+        blobs = repo.cat_blobs([*inputs, writes[self.target]])
+        try:
+            expected = self.render(*(blobs[oid].decode("utf-8") for oid in inputs))
+            if isinstance(expected, str) and expected.encode("utf-8") == blobs[writes[self.target]]:
+                return None
+        except Exception as exc:
+            logger.debug("Cannot verify output rule %s", self.rule_id, exc_info=True)
+            return f"output computation failed ({type(exc).__name__})"
+        return "output does not match the trusted derivation"
 
 
 @dataclass(frozen=True)
@@ -43,12 +90,26 @@ def _describe(deps: List[StaleDep]) -> str:
 class Coordinator:
     """The only component allowed to move protected refs."""
 
-    def __init__(self, env: Environment, mode: str, crash_at: Optional[str] = None) -> None:
+    def __init__(
+        self,
+        env: Environment,
+        mode: str,
+        crash_at: str | None = None,
+        *,
+        checks: Mapping[str, CheckedOutput] | None = None,
+    ) -> None:
         if mode not in MODES:
             raise ValueError(f"unknown mode: {mode!r}")
+        if checks and mode != REACTIVE:
+            raise ValueError("Output checks require reactive mode")
         self.env = env
         self.mode = mode
         self.crash_at = crash_at
+        self._checks = MappingProxyType(dict(checks or {}))
+
+    def output_rule(self, task: str) -> str | None:
+        check = self._checks.get(task)
+        return check.identity if check else None
 
     def commit(self, txn: str) -> CommitOutcome:
         for _ in range(_MAX_ATTEMPTS):
@@ -62,6 +123,8 @@ class Coordinator:
         row = conn.execute("SELECT * FROM txn WHERE id=?", (txn,)).fetchone()
         if row is None or row["state"] not in ("ACTIVE", "REPAIR"):
             return CommitOutcome("REJECTED", detail=f"{txn} is not an active transaction")
+        if row["output_rule"] != self.output_rule(row["task"]):
+            return CommitOutcome("REJECTED", detail="original output rule required to resume")
         # A publication moves main and marks its task committed in one hold of the lock,
         # so main and the committed tasks read in one hold are consistent.
         with self._publication_lock():
@@ -71,7 +134,10 @@ class Coordinator:
             main = env.repo.resolve(MAIN_REF)
             committed = self._committed_tasks()
         stale = env.tracker.stale(conn, txn, main) if main != row["snapshot"] else []
-        if stale:
+        check = self._checks.get(row["task"])
+        if stale and (
+            not check or any(d.kind != "file" or d.target == check.target for d in stale)
+        ):
             return self._on_stale(txn, main, stale)
         conflicts = [r[0] for r in conn.execute(
             "SELECT path FROM write_set WHERE txn=? AND conflict=1", (txn,))]
@@ -79,6 +145,10 @@ class Coordinator:
             return CommitOutcome("CONFLICT", detail="unresolved merge in " + ", ".join(conflicts))
         writes = {r["path"]: r["new_blob"] for r in conn.execute(
             "SELECT path, new_blob FROM write_set WHERE txn=?", (txn,))}
+        if check and (problem := check.mismatch(env.repo, main, writes)):
+            if stale:
+                return self._on_stale(txn, main, stale)
+            return CommitOutcome("REJECTED", detail=problem)
         candidate = env.repo.build_commit(main, writes, f"{txn}: task {row['task']}")
         report = env.validator.validate(env.repo, candidate, [row["task"]] + committed)
         if not report.passed:
@@ -101,6 +171,27 @@ class Coordinator:
         """Intent, ref CAS, finalize; the caller holds the publication lock."""
         env = self.env
         with env.store.tx() as c:
+            if self._checks:
+                row = c.execute(
+                    "SELECT agent, task, output_rule FROM txn WHERE id=?", (txn,)
+                ).fetchone()
+                check = self._checks.get(row["task"])
+                # Registration can race the independent tests. Check again at intent creation.
+                if check and (
+                    check.target in NOTE_PATHS
+                    or c.execute(
+                        "SELECT 1 FROM txn WHERE id=? AND state='NOTE'", (note_id(check.target),)
+                    ).fetchone()
+                ):
+                    return CommitOutcome(
+                        "REJECTED", detail="registered views require ordinary validation"
+                    )
+                if check:
+                    c.execute(
+                        "INSERT INTO event_log(agent, txn, kind, detail) "
+                        "VALUES (?,?, 'output_check', ?)",
+                        (row["agent"], txn, f"{row['output_rule']} on {main} -> {candidate}"),
+                    )
             pub = c.execute(
                 "INSERT INTO publication(txn, ref, old_oid, new_oid, state) "
                 "VALUES (?,?,?,?, 'VALIDATED') RETURNING id",
@@ -126,7 +217,7 @@ class Coordinator:
         the lock when its holder dies, so a VALIDATED intent seen under the lock belongs
         to a crashed publisher and must be recovered first.
         """
-        with file_lock(os.path.join(self.env.root, _LOCK_FILE)):
+        with file_lock(os.path.join(self.env.root, PUBLISH_LOCK_FILE)):
             yield
 
     def _paused(self) -> Optional[CommitOutcome]:
@@ -157,8 +248,12 @@ class Coordinator:
         notified = []
         with env.store.tx() as c:
             c.execute("UPDATE publication SET state='PUBLISHED' WHERE id=?", (pub,))
-            c.execute("UPDATE txn SET state='COMMITTED', commit_oid=? WHERE id=?",
-                      (new, row["txn"]))
+            rule = c.execute(
+                "UPDATE txn SET state='COMMITTED', commit_oid=? WHERE id=? RETURNING output_rule",
+                (new, row["txn"]),
+            ).fetchone()[0]
+            if rule is not None:
+                c.execute("DELETE FROM notification WHERE txn=? AND delivered=0", (row["txn"],))
             sync_published_notes(c, env, row["txn"], row["old_oid"], new)
             for other in env.tracker.affected(c, row["old_oid"], new):
                 if not is_note_id(other) and self.mode != REACTIVE:

@@ -5,8 +5,8 @@ and ``id='note:<path>'``. Its ``read_set`` and ``predicate_read`` rows record th
 at which the note was written. Because ``rtxn.gc`` collects only ``COMMITTED`` and
 ``ABORTED`` transactions, a note's dependencies remain pinned until the note is updated or
 deleted. When a later publication replaces one of those versions, ``DependencyTracker``'s
-publish-time join inserts a ``notification`` row for the note, and the ``sessionStart``
-hook warns the next session with the diff.
+publish-time join inserts a ``notification`` row for the note. At inspection, indirect
+warnings follow the registered inputs without copying transitive pins into the store.
 """
 
 from __future__ import annotations
@@ -14,12 +14,14 @@ from __future__ import annotations
 import csv
 import io
 import json
+import os
+from collections import defaultdict, deque
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Dict, List, Optional, Set, Tuple
 
 from .deps import decode_blob_bytes
-from .env import Environment
+from .env import PUBLISH_LOCK_FILE, Environment, file_lock
 from .gitstore import MAIN_REF, NULL_OID
 from .projections import evaluate_projection
 
@@ -37,13 +39,16 @@ NOTE_PATHS: Tuple[str, ...] = (
 
 @dataclass(frozen=True)
 class StaleNote:
-    """A tracked note whose recorded dependencies differ from the current ``main``."""
+    """A note with changed inputs or a stale ancestor on the current ``main``."""
 
     path: str
     snapshot: str
     deltas: Tuple[Delta, ...]
+    via: str | None = None
 
     def render(self) -> str:
+        if self.via is not None:
+            return indirect_warning(self.path, self.via)
         header = (
             f"[rtxn] Stale note warning: {self.path} was written at {self.snapshot}, "
             "and files it relied on have changed on main. Read the current files "
@@ -291,9 +296,17 @@ def record_note(
     agent: str = "note",
 ) -> str:
     """Register or refresh ``path`` as a persistent note holder at ``snapshot``."""
-    snap = snapshot or env.repo.resolve(MAIN_REF)
     env.labels.sync(env.repo)
     with env.store.tx() as conn:
+        pending = conn.execute(
+            "SELECT t.output_rule FROM publication p JOIN txn t ON t.id=p.txn "
+            "WHERE p.state='VALIDATED' AND t.output_rule IS NOT NULL"
+        )
+        if any(json.loads(rule)["target"] == path for (rule,) in pending):
+            raise RuntimeError(
+                "Resolve the pending checked publication before registering its output"
+            )
+        snap = snapshot or env.repo.resolve(MAIN_REF)
         return _upsert_holder(conn, env, path, snap, agent, reads, predicates)
 
 
@@ -496,6 +509,15 @@ def sync_published_notes(
     if not changed:
         return []
     changed_paths = set(changed)
+    tracked = sorted(
+        p
+        for p in changed_paths
+        if p in NOTE_PATHS
+        or conn.execute("SELECT 1 FROM txn WHERE id=? AND state='NOTE'", (note_id(p),)).fetchone()
+        is not None
+    )
+    if not tracked:
+        return []
     read_paths = [
         r[0]
         for r in conn.execute(
@@ -516,17 +538,31 @@ def sync_published_notes(
             (pub_txn,),
         ).fetchall()
     ]
-    touched: List[str] = []
-    for path, (_, new_blob) in sorted(changed.items()):
-        holder = note_id(path)
-        tracked = path in NOTE_PATHS or (
-            conn.execute("SELECT 1 FROM txn WHERE id=?", (holder,)).fetchone() is not None
+    # Co-writes pin physical versions but are not themselves derivation edges.
+    write_only = {
+        p
+        for (p,) in conn.execute(
+            "SELECT path FROM write_set WHERE txn=? AND was_read=0 AND obs_seq=write_seq "
+            "EXCEPT SELECT path FROM read_set WHERE txn=? "
+            "EXCEPT SELECT path FROM projection_read WHERE txn=?",
+            (pub_txn, pub_txn, pub_txn),
         )
-        if not tracked:
-            continue
+    }
+    touched: List[str] = []
+    for path in tracked:
+        _, new_blob = changed[path]
+        holder = note_id(path)
         if new_blob == NULL_OID:
             _delete_holder(conn, holder)
         else:
+            prior_inputs = {
+                p
+                for (p,) in conn.execute(
+                    "SELECT path FROM read_set WHERE txn=? AND is_input=1 "
+                    "UNION SELECT path FROM projection_read WHERE txn=?",
+                    (holder, holder),
+                )
+            }
             f_reads, f_preds, f_projs, s_files, s_searches = _filter_reread_before_note_write(
                 conn,
                 env,
@@ -552,19 +588,66 @@ def sync_published_notes(
                 stale_search_seeds=s_searches,
                 stale_base_snapshot=old_oid,
             )
+            conn.executemany(
+                "UPDATE read_set SET is_input=0 WHERE txn=? AND path=?",
+                [(holder, p) for p in write_only - prior_inputs],
+            )
         touched.append(path)
     return touched
 
 
+def indirect_warning(path: str, parent: str) -> str:
+    return f"[rtxn] Stale note warning: {path} depends on stale {parent}. Recheck before reuse."
+
+
+def indirect_notes(
+    conn: Any, direct: Iterable[str], workspace: str = ""
+) -> Iterable[tuple[str, str]]:
+    """Yield one shortest witness per dependent view; never persist inferred edges."""
+    seen = set(direct)
+    if not seen:
+        return
+    children: dict[str, list[str]] = defaultdict(list)
+    rows = conn.execute(
+        "SELECT r.path, t.id, t.task FROM read_set r JOIN txn t ON t.id=r.txn "
+        "WHERE t.state='NOTE' AND t.workspace IN (?, '-') AND r.is_input=1 "
+        "UNION SELECT p.path, t.id, t.task FROM projection_read p JOIN txn t ON t.id=p.txn "
+        "WHERE t.state='NOTE' AND t.workspace IN (?, '-') ORDER BY 1, 2",
+        (workspace, workspace),
+    )
+    for parent, holder, task in rows:
+        # Passive worktrees can qualify the ID with a workspace; their task holds the path.
+        child = task if workspace else holder.removeprefix(NOTE_PREFIX)
+        children[parent].append(child)
+    todo = deque(sorted(seen))
+    while todo:
+        parent = todo.popleft()
+        for child in children.get(parent, ()):
+            if child not in seen:
+                seen.add(child)
+                todo.append(child)
+                yield child, parent
+
+
 def stale_notes(env: Environment) -> List[StaleNote]:
-    """Return every tracked note whose recorded dependencies are stale on ``main``."""
+    """Check direct inputs at one head, then follow registered view dependencies."""
+    env.labels.sync(env.repo)
+    with env.store.read_tx() as conn:
+        # The first SELECT pins the metadata snapshot. Release the lock before scanning.
+        with file_lock(os.path.join(env.root, PUBLISH_LOCK_FILE)):
+            holders = conn.execute(
+                "SELECT id, snapshot FROM txn WHERE state='NOTE' ORDER BY id"
+            ).fetchall()
+            main = env.repo.resolve(MAIN_REF)
+        return _stale_notes_at(conn, env, main, holders)
+
+
+def _stale_notes_at(
+    conn: Any, env: Environment, main: str, holders: Sequence[Any]
+) -> list[StaleNote]:
     from .gateway import Delta, _file_delta, _search_delta
 
-    env.labels.sync(env.repo)
-    main = env.repo.resolve(MAIN_REF)
-    conn = env.store.conn
-    holders = conn.execute("SELECT id, snapshot FROM txn WHERE state='NOTE' ORDER BY id").fetchall()
-    out: List[StaleNote] = []
+    out: dict[str, StaleNote] = {}
     for row in holders:
         holder, snap = row["id"], row["snapshot"]
         deps = env.tracker.stale(conn, holder, main)
@@ -588,8 +671,14 @@ def stale_notes(env: Environment) -> List[StaleNote]:
                 headline, diff = _search_delta(dep.old_value, dep.new_value)
             deltas.append(Delta(nid, dep.kind, dep.target, cause, headline, diff))
         path = holder[len(NOTE_PREFIX) :]
-        out.append(StaleNote(path, env.labels.name(snap), tuple(deltas)))
-    return out
+        out[path] = StaleNote(path, env.labels.name(snap), tuple(deltas))
+    if out:
+        snapshots = {r["id"]: r["snapshot"] for r in holders}
+        for path, parent in indirect_notes(conn, out):
+            out[path] = StaleNote(
+                path, env.labels.name(snapshots[note_id(path)]), out[parent].deltas, parent
+            )
+    return list(out.values())
 
 
 def render_note_warnings(items: Sequence[StaleNote]) -> str:

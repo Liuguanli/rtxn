@@ -190,6 +190,36 @@ class RtxnCliLifecycleTests(unittest.TestCase):
             source.unlink()
             self.assertIn("results.csv changed", handle_hook("start", reader)["additionalContext"])
 
+    def test_prompt_propagates_registered_notes_and_clears_after_reversion(self) -> None:
+        with _turn_workspace() as ws:
+            source = Path(ws, "results.csv")
+            source.write_text("old", encoding="utf-8")
+            previous = source.name
+            for i, name in enumerate(("AGENTS.md", "CLAUDE.md", "GEMINI.md")):
+                writer = {"sessionId": f"author{i}", "cwd": ws}
+                handle_hook("start", writer)
+                handle_hook("post", {**writer, "toolName": "view", "path": previous})
+                Path(ws, name).write_text("derived", encoding="utf-8")
+                handle_hook("post", {**writer, "toolName": "create", "path": name})
+                previous = name
+            reader = {"sessionId": "reader", "cwd": ws}
+            source.write_text("new", encoding="utf-8")
+            ctx = handle_hook("prompt", reader)["additionalContext"]
+            self.assertIn("GEMINI.md depends on stale CLAUDE.md", ctx)
+            self.assertEqual(ctx.count("Stale note warning:"), 3)
+            _, status = _run_cli(["status", "--cwd", ws, "--json"])
+            self.assertCountEqual(
+                [n["path"] for n in json.loads(status)["notes"] if n["stale"]],
+                ["AGENTS.md", "CLAUDE.md", "GEMINI.md"],
+            )
+            self.assertEqual(handle_hook("prompt", reader), {})
+            source.write_text("old", encoding="utf-8")
+            self.assertEqual(handle_hook("prompt", reader), {})
+            _, status = _run_cli(["status", "--cwd", ws, "--json"])
+            self.assertFalse(any(n["stale"] for n in json.loads(status)["notes"]))
+            source.write_text("new", encoding="utf-8")
+            self.assertIn("GEMINI.md", handle_hook("prompt", reader)["additionalContext"])
+
     def test_manual_resume_queues_changes_until_the_agent_runs(self) -> None:
         with _turn_workspace() as ws:
             source = Path(ws, "results.csv")

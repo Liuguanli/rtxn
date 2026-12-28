@@ -32,8 +32,7 @@ from dataclasses import dataclass, field
 from typing import Any, Dict, Iterator, List, Mapping, Optional, Tuple
 
 from .agent_config import ACCEPTANCE
-from .coordinator import _LOCK_FILE
-from .env import Environment, file_lock, open_environment
+from .env import PUBLISH_LOCK_FILE, Environment, file_lock, open_environment
 from .substrate import is_strict_subpath
 
 FINISHED = "('COMMITTED','ABORTED')"
@@ -62,7 +61,7 @@ class GcReport:
 
 def collect(env: Environment, dry_run: bool = False, keep_log: bool = False) -> GcReport:
     """Delete the metadata and worktrees of finished transactions."""
-    with file_lock(os.path.join(env.root, _LOCK_FILE)):
+    with file_lock(os.path.join(env.root, PUBLISH_LOCK_FILE)):
         conn = env.store.conn
         if conn.execute("SELECT COUNT(*) FROM publication WHERE state='VALIDATED'").fetchone()[0]:
             return GcReport(skipped="a publication intent awaits recovery (rtxn.recover)")

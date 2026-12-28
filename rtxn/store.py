@@ -21,10 +21,12 @@ CREATE TABLE IF NOT EXISTS txn(
   snapshot TEXT NOT NULL,
   state TEXT NOT NULL CHECK (state IN ('ACTIVE','PAUSED','REPAIR','COMMITTED','ABORTED','NOTE')),
   workspace TEXT NOT NULL, commit_oid TEXT,
-  refreshed INTEGER NOT NULL DEFAULT 0, step_seq INTEGER NOT NULL DEFAULT 0);
+  refreshed INTEGER NOT NULL DEFAULT 0, step_seq INTEGER NOT NULL DEFAULT 0,
+  output_rule TEXT);
 CREATE TABLE IF NOT EXISTS read_set(
   txn TEXT NOT NULL REFERENCES txn(id), path TEXT NOT NULL, blob TEXT NOT NULL,
   obs_seq INTEGER NOT NULL DEFAULT 0, obs_blob TEXT,
+  is_input INTEGER NOT NULL DEFAULT 1,
   PRIMARY KEY (txn, path));
 CREATE TABLE IF NOT EXISTS predicate_read(
   txn TEXT NOT NULL REFERENCES txn(id), pattern TEXT NOT NULL, result TEXT NOT NULL,
@@ -39,7 +41,7 @@ CREATE TABLE IF NOT EXISTS write_set(
   txn TEXT NOT NULL REFERENCES txn(id), path TEXT NOT NULL,
   base_blob TEXT NOT NULL, new_blob TEXT NOT NULL, conflict INTEGER NOT NULL DEFAULT 0,
   write_seq INTEGER NOT NULL DEFAULT 0, obs_seq INTEGER NOT NULL DEFAULT 0, obs_blob TEXT,
-  note_deps TEXT,
+  note_deps TEXT, was_read INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (txn, path));
 CREATE TABLE IF NOT EXISTS notification(
   id INTEGER PRIMARY KEY AUTOINCREMENT, txn TEXT NOT NULL REFERENCES txn(id),
@@ -66,8 +68,10 @@ CREATE INDEX IF NOT EXISTS txn_state ON txn(state);
 EXTRA_COLUMNS = (
     ("txn", "refreshed", "INTEGER NOT NULL DEFAULT 0"),
     ("txn", "step_seq", "INTEGER NOT NULL DEFAULT 0"),
+    ("txn", "output_rule", "TEXT"),
     ("read_set", "obs_seq", "INTEGER NOT NULL DEFAULT 0"),
     ("read_set", "obs_blob", "TEXT"),
+    ("read_set", "is_input", "INTEGER NOT NULL DEFAULT 1"),
     ("predicate_read", "obs_seq", "INTEGER NOT NULL DEFAULT 0"),
     ("predicate_read", "obs_result", "TEXT"),
     ("projection_read", "obs_seq", "INTEGER NOT NULL DEFAULT 0"),
@@ -76,6 +80,7 @@ EXTRA_COLUMNS = (
     ("write_set", "obs_seq", "INTEGER NOT NULL DEFAULT 0"),
     ("write_set", "obs_blob", "TEXT"),
     ("write_set", "note_deps", "TEXT"),
+    ("write_set", "was_read", "INTEGER NOT NULL DEFAULT 0"),
 )
 
 
@@ -84,6 +89,10 @@ class BaseStore:
     path: str
 
     def tx(self) -> AbstractContextManager[Any]:
+        raise NotImplementedError
+
+    def read_tx(self) -> AbstractContextManager[Any]:
+        """Read a stable set of holders and edges without taking the writer lock."""
         raise NotImplementedError
 
     def log(self, agent: Optional[str], txn: Optional[str], kind: str, detail: str) -> None:
@@ -174,6 +183,14 @@ class Store(BaseStore):
                 }
                 if col not in cols:
                     conn.execute(f"ALTER TABLE {tbl} ADD COLUMN {col} {spec}")
+
+    @contextmanager
+    def read_tx(self) -> Iterator[sqlite3.Connection]:
+        self.conn.execute("BEGIN")
+        try:
+            yield self.conn
+        finally:
+            self.conn.rollback()
 
     @contextmanager
     def tx(self) -> Iterator[sqlite3.Connection]:

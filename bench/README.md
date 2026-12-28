@@ -1,7 +1,10 @@
-# Benchmarks (paper Section 5)
+# Benchmarks
 
-Run from the repository root. Each command regenerates CSV files in
-[`results/`](../results/), which the paper's plots read through copies;
+For the Vision paper, start with the [paired checks](#paired-consistency-benchmark)
+and [lifecycle supplement](#lifecycle-supplement). The table below retains
+the section numbers of the original experiment archive. Run from the
+repository root. The archived commands regenerate CSV files in
+[`results/`](../results/), which the plots read through copies;
 `results/machine.csv` records the machine. The `make` targets in the top-level
 README run the same commands and record each run in `logs/`.
 
@@ -245,6 +248,50 @@ Read each suite separately. **There is no combined score.**
   `MemTX+revoke` explicitly retracts the original record before replacement;
   plain `MemTX` uses supersession alone. These distinct signals are **not**
   rewritten answers, DRM-Bench QA scores or end-to-end performance.
+
+## Lifecycle supplement
+
+`make bench-lifecycle` runs `python3.12 -B -m bench.lifecycle --fetch`.
+For an offline run, replace `--fetch` with `--baselines DIR` using the same
+clean `DIR/memtx` as above. Use `--steps 128` (default) or another positive
+multiple of four. Each run writes a separate `build/consistency/lifecycle-v1/<UTC>/`
+directory. Both suites run in the same scheduled/manual workflow. Neither
+changes the inputs, adapters or scores of `consistency-v1`.
+
+* **S2, additional information.** The original file mapping and native MemTX
+  runner are controls. `rtxn+assignment` also reads the first task in the
+  released `llm_config.turns` for the late writer. Five instructions give an
+  explicit `(entity, attribute, value)` literal. The adapter binds that exact
+  request before the read. The other ten use placeholders referring to the
+  read result and retain ordinary validation. The staged value comes from
+  `event_schedule`, never from the rule. Neither the variant nor expected
+  beliefs select a rule. This is a convention of the pinned benchmark inputs,
+  **not** a general parser for agent intent. Score final slots as in the
+  original comparison and report the default result alongside this one.
+* **Repeated changes.** Each policy uses one persistent Git/SQLite repository.
+  An editor stages an exact speedup in a new report, then a producer updates
+  the two latencies before the editor commits. In each four-step cycle the
+  ratio stays at 2.1, changes to 3.5, stays at 3.5, then returns to 2.1.
+  Raw values vary by cycle. Only on the last step does the editor refresh
+  and deliberately ignore the diff. The default and `rtxn+recompute` policies
+  see the same sequence and no covering application test. The optional rule
+  uses rational arithmetic; the scorer cross-multiplies the staged fraction
+  against the current inputs and checks the actual Git tree. A block is not
+  a completed repair. No token usage or live model speedup is inferred.
+* **Views and recovery.** Check the exact stale set for a three-link chain and
+  one unrelated view after every update, including returns to the original
+  bytes. Every seventh producer stops after Git CAS and before metadata
+  finalization. Reopen the store, recover once, require a second recovery to
+  do nothing, collect finished work and compare the recorded commit and
+  file with Git. These are injected coordinator exceptions, not power failures.
+  Steps are correlated observations within a run, not independent trials.
+
+For the two additional scripted rows of the Vision paper, run
+`python3.12 -B -m bench.interleavings > build/interleavings.csv` after
+`mkdir -p build`, then compare with [the 200 schedules](../results/section4/interleavings.csv).
+Each of five methods runs all 20 orders for each anomaly. In the skew case,
+a citation must resolve. In the phantom case, replacements must cover all
+matches at commit. Each row checks both commit decisions against the trees.
 
 ## Files
 

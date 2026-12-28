@@ -12,7 +12,7 @@ the PostgreSQL store also needs psycopg 3.
 * `gateway.py` – the trusted tool gateway (begin/read/search/write/edit/notifications/refresh/commit/abort/status); records read, predicate and write sets; agents write only to private worktrees.
 * `mcp_server.py` – the MCP (stdio) front end of the gateway, one server process per agent; it answers both the legacy `initialize` handshake and 2026-07-28 requests with per-request `_meta`.
 * `hooks.py` – attaches a native agent to a private worktree. `start` and `prompt` check open tasks and pinned notes. `post` records reads and edits before refreshing the worktree. `stop` commits and blocks the stop unless the commit is published.
-* `notes.py` – persistent note holders (`state='NOTE'` in `txn`, e.g. `AGENTS.md` or `CLAUDE.md`): records the versions a note's writer read, keeps them pinned across `rtxn.gc`, flags the note through `DependencyTracker`'s publish-time join when any relied-on file changes, and renders diffs at `sessionStart`.
+* `notes.py` – persistent note holders (`state='NOTE'` in `txn`, e.g. `AGENTS.md` or `CLAUDE.md`). Direct inputs stay pinned across `rtxn.gc`. A change queues a direct notice. Inspection follows the registered links to downstream notes, including on session start and the next prompt.
 * `shared.py` – the same for agents that share one directory instead of private worktrees: writes are found by a directory scan and attributed to the agent whose hook sees them first, a change to a file another agent saw is notified to it at once, and an agent may stop only after it has been shown every such change and the checks pass on a snapshot of the directory. There is no isolation: unfinished work is visible to the others, and nothing is published atomically.
 * `store.py` – SQLite schema for transactions, read/predicate/write sets, notifications, publication intents, and an event log. Write transactions run one at a time (`BEGIN IMMEDIATE`, WAL mode).
 * `pgstore.py` – the same schema and statements on PostgreSQL, used when `RTXN_STORE` holds a `postgresql://` URL: each new environment gets its own schema, and a transaction-scoped advisory lock keyed by that schema serializes write transactions as `BEGIN IMMEDIATE` does. `make check-pg` runs the tests, the code example, and the stress cases on it.
@@ -66,6 +66,70 @@ transaction, because later publications rerun the hidden tests of committed task
 does nothing while a publication intent awaits recovery, and it never prunes Git
 objects. Use `--dry-run` to count what it would delete and `--keep-log` to keep
 `event_log` (see [`gc.py`](gc.py)).
+
+## Following a change through registered views
+
+With a protected `env`, register **direct inputs** at the version each file uses:
+
+```python
+from rtxn import notes
+
+notes.record_note(env, "conclusion.tex", ["results.csv"])
+notes.record_note(env, "abstract.tex", ["conclusion.tex"])
+notes.record_note(env, "slides.md", ["abstract.tex"])
+```
+
+After a change to `results.csv`, `notes.stale_notes(env)` reports the conclusion
+with a diff and the other two files with `via` pointing to a stale parent.
+Inspection reads a consistent metadata snapshot, visits each affected view once
+even in a cycle, and stores no extra transitive pins. A source reversion clears
+warnings that have no other cause. Re-register a view only after checking it.
+Rewriting it can still invalidate downstream readers of its old contents.
+Writing two files together pins their versions but does not itself establish
+a derivation. A warning neither rewrites text nor certifies its meaning.
+
+## Checking one deterministic output
+
+The default gateway returns `STALE` when a recorded input changes. A trusted
+application can instead define a complete, deterministic output **before**
+`Session.begin`. For instance, a file containing only a ratio can remain valid
+when both input latencies double:
+
+```python
+from fractions import Fraction
+from rtxn.coordinator import REACTIVE, CheckedOutput, Coordinator
+from rtxn.gateway import Session
+
+def ratio(text: str) -> str:
+    a, b = map(int, text.split(","))
+    return str(Fraction(a, b))
+
+rule = CheckedOutput("speedup.txt", ("latencies.csv",), ratio, "ratio-v1")
+coordinator = Coordinator(env, REACTIVE, checks={"report": rule})
+editor = Session(env, coordinator, "editor")
+editor.begin("report")  # env has the usual trusted acceptance test for report
+editor.write("speedup.txt", ratio(editor.read("latencies.csv")))
+outcome = editor.commit()
+```
+
+For `273,130` and `546,260`, the exact result is `21/10`. A change to `273,78`
+requires `7/2`, even if the editor calls `refresh()` and ignores the diff.
+For a literal supplied independently by the caller, use
+`CheckedOutput.assignment("owner.txt", "alice")`. Never construct a rule from
+an agent draft, a model assertion of independence, or the fact that two paths differ.
+
+This Python API is opt-in, not a relaxation of the default hooks or MCP server.
+It checks the entire UTF-8 output against one `main` head, not the freshness
+of every incidental read. The rule must be pure and complete. Change its ID
+whenever its semantics change. `txn.output_rule` binds the version, inputs and
+target at begin; a missing or different rule prevents a resumed commit.
+`rtxn status --json` labels these sessions `CHECKED`, not C1 or C2.
+The intent transaction logs the checked head and candidate without replacing
+the original observations. Recovery can finish an already validated intent.
+Multiple outputs, registered notes, changed write bases, stale predicates,
+unresolved conflicts and failing acceptance tests cannot use this shortcut.
+The final head check and CAS still apply. This is a commit-time check, not
+ongoing maintenance of an unregistered output.
 
 ## Attaching via Product Hooks (GitHub Copilot CLI)
 

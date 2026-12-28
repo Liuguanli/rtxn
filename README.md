@@ -52,10 +52,10 @@ Parallel AI sessions and persistent repository notes (`AGENTS.md`, `CLAUDE.md`) 
 | MVCC + OCC | Any | ✓ | ✓ | ✗ | ✗ | ✓ |
 | STORM | Files | ✗ | ½ | ½ | ✓ | ✗ |
 | Claim Plane | Files | ✓ | ½ | ½ | ✓ | ✓ |
-| CoAgent | State | ✗ | ✓ | ✓ | ✓ | ✗ |
+| [CoAgent v2 (ROCC)](https://arxiv.org/abs/2606.15376v2) | Buffered state | ✓ | ✓ | ✓ | ✓ | ✓ |
 | **`rtxn`** | **Files + Notes** | **✓** | **✓** | **✓** | **✓** | **✓** |
 
-<sub>½: STORM checks viewed versions only if the agent writes again via its editor; Claim Plane notifies only pre-declared dependents.</sub>
+<sub>½: STORM checks viewed versions only if the agent writes again via its editor; Claim Plane notifies only pre-declared dependents. ROCC reopens a task with pending notices at finish. That is a gate, distinct from validating recorded input versions against the final head.</sub>
 
 ## Key Framework
 
@@ -66,7 +66,11 @@ Parallel AI sessions and persistent repository notes (`AGENTS.md`, `CLAUDE.md`) 
 </p>
 
 > [!IMPORTANT]
-> **C1 / C2 Consistency Contract (`txn.refreshed`):** Over recorded accesses, **C1 (`refreshed = 0`, unrefreshed first-publisher commits)** blocks every stale read, literal scan, and write base—guaranteeing fresh reads (P1) and value-equivalent commit-order serializability. **C2 (`refreshed >= 1`, refreshed repairs)** three-way rebases writes and records onto `main` with diffs and relies on gate checks until context prefix recertification (`RQ1`).
+> **Default contract.** Before refresh (C1), the protected gateway checks recorded file versions, literal searches and write bases at commit. After a refresh or delivery of a diff (C2), current metadata does not prove that an agent revised earlier reasoning. A covering application check matters.
+>
+> **Optional checked output.** An application can bind one complete deterministic output before the task starts. Recomputing it on the current head can preserve a still-correct draft or reject a stale one after refresh. This checks the output, not every incidental read. [API and limits](rtxn/README.md#checking-one-deterministic-output).
+>
+> **After a task finishes.** A change to `results.csv` can flag `conclusion.tex`, then `abstract.tex` and `slides.md` through [registered direct links](rtxn/README.md#following-a-change-through-registered-views). Warnings do not rewrite files.
 
 ## How to Use
 
@@ -83,11 +87,12 @@ Parallel AI sessions and persistent repository notes (`AGENTS.md`, `CLAUDE.md`) 
 | **Inspect a live SQLite metadata store & worktrees** | [`example/`](example/README.md) | `python3 -B -m example reactive --workdir /tmp/rtxn-demo` |
 | **Connect Claude Code / Copilot via MCP tools** | [`rtxn/agent_config.py`](rtxn/README.md#connecting-a-coding-agent-mcp--skill--settings) | `python3 -B -m rtxn.agent_config --root ENV --agent B --task b` |
 | **Rebuild paper tables or run full benchmarks** | [`EXPERIMENTS.md`](EXPERIMENTS.md#reproducing-the-results) | `make frontier-summary`, `make repro`, or `python3 -B -m pilot.{fig1,notes,cooper}_summary` |
-| **Run the rolling comparison** | [Protocol models, MemTX and DUNE](bench/README.md#paired-consistency-benchmark) | `make bench-consistency` (pinned versions; no LLM calls) |
+| **Run the rolling comparison** | [Protocol models, MemTX and DUNE](bench/README.md#paired-consistency-benchmark) | `make bench-consistency` (pinned revisions, no model calls) |
+| **Check repeated updates and recovery** | [Task contracts and lifecycle](bench/README.md#lifecycle-supplement) | `make bench-lifecycle` (128 steps per policy, no model calls) |
 
 ```bash
 git clone https://github.com/Liuguanli/rtxn && cd rtxn
-make test      # 137 unit and end-to-end tests (SQLite, Git/FS substrates, recovery, notes, projections, TLA+)
+make test      # Unit and end-to-end tests (SQLite, Git/FS substrates, recovery, notes, projections, TLA+)
 make example   # Two-agent scenario across 6 modes (naive, occ, reactive, bypass, recovery, phantom; 27 checks)
 make stress    # Successive invalidation, bad repair, and mid-CAS crash recovery (37 checks)
 ```
@@ -116,6 +121,14 @@ make stress    # Successive invalidation, bad repair, and mid-CAS crash recovery
 
 ### 1. Live Agents in Unmodified GitHub Copilot CLI (`171` frontier paper runs / `228` archived runs)
 
+These are archived live runs, separate from the scripted comparisons below.
+Across the 171 paper runs, 130 outputs pass, one registered-note alert passes
+and 40 runs fail. `rtxn` accounts for 53 correct outputs and that one alert in
+54 runs. The unregistered `eval.tex` remains stale in the alert case.
+In the 36 equal-check runs, median end-to-end time is 70.58 s with `rtxn`,
+76.34 s with MQ, 89.92 s with OCC and 77.14 s with CTR. These wall times
+include the producer and differ from active editor time.
+
 *Agent Inconsistency Is a Transaction and View Problem [Vision]* reports the balanced **3-model frontier cohort**—one model per provider (`Claude Opus 5.5`, `Gemini 4 Carbon`, `GPT-6.2 Sol` × 3 runs/cell = **`171` runs / `333` CLI invocations**: `117` controlled, `36` equal-gate, `18` unbarriered; `19–30%` pooled consumer token reduction, `8–28%` consumer AI credit reduction, `2–26%` active consumer time reduction; `python3 -B scripts/frontier_summary.py`)—while retaining the complete **4-model archive** (`+ Claude Haiku 4.5` = **`228` runs / `444` sessions**) in `results/` and `logs/`:
 - **`117` frontier controlled runs (`156` across all 4 archived models)** in the table below (`0 / 9` stale sales reports under `rtxn` vs. `9 / 9` Git/MQ and `4 / 9` STORM on the 3 frontier models; `0 / 12` vs. `12 / 12` and `7 / 12` across all 4 models);
 - **`36` frontier equal-gate runs (`48` across all 4 models, isolated `COPILOT_HOME` / `RTXN_HOME`)** under identical cross-file consistency checks (`0` stale across `MQ`, `OCC`, `CTR`, and `rtxn`): across the 3 frontier models (`9` runs/method), `rtxn` cuts pooled median consumer tokens by **`19–30%`** (`82.0k` vs. `100.9k` OCC, `105.4k` CTR, `117.7k` MQ), consumer AI credits by **`8–28%`** (`13.8` vs. `15.0` CTR, `15.7` MQ, `19.4` OCC), and active consumer time by **`2–26%`** (`47.1s` vs. `48.2s`, `54.4s`, `63.9s`; `1` cold restart in each OCC run). Across all 4 archived models (`12` runs/method), pooled consumer reductions are **`23–52%`** tokens, **`14–24%`** credits, and **`13–38%`** active time;
@@ -134,13 +147,14 @@ make stress    # Successive invalidation, bad repair, and mid-CAS crash recovery
 
 | Suite | Scale | Headline Finding |
 |---|---|---|
-| **TLA+ / TLC Verification** | `20` configs (`6.66M` C1 & `6.03M` C1+C2 3-agent states) | **`rtxn` passes all invariants** (`SnapshotConsistency`, unconditional `C1CommitConsistency` across `6.66M` 3-agent states without tests, test-gated `CommitConsistency` across `6.03M` states, `ConflictDetection`, `InFlightNotification`, `NotificationIntegrity` with 3-way write rebase and `Q1b` diff-delivery downgrade), while `TLC` finds safety counterexamples across write-only/streaming baselines (`git`, untested `mq`, `storm`, `claim`, `coagent`) and live-notice or crash-intent gaps in `occ`, `ctr`, and unlogged 2PC ([`formal/`](formal/README.md)). |
-| **CooperBench Replay** | `199` features (`652` pairs + `374` groups, `24,624` + `3,912` runs) | Lowest safe makespan (**`0.83 → 0.62×`** serial vs. `0.93 → 0.69×` CTR, `1.16 → 1.11×` OCC, `0.88×` worktree CoAgent with `2.2` idle turns); beats cold OCC until **`2.6–3.3`** repair calls/conflict. |
-| **AsynCodeBench Cross-File** | `40` disjoint contracts × `5` seeds (`200` runs/method) | **`0 / 103`** in-flight stale outputs (vs. `103 / 103` Git/MQ, `51 / 157` CoAgent, `5 / 137` STORM); `NOTE` view pinning flags **`97 / 97`** post-commit stale runs. |
+| **TLA+ / TLC** | [20 original configurations](results/formal_verification.csv) + [21 matched checks](results/section4/two_files.csv) | No counterexample for C1 in 6,663,469 states or C1+C2 with a covering test in 6,032,551. Without that test, TLC finds a **C2 counterexample** in 31,750 states: the agent ignores the diff. [Bounds and reproduction](formal/README.md). |
+| **Write skew and phantoms** | [200 scripted schedules](results/section4/interleavings.csv) | Git and MQ each admit 18 dangling references and miss nine new matches. OCC, CTR and `rtxn` reject all 27 unsafe edits and allow all 13 safe schedules. A block is not a completed repair. |
+| **CooperBench replay** | `652` pairs + `374` groups, eight methods, three seeds (`24,624` runs) | `rtxn` takes `0.83×` serial rounds at two features and `0.62×` at eight. STORM takes fewer rounds but publishes broken features in 42/3,078 runs vs. zero with `rtxn`. Git is faster on conflict-free pairs (`0.61` vs. `0.75` rounds relative to serial). |
+| **AsynCodeBench cross-file** | `40` disjoint contracts × `5` seeds (`200` runs/method) | **`0 / 103`** in-flight stale outputs (vs. `103 / 103` Git/MQ); `NOTE` view pinning flags **`97 / 97`** post-commit stale runs. |
 | **Crash & Forgery Tests** | `2,052` injected mid-publication crashes + `27` metadata attacks | **`0 / 3,404`** lost notifications with pre-CAS intents (`307 / 3,548` lost without); stops **`9 / 13`** forgery attacks (`7` blocked, `2` caught by tests; vs. `1 / 7` STORM, `2 / 7` Claim Plane). |
 | **Relational Substrate** | `1–64` processes, `0` & `10k` stored txns | **SQLite** and **PostgreSQL** preserve every invariant up to `64` processes (`≥22×` faster than locked JSON at `10k` txns; unlocked JSON / per-agent logs corrupt or drop state). |
 
-Per-model breakdowns, recorded SQLite row walkthrough, plots, and commands: **[`EXPERIMENTS.md`](EXPERIMENTS.md)**.
+Per-model breakdowns, recorded SQLite row walkthrough, plots, and commands: **[`EXPERIMENTS.md`](EXPERIMENTS.md)**. Historical CoAgent streaming and launch-order replays are not measurements of ROCC or MTPO in v2.
 
 ## Summary
 
@@ -149,7 +163,7 @@ Per-model breakdowns, recorded SQLite row walkthrough, plots, and commands: **[`
 
 ## Outlook
 
-Beyond single-host Git currency and 1-hop `NOTE` flags, our paper formalizes persistent outputs as **prose views** $V = (d, D, \Sigma, \tau)$—scaling `rtxn` across **multi-human developer teams, autonomous cloud agent fleets, and branched data tables**:
+The prototype follows registered file-level dependencies on one host. Moving from a warning on a file to deciding which claims need repair, who repairs them and how to coordinate across hosts remains open:
 
 <p align="center">
   <img src="docs/assets/rtxn-distributed-outlook.png" width="100%" alt="Future Horizon: Distributed multi-human and agent teams collaborating over cloud PostgreSQL control planes, causal prefix recertification, multi-hop prose views, and parallel merge gates">

@@ -210,9 +210,9 @@ class Session:
             txn = f"{self.agent}{n}"
             workspace = workspace or os.path.join(env.ws_root, txn)
             c.execute(
-                "INSERT INTO txn(id, agent, task, snapshot, state, workspace) "
-                "VALUES (?,?,?,?, 'ACTIVE', ?)",
-                (txn, self.agent, task, main, workspace),
+                "INSERT INTO txn(id, agent, task, snapshot, state, workspace, output_rule) "
+                "VALUES (?,?,?,?, 'ACTIVE', ?, ?)",
+                (txn, self.agent, task, main, workspace, self.coordinator.output_rule(task)),
             )
         if reuse:
             git(["checkout", "-q", "--detach", "--force", main], cwd=workspace)
@@ -229,29 +229,22 @@ class Session:
         own = self._own_blob(path)
         if own is not None:
             own_text = self.env.repo.get_blob(own)
+            proj = None
             if projection:
                 try:
                     proj = evaluate_projection(own_text, projection)
                 except ValueError as exc:
                     self._record(call, f"FAILED ({exc})")
                     raise
-                with self.env.store.tx() as c:
-                    step = _next_step(c, str(self.txn))
-                    c.execute(
-                        "UPDATE write_set SET obs_seq=?, obs_blob=? WHERE txn=? AND path=?",
-                        (step, own, self.txn, path),
-                    )
-                if proj is not None:
-                    self._record(call, f"own tentative slice, {_lines(proj.slice_text)} lines")
-                    return proj.slice_text
-                self._record(call, f"own tentative version, {_lines(own_text)} lines")
-                return own_text
             with self.env.store.tx() as c:
                 step = _next_step(c, str(self.txn))
                 c.execute(
-                    "UPDATE write_set SET obs_seq=?, obs_blob=? WHERE txn=? AND path=?",
+                    "UPDATE write_set SET obs_seq=?, obs_blob=?, was_read=1 WHERE txn=? AND path=?",
                     (step, own, self.txn, path),
                 )
+            if proj is not None:
+                self._record(call, f"own tentative slice, {_lines(proj.slice_text)} lines")
+                return proj.slice_text
             self._record(call, f"own tentative version, {_lines(own_text)} lines")
             return own_text
         if projection:
@@ -511,9 +504,14 @@ class Session:
         self.tool_calls += 1
         if self.txn is None:
             self._deny(call, "no open transaction")
-        if self._row()["state"] not in ("ACTIVE", "REPAIR"):  # finished: final, may be collected
+        row = self._row()
+        if row["state"] not in ("ACTIVE", "REPAIR"):  # finished: final, may be collected
             txn, self.txn = self.txn, None
             self._deny(call, f"{txn} is finished")
+        if row["output_rule"] and self.env.store.conn.execute(
+            "SELECT 1 FROM publication WHERE txn=? AND state='VALIDATED'", (self.txn,)
+        ).fetchone():
+            self._deny(call, "checked publication awaits recovery")
         problem = _path_problem(path, write) if path is not None else None
         if problem:
             self._deny(call, problem)

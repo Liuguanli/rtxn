@@ -25,13 +25,12 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, TypeVar
 
-from .coordinator import _LOCK_FILE as PUBLISH_LOCK_FILE
-from .deps import reconcile_directory_reads
-from .env import file_lock, open_environment
+from .deps import DependencyTracker, reconcile_directory_reads
+from .env import PUBLISH_LOCK_FILE, file_lock, open_environment
 from .gateway import _file_delta
 from .gc import TABLES as GC_TABLES
 from .gc import collect as collect_env
-from .gitstore import NULL_OID, Repo, git
+from .gitstore import MAIN_REF, NULL_OID, Repo, git
 from .hooks import (
     CONTEXT_EVENTS,
     PRODUCTS,
@@ -43,7 +42,7 @@ from .hooks import (
     parse_event,
     read_stdin_utf8,
 )
-from .notes import NOTE_PATHS, NOTE_PREFIX
+from .notes import NOTE_PATHS, NOTE_PREFIX, indirect_notes, indirect_warning
 from .projections import evaluate_projection
 from .store import BaseStore, is_postgres, open_store
 from .substrate import (
@@ -231,11 +230,12 @@ def _scan_workspace(ws: str, substrate: WorkspaceSubstrate | None = None) -> dic
     return active.scan() if active is not None else {}
 
 
-def _saw(conn: Any, txn_id: str, path: str, blob: str) -> None:
+def _saw(conn: Any, txn_id: str, path: str, blob: str, *, is_input: bool = True) -> None:
     conn.execute(
-        "INSERT INTO read_set(txn, path, blob) VALUES (?,?,?) "
-        "ON CONFLICT(txn, path) DO UPDATE SET blob=excluded.blob",
-        (txn_id, path, blob),
+        "INSERT INTO read_set(txn, path, blob, is_input) VALUES (?,?,?,?) "
+        "ON CONFLICT(txn, path) DO UPDATE SET blob=excluded.blob, "
+        "is_input=CASE WHEN read_set.is_input=1 THEN 1 ELSE excluded.is_input END",
+        (txn_id, path, blob, int(is_input)),
     )
 
 
@@ -269,11 +269,11 @@ def _sync_note_holder(
         (holder, note_path, head_oid, ws),
     )
     rows = conn.execute(
-        "SELECT path, blob FROM read_set WHERE txn=? AND path != ?",
+        "SELECT path, blob, is_input FROM read_set WHERE txn=? AND path != ?",
         (writer_txn, note_path),
     ).fetchall()
     for row in rows:
-        _saw(conn, holder, str(row["path"]), str(row["blob"]))
+        _saw(conn, holder, str(row["path"]), str(row["blob"]), is_input=bool(row["is_input"]))
         conn.execute(
             "DELETE FROM notification WHERE txn=? AND kind='file' AND target=?",
             (holder, str(row["path"])),
@@ -455,7 +455,9 @@ def _stale_note_messages(
     warned = set(hook_state.get("warned_notes", []))
     hook_state["warned_notes"] = [r["id"] for r in rows]
     out: list[str] = []
+    causes: dict[str, int] = {}
     for r in rows:
+        causes[r["task"]] = r["id"]
         if r["id"] in warned:
             continue
         note_name = str(r["task"])
@@ -467,6 +469,16 @@ def _stale_note_messages(
             f"[rtxn] Stale note warning: {note_name} depends on {target}, which changed "
             f"({headline}). Re-verify {target} before trusting {note_name}:\n{diff}".rstrip()
         )
+    previous = hook_state.get("indirect_notes", {})
+    indirect = {}
+    for path, parent in indirect_notes(
+        store.conn, causes, substrate.workspace if substrate else "-"
+    ):
+        causes[path] = causes[parent]
+        indirect[path] = [parent, causes[parent]]
+        if previous.get(path) != indirect[path]:
+            out.append(indirect_warning(path, parent))
+    hook_state["indirect_notes"] = indirect
     return out
 
 
@@ -544,7 +556,7 @@ def _sync_workspace_delta(
                             "VALUES (?,?,?,?)",
                             (actor_txn, path, old, new),
                         )
-                    _saw(conn, actor_txn, path, new)
+                    _saw(conn, actor_txn, path, new, is_input=False)
                     if path in NOTE_SET:
                         _sync_note_holder(conn, actor_txn, path, new, head, ws)
                 elif path in NOTE_SET and new == NULL_OID:
@@ -633,6 +645,7 @@ def _hook_activate(
         return {}
     if event == "start" or resumed:
         hook_state.pop("warned_notes", None)
+        hook_state.pop("indirect_notes", None)
     deltas = _deliver_notifications(store, substrate, repo, txn_id, current)
     parts: list[str] = []
     if resumed or str(payload.get("source") or "") == "resume":
@@ -1206,6 +1219,28 @@ def _undelivered_by_txn(conn: Any) -> dict[str, int]:
     }
 
 
+def _note_status(
+    conn: Any, reads: Mapping[str, list[str]], pending: Mapping[str, int], repo: Repo | None
+) -> list[dict[str, Any]]:
+    rows = conn.execute("SELECT id, task, workspace FROM txn WHERE state='NOTE' ORDER BY id")
+    holders = [(tid, task if ws else tid.removeprefix(NOTE_PREFIX), ws) for tid, task, ws in rows]
+    if repo and holders:
+        # A historical pin can be stale at registration without a publication notice.
+        head = repo.resolve(MAIN_REF)
+        tracker = DependencyTracker(repo)
+        direct_ids = {tid for tid, _, _ in holders if tracker.stale(conn, tid, head)}
+    else:
+        direct_ids = set(pending)
+    stale: dict[str, set[str]] = {}
+    for ws in {workspace for _, _, workspace in holders}:
+        direct = {path for tid, path, owner in holders if owner in (ws, "-") and tid in direct_ids}
+        stale[ws] = direct | {path for path, _ in indirect_notes(conn, direct, ws)}
+    return [
+        {"id": tid, "path": path, "deps": len(reads.get(tid, [])), "stale": path in stale[ws]}
+        for tid, path, ws in holders
+    ]
+
+
 def _reclaimable_count(conn: Any, states: Sequence[str]) -> int:
     marks = ",".join("?" * len(states))
     sub = f"SELECT id FROM txn WHERE state IN ({marks})"
@@ -1235,8 +1270,11 @@ def _reclaimable_count(conn: Any, states: Sequence[str]) -> int:
 
 
 def inspect_status(target: TargetEnv) -> dict[str, Any]:
-    with file_lock(_lock_path(target)), open_store(target.db_url) as store:
-        conn = store.conn
+    with (
+        file_lock(_lock_path(target)),
+        open_store(target.db_url) as store,
+        store.read_tx() as conn,
+    ):
         table_counts = {
             tbl: int(conn.execute(f"SELECT COUNT(*) FROM {_quote_table(tbl)}").fetchone()[0])
             for tbl in ALL_TABLES
@@ -1257,7 +1295,7 @@ def inspect_status(target: TargetEnv) -> dict[str, Any]:
 
         live_marks = ",".join("?" * len(LIVE_STATES))
         sess_rows = conn.execute(
-            f"SELECT id, agent, task, state, snapshot, refreshed FROM txn "
+            f"SELECT id, agent, task, state, snapshot, refreshed, output_rule FROM txn "
             f"WHERE state IN ({live_marks}) ORDER BY id",
             LIVE_STATES,
         ).fetchall()
@@ -1274,7 +1312,7 @@ def inspect_status(target: TargetEnv) -> dict[str, Any]:
                     "state": str(r["state"]),
                     "snapshot": str(r["snapshot"])[:12],
                     "refreshed": ref_cnt,
-                    "tier": "C1" if ref_cnt == 0 else "C2",
+                    "tier": "CHECKED" if r["output_rule"] else ("C1" if ref_cnt == 0 else "C2"),
                     "reads": len(rds),
                     "writes": len(wrs),
                     "pending_notifications": undeliv_map.get(tid, 0),
@@ -1282,17 +1320,8 @@ def inspect_status(target: TargetEnv) -> dict[str, Any]:
                 }
             )
 
-        notes = [
-            {
-                "id": str(r["id"]),
-                "path": str(r["task"]),
-                "deps": len(reads_map.get(str(r["id"]), [])),
-                "stale": undeliv_map.get(str(r["id"]), 0) > 0,
-            }
-            for r in conn.execute(
-                "SELECT id, task FROM txn WHERE state='NOTE' ORDER BY id"
-            ).fetchall()
-        ]
+        protected = Repo(target.git_dir) if target.is_full_env and target.git_dir else None
+        notes = _note_status(conn, reads_map, undeliv_map, protected)
 
         active_cnt = by_state.get("ACTIVE", 0) + by_state.get("REPAIR", 0)
         paused_cnt = by_state.get("PAUSED", 0)
