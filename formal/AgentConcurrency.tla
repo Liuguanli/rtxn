@@ -1,6 +1,7 @@
 -------------------------- MODULE AgentConcurrency --------------------------
 (***************************************************************************)
-(* Unified TLA+ model comparing every Table 1 concurrency-control method:  *)
+(* Unified TLA+ model of file access and publication:                     *)
+(*   - "files":         Plain shared files; writes visible immediately    *)
 (*   - "git":           Git worktrees + 3-way merge                        *)
 (*   - "mq":            Merge queue (serialized rebase + task merge)       *)
 (*   - "storm":         Shared workspace + write-only check, no gate       *)
@@ -30,10 +31,10 @@ CONSTANTS
     AllowUncooperativeC2    \* BOOLEAN: model gateway.py refresh() when agent ignores diff (R5b)
 
 AllModes == {
-    "git", "mq", "storm", "claim", "coagent", "coagent_wt",
+    "files", "git", "mq", "storm", "claim", "coagent", "coagent_wt",
     "occ", "ctr", "rtxn_nointent", "rtxn"
 }
-SharedModes == {"storm", "coagent"}
+SharedModes == {"files", "storm", "coagent"}
 ReadTrackedModes == {"storm", "coagent", "coagent_wt", "occ", "ctr", "rtxn_nointent", "rtxn"}
 TwoPCModes == {"occ", "ctr", "rtxn_nointent", "rtxn"}
 TestGatedModes == {"mq", "occ", "ctr", "rtxn_nointent", "rtxn"}
@@ -57,7 +58,7 @@ IntentPhases == {"NONE", "PREPARED", "CAS_DONE"}
 
 VARIABLES
     mainSnap,               \* [Files -> Versions]: committed versions on main
-    sharedSnap,             \* [Files -> SharedVersions]: shared workspace ("storm"/"coagent")
+    sharedSnap,             \* [Files -> SharedVersions]: shared workspace
     commitSeq,              \* 0..MaxCommits: number of commits on main
     snapHistory,            \* Seq([Files -> Versions]): committed snapshots S_0, S_1, ...
     state,                  \* [Agents -> AgentStates]
@@ -131,7 +132,7 @@ GateAdmits(a) ==
     /\ PassesTestGate(a)
     /\ CASE Mode \in {"git", "mq", "claim"} ->
                WriteBasesMatchMain(a)
-         [] Mode \in {"storm", "coagent"} ->
+         [] Mode \in SharedModes ->
                TRUE
          [] Mode = "coagent_wt" ->
                /\ CoAgentReadsMatchOrder(a)
@@ -394,9 +395,9 @@ AbortRestart(a) ==
 -----------------------------------------------------------------------------
 (* Publication actions across Baseline and Proposed modes *)
 
-\* Direct/non-2PC publication for "git", "mq", "claim", "storm", "coagent", "coagent_wt"
+\* For plain files, this marks task completion. Writes are already visible.
 BaselineCommit(a) ==
-    /\ Mode \in {"git", "mq", "claim", "storm", "coagent", "coagent_wt"}
+    /\ Mode \in (SharedModes \cup {"git", "mq", "claim", "coagent_wt"})
     /\ commitSeq < MaxCommits
     /\ state[a] \in {"ACTIVE", "VALIDATED"}
     /\ HasWrites(a)

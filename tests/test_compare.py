@@ -16,8 +16,10 @@ _SPEC.loader.exec_module(compare_results)
 class CompareResultsTest(unittest.TestCase):
     def test_committed_results_match_themselves(self) -> None:
         results = os.path.join(ROOT, "results")
-        _, problems = compare_results.report(results, results)
-        self.assertEqual(problems, [])
+        for directory in (results, os.path.join(results, "section4")):
+            with self.subTest(directory=directory):
+                _, problems = compare_results.report(directory, directory)
+                self.assertEqual(problems, [])
 
     def test_repeated_key_fails(self) -> None:
         with tempfile.TemporaryDirectory() as expected, \

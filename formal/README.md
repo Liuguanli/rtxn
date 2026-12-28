@@ -5,7 +5,12 @@ and `TLC` model-checking suite ([`check.py`](check.py)) answering one bounded qu
 
 > **Does `rtxn`'s concurrency-control protocol prevent concurrent agents from committing modifications derived from inconsistent or outdated file views?**
 
-## 1. Unified Models (`Table 1` Coverage)
+## 1. Unified models
+
+The original 20 configurations model the default file-version protocol, not
+`CheckedOutput` or transitive note inspection. `coagent` and `coagent_wt`
+are historical streaming and launch-order abstractions. They are not the
+[CoAgent v2 ROCC and MTPO comparison](../bench/README.md#paired-consistency-benchmark).
 
 | Mode | Config(s) | Concurrency Control Mechanism |
 |---|---|---|
@@ -25,7 +30,7 @@ and `TLC` model-checking suite ([`check.py`](check.py)) answering one bounded qu
 1. **`SnapshotConsistency`**: Every file read within an agent's active view comes from a single committed logical snapshot on `main` (`S_k`), preventing dirty reads and torn multi-file views.
 2. **`CommitConsistency`**: No agent can commit modifications when any read dependency (`trueDeps`) or write base (`writeBase`) of its staged edits disagrees with `main` at the commit point.
 3. **`ConflictDetection`**: Whenever a settled commit on `main` invalidates a file in another active agent's read dependencies, the protocol recognizes the stale dependency and blocks publication.
-4. **`InFlightNotification`**: Every pre-existing active reader whose already-recorded read is invalidated by a settled commit receives a queued live invalidation notice in-flight (prior to attempting commit).
+4. **`InFlightNotification`**: A settled commit queues a notice for affected active readers on record at intent preparation (at commit in single-step models). This excludes reads first recorded between intent preparation and ref CAS.
 5. **`NotificationIntegrity`**: Across two-phase intent preparation, `RefCAS`, and mid-publish coordinator crashes (`CoordinatorCrash` / `CoordinatorRecover`), zero owed invalidation notifications are lost.
 
 ## 3. Interleavings Explored Exhaustively by `TLC`
@@ -42,7 +47,7 @@ and `TLC` model-checking suite ([`check.py`](check.py)) answering one bounded qu
 This `TLA+` specification models **file-version lineage and read-dependency consistency**—not LLM reasoning or the semantic correctness of agent-generated prose/code:
 
 - When an agent refreshes to a new snapshot, re-reads every invalidated file, and rewrites its staged edit (`RepairWrite`), `AgentConcurrency.tla` treats the updated dependency stamp as consistent.
-- If an agent refreshes its file view (`C2`) yet emits text still influenced by un-erased model context without re-reading or without a failing gate test, version metadata alone cannot inspect natural-language semantics (evaluated empirically via live LLM benchmarks in [`EXPERIMENTS.md`](../EXPERIMENTS.md) and formalized as prefix recertification in Vision §5.1).
+- `ScopeBoundaryC2IgnoreDiff.cfg` produces a counterexample: the recorded version advances, but the edit still depends on the previous version. The covering-test configuration makes a separate assumption about the application check. Neither result proves that refreshing metadata revises an agent's reasoning.
 
 ## 5. Reproducing the `TLC` Results
 
@@ -55,6 +60,28 @@ make verify
 ```
 
 Sanitized `TLC` stdout and counterexample state traces for all 20 configurations are committed in [`formal/traces/`](traces/).
+
+### Additional matched checks (Vision paper, Table 4)
+
+[`TwoFiles.tla`](TwoFiles.tla) restricts each of two agents to writing one
+file and reading the other, with at most two commits. `files` exposes writes
+immediately and treats task completion as commit. Both agents cooperate with
+repair. No covering test or crash is enabled. The 21 `Pair*.cfg` files vary
+only the method and the invariant. They run **separately** from `make verify`.
+With Java 17 and the same v1.7.4 jar, for example:
+
+```bash
+cd formal
+java -XX:+UseParallelGC -cp ../build/tla/tla2tools-v1.7.4.jar tlc2.TLC \
+  -fp 1 -seed 1 -checkpoint 0 -workers 1 -config PairFilesSnapshot.cfg TwoFiles.tla
+```
+
+Substitute each `Pair*.cfg`. Compare the verdict, invariant, state count and
+depth with [`two_files.csv`](../results/section4/two_files.csv). A counterexample
+requires a named invariant violation, not just a nonzero exit. A pass means
+no counterexample within those bounds.
+
+### Original 20 configurations
 
 | Config | Mode | Agents / Files / MaxCommits | Crash Injection | Distinct States (`TLC`) | Search Depth | Result |
 |---|---|:---:|:---:|---:|---:|---|
