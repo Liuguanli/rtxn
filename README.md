@@ -27,8 +27,8 @@
 <table>
   <tr>
     <td width="33%" valign="top">
-      <b>⚡ Zero-Abort Live Diff Repair</b><br>
-      <sub>Records external Git reads non-blockingly in <b>11–14 ms</b> and joins changed paths in <b>76 ms across 10,000 active txns</b> (sparing <b>93%</b> of broadcasts)—achieving the lowest safe makespan (<b>0.83 → 0.62×</b> serial) across 199 CooperBench features with <b>0 wasted or idle turns</b>.</sub>
+      <b>⚡ Repair without restarting</b><br>
+      <sub>All <b>36 matched Copilot paper revisions</b> pass the same checks. Median editor token use is <b>18.7–30.3% lower</b> with rtxn than with MQ, OCC or commit-time repair, including restarts.</sub>
     </td>
     <td width="33%" valign="top">
       <b>🛡️ Split-State 2PC & C1/C2 Gate</b><br>
@@ -45,7 +45,7 @@
 
 Parallel AI sessions and persistent repository notes (`AGENTS.md`, `CLAUDE.md`) routinely act on context derived from files that change meanwhile: two disjoint edits merge cleanly in Git yet contradict each other, and an earlier note steers future sessions with an outdated benchmark claim. Rather than forcing external repositories into a DBMS or trusting ad-hoc harness files, **`rtxn` bolts a decoupled transactional and view control plane onto uncooperative Git files and stateful agents** (*Agent Inconsistency Is a Transaction and View Problem [Vision]*):
 
-| Method | Shared State | Isolates Writes | Catches Stale Reads | Pushes Live Diffs | Keeps Unaffected Work | Gates Publication |
+| Method | Shared State | Isolates Writes | Catches Stale Reads | Notifies Active Readers | Keeps Unaffected Work | Gates Publication |
 |---|---|:---:|:---:|:---:|:---:|:---:|
 | Git worktrees | Files | ✓ | ✗ | ✗ | ✗ | ✗ |
 | Merge queue | Files | ✓ | ✗ | ✗ | ✗ | ✓ |
@@ -155,6 +155,38 @@ include the producer and differ from active editor time.
 | **Relational Substrate** | `1–64` processes, `0` & `10k` stored txns | **SQLite** and **PostgreSQL** preserve every invariant up to `64` processes (`≥22×` faster than locked JSON at `10k` txns; unlocked JSON / per-agent logs corrupt or drop state). |
 
 Per-model breakdowns, recorded SQLite row walkthrough, plots, and commands: **[`EXPERIMENTS.md`](EXPERIMENTS.md)**. Historical CoAgent streaming and launch-order replays are not measurements of ROCC or MTPO in v2.
+
+### 3. Paired consistency checks
+
+[Frozen comparison](results/section4/consistency_v1.csv) and [separate supplement](results/section4/lifecycle_v1.csv), measured at `091c1f0`. These checks measure different properties. There is no combined score or live inference comparison against these three systems.
+
+| What is checked | `rtxn` | Comparison and scope |
+|---|---|---|
+| Fresh result at reader commit | 20/20 | ROCC and MTPO each 20/20. These are local **CoAgent v2 protocol models**, not upstream executions. Two tasks, disjoint writes, cooperative repair. |
+| Late writes on MemTX S2 | Blocks 10/10 stale writes. Accepts **4/5** legitimate updates by default. | The **MemTX scripted runner** blocks 10/10 and accepts 5/5. A changed status makes default `rtxn` ask for repair on an independent reassignment. |
+| Same S2 schedules, explicit requests | Accepts **5/5** legitimate updates and still blocks 10/10 stale writes. | This arm also binds literals from the initial task instructions, not the staged output. No literal means ordinary validation. Arbitrary edits do not get this exemption. |
+| Stale signals after replacing a root | **3/3** downstream views, up from 1/3 at `3c294a4`. | The **DUNE solver** flags 3/3. MemTX hides 0/3 on replacement alone and 3/3 with explicit revocation. All preserve 3/3 on an unrelated update. These are nodes of one chain, not independent trials or QA scores. |
+
+### 4. Repeated updates and concurrent writers
+
+Two matched, scripted **128-update** runs compare the default gate and a
+trusted recomputation of one speedup file. Each policy sees the same input
+sequence. A block means a prevented commit, not an automatic repair.
+
+| Outcome | Default | Recompute |
+|---|---:|---:|
+| Equivalent ratios accepted without repair | 0/64 | 64/64 |
+| Obsolete drafts blocked before refresh | 32/32 | 32/32 |
+| Obsolete drafts blocked after the editor ignores a refresh diff | 0/32 | 32/32 |
+| Exact stale-view set, including reversions and an unrelated control | 128/128 | 128/128 |
+| Recovery after an injected stop between Git CAS and metadata finalization | 18/18 | 18/18 |
+
+In a [separate process audit](results/section4/rtxn_scale.csv), 2, 4 and 8
+writers run for 10 seconds each across three seeds. All **328 acknowledged
+edits** appear exactly once with no torn lines. Contention still costs work:
+the coordinator returns `RETRY_LATER` **183 times**, and mean in-window
+throughput drops from 4.1 to 2.5 edits/s between two and eight writers.
+These are finite runs, not an uptime guarantee.
 
 ## Summary
 

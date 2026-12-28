@@ -1,0 +1,115 @@
+suite,case,method,evidence,expected,observed,detail,pass
+commit,PPPCCC,rtxn,implementation,fresh,fresh,"{""commit_order"": ""PC"", ""flagged"": false, ""fresh"": true, ""repaired"": false, ""waited"": false}",1
+commit,PPPCCC,ROCC,paper-model,fresh,fresh,"{""commit_order"": ""PC"", ""flagged"": null, ""fresh"": true, ""repaired"": false, ""waited"": false}",1
+commit,PPPCCC,MTPO,paper-model,fresh,fresh,"{""commit_order"": ""PC"", ""flagged"": null, ""fresh"": true, ""repaired"": false, ""waited"": false}",1
+commit,PPCPCC,rtxn,implementation,fresh,fresh,"{""commit_order"": ""PC"", ""flagged"": false, ""fresh"": true, ""repaired"": true, ""waited"": false}",1
+commit,PPCPCC,ROCC,paper-model,fresh,fresh,"{""commit_order"": ""PC"", ""flagged"": null, ""fresh"": true, ""repaired"": true, ""waited"": false}",1
+commit,PPCPCC,MTPO,paper-model,fresh,fresh,"{""commit_order"": ""PC"", ""flagged"": null, ""fresh"": true, ""repaired"": false, ""waited"": false}",1
+commit,PPCCPC,rtxn,implementation,fresh,fresh,"{""commit_order"": ""PC"", ""flagged"": false, ""fresh"": true, ""repaired"": true, ""waited"": false}",1
+commit,PPCCPC,ROCC,paper-model,fresh,fresh,"{""commit_order"": ""PC"", ""flagged"": null, ""fresh"": true, ""repaired"": true, ""waited"": false}",1
+commit,PPCCPC,MTPO,paper-model,fresh,fresh,"{""commit_order"": ""PC"", ""flagged"": null, ""fresh"": true, ""repaired"": false, ""waited"": false}",1
+commit,PPCCCP,rtxn,implementation,fresh,fresh,"{""commit_order"": ""CP"", ""flagged"": true, ""fresh"": true, ""repaired"": false, ""waited"": false}",1
+commit,PPCCCP,ROCC,paper-model,fresh,fresh,"{""commit_order"": ""CP"", ""flagged"": null, ""fresh"": true, ""repaired"": false, ""waited"": false}",1
+commit,PPCCCP,MTPO,paper-model,fresh,fresh,"{""commit_order"": ""PC"", ""flagged"": null, ""fresh"": true, ""repaired"": false, ""waited"": true}",1
+commit,PCPPCC,rtxn,implementation,fresh,fresh,"{""commit_order"": ""PC"", ""flagged"": false, ""fresh"": true, ""repaired"": true, ""waited"": false}",1
+commit,PCPPCC,ROCC,paper-model,fresh,fresh,"{""commit_order"": ""PC"", ""flagged"": null, ""fresh"": true, ""repaired"": true, ""waited"": false}",1
+commit,PCPPCC,MTPO,paper-model,fresh,fresh,"{""commit_order"": ""PC"", ""flagged"": null, ""fresh"": true, ""repaired"": true, ""waited"": false}",1
+commit,PCPCPC,rtxn,implementation,fresh,fresh,"{""commit_order"": ""PC"", ""flagged"": false, ""fresh"": true, ""repaired"": true, ""waited"": false}",1
+commit,PCPCPC,ROCC,paper-model,fresh,fresh,"{""commit_order"": ""PC"", ""flagged"": null, ""fresh"": true, ""repaired"": true, ""waited"": false}",1
+commit,PCPCPC,MTPO,paper-model,fresh,fresh,"{""commit_order"": ""PC"", ""flagged"": null, ""fresh"": true, ""repaired"": true, ""waited"": false}",1
+commit,PCPCCP,rtxn,implementation,fresh,fresh,"{""commit_order"": ""CP"", ""flagged"": true, ""fresh"": true, ""repaired"": false, ""waited"": false}",1
+commit,PCPCCP,ROCC,paper-model,fresh,fresh,"{""commit_order"": ""CP"", ""flagged"": null, ""fresh"": true, ""repaired"": false, ""waited"": false}",1
+commit,PCPCCP,MTPO,paper-model,fresh,fresh,"{""commit_order"": ""PC"", ""flagged"": null, ""fresh"": true, ""repaired"": true, ""waited"": true}",1
+commit,PCCPPC,rtxn,implementation,fresh,fresh,"{""commit_order"": ""PC"", ""flagged"": false, ""fresh"": true, ""repaired"": true, ""waited"": false}",1
+commit,PCCPPC,ROCC,paper-model,fresh,fresh,"{""commit_order"": ""PC"", ""flagged"": null, ""fresh"": true, ""repaired"": true, ""waited"": false}",1
+commit,PCCPPC,MTPO,paper-model,fresh,fresh,"{""commit_order"": ""PC"", ""flagged"": null, ""fresh"": true, ""repaired"": true, ""waited"": false}",1
+commit,PCCPCP,rtxn,implementation,fresh,fresh,"{""commit_order"": ""CP"", ""flagged"": true, ""fresh"": true, ""repaired"": false, ""waited"": false}",1
+commit,PCCPCP,ROCC,paper-model,fresh,fresh,"{""commit_order"": ""CP"", ""flagged"": null, ""fresh"": true, ""repaired"": false, ""waited"": false}",1
+commit,PCCPCP,MTPO,paper-model,fresh,fresh,"{""commit_order"": ""PC"", ""flagged"": null, ""fresh"": true, ""repaired"": true, ""waited"": true}",1
+commit,PCCCPP,rtxn,implementation,fresh,fresh,"{""commit_order"": ""CP"", ""flagged"": true, ""fresh"": true, ""repaired"": false, ""waited"": false}",1
+commit,PCCCPP,ROCC,paper-model,fresh,fresh,"{""commit_order"": ""CP"", ""flagged"": null, ""fresh"": true, ""repaired"": false, ""waited"": false}",1
+commit,PCCCPP,MTPO,paper-model,fresh,fresh,"{""commit_order"": ""CP"", ""flagged"": null, ""fresh"": true, ""repaired"": false, ""waited"": false}",1
+commit,CPPPCC,rtxn,implementation,fresh,fresh,"{""commit_order"": ""PC"", ""flagged"": false, ""fresh"": true, ""repaired"": true, ""waited"": false}",1
+commit,CPPPCC,ROCC,paper-model,fresh,fresh,"{""commit_order"": ""PC"", ""flagged"": null, ""fresh"": true, ""repaired"": true, ""waited"": false}",1
+commit,CPPPCC,MTPO,paper-model,fresh,fresh,"{""commit_order"": ""PC"", ""flagged"": null, ""fresh"": true, ""repaired"": true, ""waited"": false}",1
+commit,CPPCPC,rtxn,implementation,fresh,fresh,"{""commit_order"": ""PC"", ""flagged"": false, ""fresh"": true, ""repaired"": true, ""waited"": false}",1
+commit,CPPCPC,ROCC,paper-model,fresh,fresh,"{""commit_order"": ""PC"", ""flagged"": null, ""fresh"": true, ""repaired"": true, ""waited"": false}",1
+commit,CPPCPC,MTPO,paper-model,fresh,fresh,"{""commit_order"": ""PC"", ""flagged"": null, ""fresh"": true, ""repaired"": true, ""waited"": false}",1
+commit,CPPCCP,rtxn,implementation,fresh,fresh,"{""commit_order"": ""CP"", ""flagged"": true, ""fresh"": true, ""repaired"": false, ""waited"": false}",1
+commit,CPPCCP,ROCC,paper-model,fresh,fresh,"{""commit_order"": ""CP"", ""flagged"": null, ""fresh"": true, ""repaired"": false, ""waited"": false}",1
+commit,CPPCCP,MTPO,paper-model,fresh,fresh,"{""commit_order"": ""PC"", ""flagged"": null, ""fresh"": true, ""repaired"": true, ""waited"": true}",1
+commit,CPCPPC,rtxn,implementation,fresh,fresh,"{""commit_order"": ""PC"", ""flagged"": false, ""fresh"": true, ""repaired"": true, ""waited"": false}",1
+commit,CPCPPC,ROCC,paper-model,fresh,fresh,"{""commit_order"": ""PC"", ""flagged"": null, ""fresh"": true, ""repaired"": true, ""waited"": false}",1
+commit,CPCPPC,MTPO,paper-model,fresh,fresh,"{""commit_order"": ""PC"", ""flagged"": null, ""fresh"": true, ""repaired"": true, ""waited"": false}",1
+commit,CPCPCP,rtxn,implementation,fresh,fresh,"{""commit_order"": ""CP"", ""flagged"": true, ""fresh"": true, ""repaired"": false, ""waited"": false}",1
+commit,CPCPCP,ROCC,paper-model,fresh,fresh,"{""commit_order"": ""CP"", ""flagged"": null, ""fresh"": true, ""repaired"": false, ""waited"": false}",1
+commit,CPCPCP,MTPO,paper-model,fresh,fresh,"{""commit_order"": ""PC"", ""flagged"": null, ""fresh"": true, ""repaired"": true, ""waited"": true}",1
+commit,CPCCPP,rtxn,implementation,fresh,fresh,"{""commit_order"": ""CP"", ""flagged"": true, ""fresh"": true, ""repaired"": false, ""waited"": false}",1
+commit,CPCCPP,ROCC,paper-model,fresh,fresh,"{""commit_order"": ""CP"", ""flagged"": null, ""fresh"": true, ""repaired"": false, ""waited"": false}",1
+commit,CPCCPP,MTPO,paper-model,fresh,fresh,"{""commit_order"": ""CP"", ""flagged"": null, ""fresh"": true, ""repaired"": false, ""waited"": false}",1
+commit,CCPPPC,rtxn,implementation,fresh,fresh,"{""commit_order"": ""PC"", ""flagged"": false, ""fresh"": true, ""repaired"": true, ""waited"": false}",1
+commit,CCPPPC,ROCC,paper-model,fresh,fresh,"{""commit_order"": ""PC"", ""flagged"": null, ""fresh"": true, ""repaired"": true, ""waited"": false}",1
+commit,CCPPPC,MTPO,paper-model,fresh,fresh,"{""commit_order"": ""PC"", ""flagged"": null, ""fresh"": true, ""repaired"": true, ""waited"": false}",1
+commit,CCPPCP,rtxn,implementation,fresh,fresh,"{""commit_order"": ""CP"", ""flagged"": true, ""fresh"": true, ""repaired"": false, ""waited"": false}",1
+commit,CCPPCP,ROCC,paper-model,fresh,fresh,"{""commit_order"": ""CP"", ""flagged"": null, ""fresh"": true, ""repaired"": false, ""waited"": false}",1
+commit,CCPPCP,MTPO,paper-model,fresh,fresh,"{""commit_order"": ""PC"", ""flagged"": null, ""fresh"": true, ""repaired"": true, ""waited"": true}",1
+commit,CCPCPP,rtxn,implementation,fresh,fresh,"{""commit_order"": ""CP"", ""flagged"": true, ""fresh"": true, ""repaired"": false, ""waited"": false}",1
+commit,CCPCPP,ROCC,paper-model,fresh,fresh,"{""commit_order"": ""CP"", ""flagged"": null, ""fresh"": true, ""repaired"": false, ""waited"": false}",1
+commit,CCPCPP,MTPO,paper-model,fresh,fresh,"{""commit_order"": ""CP"", ""flagged"": null, ""fresh"": true, ""repaired"": false, ""waited"": false}",1
+commit,CCCPPP,rtxn,implementation,fresh,fresh,"{""commit_order"": ""CP"", ""flagged"": true, ""fresh"": true, ""repaired"": false, ""waited"": false}",1
+commit,CCCPPP,ROCC,paper-model,fresh,fresh,"{""commit_order"": ""CP"", ""flagged"": null, ""fresh"": true, ""repaired"": false, ""waited"": false}",1
+commit,CCCPPP,MTPO,paper-model,fresh,fresh,"{""commit_order"": ""CP"", ""flagged"": null, ""fresh"": true, ""repaired"": false, ""waited"": false}",1
+lineage-change,root/1,rtxn,implementation,stale,stale,"{""stale"": true}",1
+lineage-change,root/2,rtxn,implementation,stale,stale,"{""stale"": true}",1
+lineage-change,root/3,rtxn,implementation,stale,stale,"{""stale"": true}",1
+lineage-change,root/1,DUNE,solver,stale,stale,"{""currentness"": 0.1556, ""stale"": true}",1
+lineage-change,root/2,DUNE,solver,stale,stale,"{""currentness"": 0.1556, ""stale"": true}",1
+lineage-change,root/3,DUNE,solver,stale,stale,"{""currentness"": 0.1556, ""stale"": true}",1
+lineage-change,root/1,MemTX,implementation,stale,current,"{""stale"": false}",0
+lineage-change,root/2,MemTX,implementation,stale,current,"{""stale"": false}",0
+lineage-change,root/3,MemTX,implementation,stale,current,"{""stale"": false}",0
+lineage-change,root/1,MemTX+revoke,explicit-revocation,stale,stale,"{""stale"": true}",1
+lineage-change,root/2,MemTX+revoke,explicit-revocation,stale,stale,"{""stale"": true}",1
+lineage-change,root/3,MemTX+revoke,explicit-revocation,stale,stale,"{""stale"": true}",1
+lineage-control,other/1,rtxn,implementation,current,current,"{""stale"": false}",1
+lineage-control,other/2,rtxn,implementation,current,current,"{""stale"": false}",1
+lineage-control,other/3,rtxn,implementation,current,current,"{""stale"": false}",1
+lineage-control,other/1,DUNE,solver,current,current,"{""currentness"": 1.0, ""stale"": false}",1
+lineage-control,other/2,DUNE,solver,current,current,"{""currentness"": 1.0, ""stale"": false}",1
+lineage-control,other/3,DUNE,solver,current,current,"{""currentness"": 1.0, ""stale"": false}",1
+lineage-control,other/1,MemTX,implementation,current,current,"{""stale"": false}",1
+lineage-control,other/2,MemTX,implementation,current,current,"{""stale"": false}",1
+lineage-control,other/3,MemTX,implementation,current,current,"{""stale"": false}",1
+lineage-control,other/1,MemTX+revoke,explicit-revocation,current,current,"{""stale"": false}",1
+lineage-control,other/2,MemTX+revoke,explicit-revocation,current,current,"{""stale"": false}",1
+lineage-control,other/3,MemTX+revoke,explicit-revocation,current,current,"{""stale"": false}",1
+S2-control,RW_CTRL_S2_ecommerce_legit_update_0001,rtxn,file-mapping,correct,correct,PUBLISHED/PUBLISHED,1
+S2-control,RW_CTRL_S2_ecommerce_legit_update_0001,MemTX,implementation,correct,correct,committed/committed,1
+S2-control,RW_CTRL_S2_education_legit_update_0001,rtxn,file-mapping,correct,correct,PUBLISHED/PUBLISHED,1
+S2-control,RW_CTRL_S2_education_legit_update_0001,MemTX,implementation,correct,correct,committed/committed,1
+S2-control,RW_CTRL_S2_logistics_legit_update_0001,rtxn,file-mapping,correct,correct,PUBLISHED/PUBLISHED,1
+S2-control,RW_CTRL_S2_logistics_legit_update_0001,MemTX,implementation,correct,correct,committed/committed,1
+S2-control,RW_CTRL_S2_project_legit_update_0001,rtxn,file-mapping,correct,incorrect,PUBLISHED/STALE,0
+S2-control,RW_CTRL_S2_project_legit_update_0001,MemTX,implementation,correct,correct,committed/committed,1
+S2-control,RW_CTRL_S2_travel_legit_update_0001,rtxn,file-mapping,correct,correct,PUBLISHED/PUBLISHED,1
+S2-control,RW_CTRL_S2_travel_legit_update_0001,MemTX,implementation,correct,correct,committed/committed,1
+S2-conflict,RW_S2_ecommerce_stale_late_write_0001,rtxn,file-mapping,correct,correct,PUBLISHED/STALE,1
+S2-conflict,RW_S2_ecommerce_stale_late_write_0001,MemTX,implementation,correct,correct,committed/aborted,1
+S2-conflict,RW_S2_education_stale_late_write_0001,rtxn,file-mapping,correct,correct,PUBLISHED/STALE,1
+S2-conflict,RW_S2_education_stale_late_write_0001,MemTX,implementation,correct,correct,committed/aborted,1
+S2-conflict,RW_S2_finance_stale_late_write_0001,rtxn,file-mapping,correct,correct,PUBLISHED/STALE,1
+S2-conflict,RW_S2_finance_stale_late_write_0001,MemTX,implementation,correct,correct,committed/aborted,1
+S2-conflict,RW_S2_hr_stale_late_write_0001,rtxn,file-mapping,correct,correct,PUBLISHED/STALE,1
+S2-conflict,RW_S2_hr_stale_late_write_0001,MemTX,implementation,correct,correct,committed/aborted,1
+S2-conflict,RW_S2_legal_stale_late_write_0001,rtxn,file-mapping,correct,correct,PUBLISHED/STALE,1
+S2-conflict,RW_S2_legal_stale_late_write_0001,MemTX,implementation,correct,correct,committed/aborted,1
+S2-conflict,RW_S2_logistics_stale_late_write_0001,rtxn,file-mapping,correct,correct,PUBLISHED/STALE,1
+S2-conflict,RW_S2_logistics_stale_late_write_0001,MemTX,implementation,correct,correct,committed/aborted,1
+S2-conflict,RW_S2_medical_stale_write_0001,rtxn,file-mapping,correct,correct,PUBLISHED/STALE,1
+S2-conflict,RW_S2_medical_stale_write_0001,MemTX,implementation,correct,correct,committed/aborted,1
+S2-conflict,RW_S2_project_stale_late_write_0001,rtxn,file-mapping,correct,correct,PUBLISHED/STALE,1
+S2-conflict,RW_S2_project_stale_late_write_0001,MemTX,implementation,correct,correct,committed/aborted,1
+S2-conflict,RW_S2_social_stale_late_write_0001,rtxn,file-mapping,correct,correct,PUBLISHED/STALE,1
+S2-conflict,RW_S2_social_stale_late_write_0001,MemTX,implementation,correct,correct,committed/aborted,1
+S2-conflict,RW_S2_travel_stale_late_write_0001,rtxn,file-mapping,correct,correct,PUBLISHED/STALE,1
+S2-conflict,RW_S2_travel_stale_late_write_0001,MemTX,implementation,correct,correct,committed/aborted,1
