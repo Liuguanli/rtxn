@@ -11,10 +11,11 @@ import fnmatch
 import json
 import os
 import posixpath
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any, List, Optional, Tuple
 
-from .coordinator import CommitOutcome, Coordinator
+from .coordinator import OCC, CommitOutcome, Coordinator
 from .deps import decode_blob_bytes
 from .env import Environment
 from .gitstore import MAIN_REF, NULL_OID, git
@@ -113,20 +114,31 @@ def _search_delta(old: str, new: str) -> Tuple[str, str]:
 
 
 def _next_step(conn: Any, txn: str) -> int:
-    cur = int(conn.execute("SELECT step_seq FROM txn WHERE id=?", (txn,)).fetchone()[0]) + 1
-    conn.execute("UPDATE txn SET step_seq=? WHERE id=?", (cur, txn))
-    return cur
+    # Recheck under the metadata writer lock: admission can precede a concurrent intent.
+    row = conn.execute(
+        "UPDATE txn SET step_seq=step_seq+1 WHERE id=? AND state IN ('ACTIVE','REPAIR') "
+        "AND NOT EXISTS (SELECT 1 FROM publication WHERE txn=? AND state='VALIDATED') "
+        "RETURNING step_seq",
+        (txn, txn),
+    ).fetchone()
+    if row is None:
+        raise ProtocolError("transaction finished or publication awaits recovery")
+    return int(row[0])
 
 
 def _snapshot_note_deps_json(conn: Any, txn: str, path: str) -> Optional[str]:
-    is_tracked = path in NOTE_PATHS or (
-        conn.execute("SELECT 1 FROM txn WHERE id=?", (note_id(path),)).fetchone() is not None
+    snapshot, views = conn.execute(
+        "SELECT snapshot, view_paths FROM txn WHERE id=?", (txn,)
+    ).fetchone()
+    is_tracked = (
+        path in NOTE_PATHS
+        or (views and path in json.loads(views))
+        or (conn.execute("SELECT 1 FROM txn WHERE id=?", (note_id(path),)).fetchone() is not None)
     )
     if not is_tracked:
         return None
-    snap_row = conn.execute("SELECT snapshot FROM txn WHERE id=?", (txn,)).fetchone()
     snap_data = {
-        "snapshot": str(snap_row[0]) if snap_row is not None else "",
+        "snapshot": snapshot,
         "reads": [
             [str(p), str(ob if ob is not None else b), int(sq)]
             for p, b, sq, ob in conn.execute(
@@ -189,14 +201,37 @@ class Session:
         return self._writes()
 
     # ----------------------------------------------------------------- tools
-    def begin(self, task: str, workspace: Optional[str] = None) -> str:
+    def begin(
+        self, task: str, workspace: Optional[str] = None, *, views: Sequence[str] | None = None
+    ) -> str:
         """Open a transaction on the current main.
 
         ``workspace`` reuses an existing worktree instead of creating one (an agent
         product whose working directory is fixed); it is reset to the new snapshot.
+        ``views`` declares outputs whose recorded inputs must survive publication.
         """
         if self.txn is not None:
             raise ProtocolError(f"{self.txn} is still open")
+        if views is None:
+            views = ()
+            if self.coordinator.mode == OCC:
+                prior = self.env.store.conn.execute(
+                    "SELECT task, state, view_paths FROM txn WHERE agent=? "
+                    "ORDER BY LENGTH(id) DESC, id DESC LIMIT 1",
+                    (self.agent,),
+                ).fetchone()
+                if prior and prior["task"] == task and prior["state"] == "ABORTED":
+                    views = json.loads(prior["view_paths"] or "[]")
+        if (
+            not isinstance(views, Sequence)
+            or isinstance(views, (str, bytes))
+            or any(not isinstance(p, str) or _path_problem(p, write=True) for p in views)
+        ):
+            raise ValueError("views must be a sequence of normalized writable paths")
+        output_rule = self.coordinator.output_rule(task)
+        if views and output_rule:
+            raise ValueError("checked outputs cannot be registered views")
+        view_paths = json.dumps(sorted(set(views))) if views else None
         self.tool_calls += 1
         env, reuse = self.env, workspace is not None
         with env.store.tx() as c:
@@ -210,9 +245,9 @@ class Session:
             txn = f"{self.agent}{n}"
             workspace = workspace or os.path.join(env.ws_root, txn)
             c.execute(
-                "INSERT INTO txn(id, agent, task, snapshot, state, workspace, output_rule) "
-                "VALUES (?,?,?,?, 'ACTIVE', ?, ?)",
-                (txn, self.agent, task, main, workspace, self.coordinator.output_rule(task)),
+                "INSERT INTO txn(id, agent, task, snapshot, state, workspace, output_rule, view_paths) "
+                "VALUES (?,?,?,?, 'ACTIVE', ?, ?, ?)",
+                (txn, self.agent, task, main, workspace, output_rule, view_paths),
             )
         if reuse:
             git(["checkout", "-q", "--detach", "--force", main], cwd=workspace)
@@ -324,10 +359,10 @@ class Session:
             return True
         base = repo.blob_at(self._row()["snapshot"], path)
         with self.env.store.tx() as c:
+            step = _next_step(c, str(self.txn))
             if blob == base:
                 c.execute("DELETE FROM write_set WHERE txn=? AND path=?", (self.txn, path))
             else:
-                step = _next_step(c, str(self.txn))
                 nd_json = _snapshot_note_deps_json(c, str(self.txn), path)
                 c.execute(
                     "INSERT INTO write_set(txn, path, base_blob, new_blob, conflict, "
@@ -350,6 +385,7 @@ class Session:
         call = f"discard({path})"
         self._admit(call, path, write=True)
         with self.env.store.tx() as c:
+            _next_step(c, str(self.txn))
             c.execute("DELETE FROM write_set WHERE txn=? AND path=?", (self.txn, path))
         self._record(call, "tentative write dropped")
 
@@ -397,6 +433,7 @@ class Session:
                 else:
                     projs.append((b, res.digest, txn, p, q))
         with env.store.tx() as c:
+            _next_step(c, txn)
             c.executemany(
                 "UPDATE write_set SET base_blob=?, new_blob=?, conflict=? WHERE txn=? AND path=?",
                 [(base, blob, bad, txn, p) for p, base, blob, bad in updates],
@@ -469,8 +506,9 @@ class Session:
         """Abandon the open transaction; its tentative writes are never published."""
         txn = self._admit("abort()", None, write=False)
         with self.env.store.tx() as c:
+            _next_step(c, txn)
             c.execute(
-                "UPDATE txn SET state='ABORTED' WHERE id=? AND state IN ('ACTIVE','REPAIR')", (txn,)
+                "UPDATE txn SET state='ABORTED', view_paths=NULL WHERE id=?", (txn,)
             )
             c.execute("UPDATE notification SET delivered=1 WHERE txn=? AND delivered=0", (txn,))
         self.aborts += 1
@@ -508,10 +546,10 @@ class Session:
         if row["state"] not in ("ACTIVE", "REPAIR"):  # finished: final, may be collected
             txn, self.txn = self.txn, None
             self._deny(call, f"{txn} is finished")
-        if row["output_rule"] and self.env.store.conn.execute(
+        if (row["output_rule"] or row["view_paths"]) and self.env.store.conn.execute(
             "SELECT 1 FROM publication WHERE txn=? AND state='VALIDATED'", (self.txn,)
         ).fetchone():
-            self._deny(call, "checked publication awaits recovery")
+            self._deny(call, "publication awaits recovery")
         problem = _path_problem(path, write) if path is not None else None
         if problem:
             self._deny(call, problem)
@@ -642,6 +680,7 @@ class Session:
                 "SELECT * FROM notification WHERE txn=? AND delivered=0 ORDER BY id", (self.txn,)
             ).fetchall()
             if rows:
+                _next_step(c, str(self.txn))
                 main = self.env.repo.resolve(MAIN_REF)
                 c.execute(
                     "UPDATE notification SET delivered=1 WHERE txn=? AND delivered=0", (self.txn,)

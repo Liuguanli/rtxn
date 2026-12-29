@@ -121,6 +121,12 @@ class CheckedOutputTests(unittest.TestCase):
 
     def test_checked_output_cannot_bypass_registered_provenance(self) -> None:
         with workspace({"latencies": "273 130"}) as env:
+            check = CheckedOutput("claim", ("latencies",), ratio, "ratio-v1")
+            editor = Session(env, Coordinator(env, REACTIVE, checks={"C": check}), "editor")
+            with self.assertRaises(ValueError):
+                editor.begin("C", views=("claim",))
+            self.assertIsNone(editor.txn)
+        with workspace({"latencies": "273 130"}) as env:
             check = CheckedOutput("AGENTS.md", ("latencies",), ratio, "ratio-v1")
             editor = Session(env, Coordinator(env, REACTIVE, checks={"C": check}), "editor")
             editor.begin("C")

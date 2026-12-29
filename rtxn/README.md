@@ -69,15 +69,56 @@ objects. Use `--dry-run` to count what it would delete and `--keep-log` to keep
 
 ## Following a change through registered views
 
-With a protected `env`, register **direct inputs** at the version each file uses:
+In a protected `env`, declare ordinary output paths **before** the task starts.
+The application names the outputs, not which inputs they depend on:
+
+```python
+from rtxn.coordinator import REACTIVE, Coordinator
+from rtxn.gateway import Session
+
+editor = Session(env, Coordinator(env, REACTIVE), "C")
+editor.begin("report", views=("conclusion.tex",))
+btree, index = map(int, editor.read("results.csv").strip().split(","))
+editor.write("conclusion.tex", f"Speedup: {btree / index:.1f}x")
+outcome = editor.commit()
+```
+
+This example expects a single data row such as `273,210` and a trusted
+`report` acceptance test. A declaration in `txn.view_paths` survives reopening
+the session. Writing or capturing a declared output takes the same observation
+snapshot as a standard note. Only staged outputs become holders, not abandoned
+drafts. An OCC retry of the same task inherits the declaration, including after
+reconnection. Supply `views=()` to start without it. Changing the draft during
+validation rejects the candidate. The intent then freezes the gateway records
+until publication or recovery. As part of finalization, one database transaction records publication,
+assigns the pins and queues notices. No later protected publication can slip
+between those steps. Git itself can expose the new ref earlier. If the
+coordinator stops after intent creation or CAS, recovery finishes the same
+handoff before another publication proceeds. This is **not** atomic visibility
+to an independent Git reader. `CheckedOutput` is a separate, incompatible mode.
+
+For existing documents the trusted application can also register direct
+inputs explicitly. For example, if all three artifacts are verified at `base`:
 
 ```python
 from rtxn import notes
 
-notes.record_note(env, "conclusion.tex", ["results.csv"])
-notes.record_note(env, "abstract.tex", ["conclusion.tex"])
-notes.record_note(env, "slides.md", ["abstract.tex"])
+notes.record_note(env, "conclusion.tex", ["results.csv"], snapshot=base)
+notes.record_note(env, "abstract.tex", ["conclusion.tex"], snapshot=base)
+notes.record_note(env, "slides.md", ["abstract.tex"], snapshot=base)
 ```
+
+Use the full Git commit ID at which the caller verifies this revision of the
+artifact, not a moving branch name. With no `snapshot`, a late registration
+uses the last first-parent change to the output (a seed or a managed C1
+publication), not the current head. An existing holder also records a staged
+rewrite that leaves the bytes unchanged. The system cannot infer provenance after a refresh,
+a checked publication or an unknown writer. A file that does not exist yet
+can still be pre-registered. Historical registration compares the pins with
+the current head and queues outstanding differences in the same database
+transaction. It does not reconstruct every intermediate update. Resolve pending
+intents first. Re-registering against a newer `snapshot` is an explicit
+attestation, not a way to infer an agent's reasoning.
 
 After a change to `results.csv`, `notes.stale_notes(env)` reports the conclusion
 with a diff and the other two files with `via` pointing to a stale parent.

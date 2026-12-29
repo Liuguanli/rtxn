@@ -25,14 +25,14 @@ FIXED = "# Analysis\n\nTotal sales: $600\nStatus: above target\n\nSales beat the
 class Harness:
     """A bootstrapped environment with one open transaction (and worktree) per agent."""
 
-    def __init__(self, root: str, mode: str) -> None:
+    def __init__(self, root: str, mode: str, views: tuple[str, ...] = ()) -> None:
         self.root, self.mode = root, mode
         env = bootstrap(root, SEED, ACCEPTANCE)
         try:
             self.ws = {}
             for agent, task in TASKS.items():
                 session = Session(env, Coordinator(env, mode), agent)
-                session.begin(task)
+                session.begin(task, views=views if agent == "B" else ())
                 self.ws[agent] = session.workspace
         finally:
             env.store.close()
@@ -102,12 +102,12 @@ class Harness:
 
 
 class HookTest(unittest.TestCase):
-    def harness(self, mode: str) -> Harness:
+    def harness(self, mode: str, views: tuple[str, ...] = ()) -> Harness:
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         root = os.path.join(tmp.name, "env")
         os.makedirs(root)
-        return Harness(root, mode)
+        return Harness(root, mode, views)
 
     def test_tool_calls_record_reads_and_writes_and_protect_tests(self):
         h = self.harness(REACTIVE)
@@ -170,7 +170,7 @@ class HookTest(unittest.TestCase):
         self.assertEqual(h.main_file("analysis.md"), FIXED)
 
     def test_occ_restarts_in_the_same_worktree(self):
-        h = self.harness(OCC)
+        h = self.harness(OCC, views=("analysis.md",))
         h.consumer_writes_stale()
         h.provider_publishes()
         reply = h.hook("stop", "B")
@@ -182,6 +182,10 @@ class HookTest(unittest.TestCase):
         h.tool("B", "view", path=h.path("B", "data.csv"))
         h.tool("B", "create", path=h.write("B", "analysis.md", FIXED), file_text=FIXED)
         self.assertEqual(h.hook("stop", "B"), {})
+        self.assertEqual(
+            h.rows("SELECT path FROM read_set WHERE txn='note:analysis.md'"),
+            [("data.csv",)],
+        )
 
     def test_failed_checks_block_until_the_limit(self):
         h = self.harness(REACTIVE)

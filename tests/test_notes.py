@@ -113,7 +113,7 @@ class TestNotes(unittest.TestCase):
             self._publish_results(env)
             with self.subTest("before re-registration"):
                 self.assertCountEqual([n.path for n in notes.stale_notes(env)], views)
-            notes.record_note(env, "facts", ["results.csv"])
+            notes.record_note(env, "facts", ["results.csv"], snapshot=env.repo.resolve(MAIN_REF))
             self.assertEqual(notes.stale_notes(env), [])
 
     def test_concurrent_registration_enters_the_next_scan_without_blocking(self) -> None:
@@ -142,6 +142,11 @@ class TestNotes(unittest.TestCase):
             initial = env.repo.resolve(MAIN_REF)
             self._publish_results(env)
             notes.record_note(env, "abstract.tex", ["results.csv"], snapshot=initial)
+            with env.store.tx() as conn:
+                deleted = conn.execute(
+                    "DELETE FROM notification WHERE txn=?", (notes.note_id("abstract.tex"),)
+                )
+                self.assertEqual(deleted.rowcount, 1)
             notes.record_note(env, "README.md", ["abstract.tex"])
             target = resolve_target(root=env.root)
             assert target is not None
@@ -150,8 +155,37 @@ class TestNotes(unittest.TestCase):
             self.assertCountEqual(
                 [n["path"] for n in status["notes"] if n["stale"]], ["abstract.tex", "README.md"]
             )
-            notes.record_note(env, "abstract.tex", ["results.csv"])
+            notes.record_note(
+                env, "abstract.tex", ["results.csv"], snapshot=env.repo.resolve(MAIN_REF)
+            )
             self.assertFalse(any(n["stale"] for n in inspect_status(target)["notes"]))
+
+    def test_late_registration_cannot_infer_c2_or_pin_another_revision(self) -> None:
+        with self._registered_views({}) as env:
+            earlier = env.repo.resolve(MAIN_REF)
+            editor = Session(env, Coordinator(env, REACTIVE), "C")
+            editor.begin("eval")
+            editor.read("results.csv")
+            editor.write("claim.tex", "2.1x")
+            self._publish_results(env)
+            editor.refresh()
+            self.assertEqual(editor.commit().status, "PUBLISHED")
+            for snap in (None, earlier, "main"):
+                with self.subTest(snapshot=snap), self.assertRaises(ValueError):
+                    notes.record_note(env, "claim.tex", ["results.csv"], snapshot=snap)
+            self.assertIsNone(
+                env.store.conn.execute(
+                    "SELECT 1 FROM txn WHERE id=?", (notes.note_id("claim.tex"),)
+                ).fetchone()
+            )
+
+    def test_declarations_require_normalized_output_paths(self) -> None:
+        with self._registered_views({}) as env:
+            editor = Session(env, Coordinator(env, REACTIVE), "C")
+            for views in ("claim.tex", ("../claim.tex",), ("",), ("tests/test_report.py",)):
+                with self.subTest(views=views), self.assertRaises(ValueError):
+                    editor.begin("eval", views=views)
+            self.assertIsNone(editor.txn)
 
     def test_registration_after_head_capture_is_not_mixed_into_the_scan(self) -> None:
         with self._registered_views({}) as env:

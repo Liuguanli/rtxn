@@ -31,7 +31,7 @@ NEED_BASELINES = @test -d "$(EVAL_ROOT)/baselines/STORM" && test -d "$(EVAL_ROOT
 	{ echo "no STORM or Claim Plane checkout in $(EVAL_ROOT)/baselines: run bash eval/setup.sh baselines" >&2; exit 2; }
 
 .PHONY: help check test verify example stress smoke bench-overhead bench-workload bench-scale \
-	bench-cooperbench bench-xfile bench-consistency bench-lifecycle bench-paper bench-projection bench-scan bench-robust bench-forge bench-agents bench-store bench figures \
+	bench-cooperbench bench-xfile bench-consistency bench-lifecycle bench-paper bench-retention bench-handoff bench-projection bench-scan bench-robust bench-forge bench-agents bench-store bench figures \
 	check-readme audit-paper frontier-summary repro sync-paper check-paper clean pilot pilot-summary pg-start pg-stop \
 	check-pg
 
@@ -50,6 +50,12 @@ bench-lifecycle: ## Fixed assignments, repeated source changes, view checks and 
 
 bench-paper: ## Same 200 AsynCodeBench schedules across file, memory and protocol interfaces
 	$(REPLAY_PY) -B -m bench.paper_replay --fetch --workers $(JOBS)
+
+bench-retention: ## Isolate push and output retention on the 200 paper schedules
+	$(REPLAY_PY) -B -m bench.retention --fetch --workers $(JOBS)
+
+bench-handoff: ## Inspect the original pin, pull result and notice across registration and recovery
+	@$(PYTHON) -B -m bench.handoff --declared
 
 test: ## Unit and end-to-end tests (standard-library unittest)
 	$(PYTHON) -B -m unittest discover -s tests -t .

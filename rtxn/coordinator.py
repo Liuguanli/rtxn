@@ -14,7 +14,7 @@ from typing import Iterator, List, Optional, Tuple
 from .deps import StaleDep
 from .env import PUBLISH_LOCK_FILE, Environment, file_lock
 from .gitstore import MAIN_REF, NULL_OID, Repo
-from .notes import NOTE_PATHS, is_note_id, note_id, sync_published_notes
+from .notes import NOTE_PATHS, NOTE_PREFIX, is_note_id, note_id, sync_published_notes
 
 logger = logging.getLogger(__name__)
 OCC = "occ"            # baseline: stale dependency => abort, agent restarts
@@ -159,22 +159,38 @@ class Coordinator:
                 return paused
             if env.repo.resolve(MAIN_REF) != main or self._committed_tasks() != committed:
                 return None  # another publication won during validation: re-validate
-            return self._publish(txn, main, candidate, report.render())
+            return self._publish(txn, main, candidate, report.render(), row["step_seq"])
 
     def _committed_tasks(self) -> List[str]:
         """Tasks whose hidden tests every later publication must pass."""
         return [r[0] for r in self.env.store.conn.execute(
             "SELECT task FROM txn WHERE state='COMMITTED' ORDER BY id")]
 
-    def _publish(self, txn: str, main: str, candidate: str,
-                 tests: str) -> Optional[CommitOutcome]:
+    def _publish(
+        self, txn: str, main: str, candidate: str, tests: str, step: int
+    ) -> Optional[CommitOutcome]:
         """Intent, ref CAS, finalize; the caller holds the publication lock."""
         env = self.env
         with env.store.tx() as c:
-            if self._checks:
-                row = c.execute(
-                    "SELECT agent, task, output_rule FROM txn WHERE id=?", (txn,)
+            row = c.execute(
+                "SELECT agent, task, output_rule, refreshed FROM txn WHERE id=? "
+                "AND step_seq=? AND state IN ('ACTIVE','REPAIR')",
+                (txn, step),
+            ).fetchone()
+            if row is None:
+                return CommitOutcome("REJECTED", detail="transaction changed during validation")
+            if (
+                row["refreshed"]
+                and c.execute(
+                    "SELECT 1 FROM write_set w JOIN txn n ON n.id=? || w.path "
+                    "WHERE w.txn=? AND w.note_deps IS NULL AND n.state='NOTE'",
+                    (NOTE_PREFIX, txn),
                 ).fetchone()
+            ):
+                return CommitOutcome(
+                    "REJECTED", detail="view registered after draft; reread inputs and rewrite"
+                )
+            if self._checks:
                 check = self._checks.get(row["task"])
                 # Registration can race the independent tests. Check again at intent creation.
                 if check and (
@@ -248,13 +264,16 @@ class Coordinator:
         notified = []
         with env.store.tx() as c:
             c.execute("UPDATE publication SET state='PUBLISHED' WHERE id=?", (pub,))
-            rule = c.execute(
-                "UPDATE txn SET state='COMMITTED', commit_oid=? WHERE id=? RETURNING output_rule",
+            rule, views = c.execute(
+                "UPDATE txn SET state='COMMITTED', commit_oid=? WHERE id=? "
+                "RETURNING output_rule, view_paths",
                 (new, row["txn"]),
-            ).fetchone()[0]
+            ).fetchone()
             if rule is not None:
                 c.execute("DELETE FROM notification WHERE txn=? AND delivered=0", (row["txn"],))
-            sync_published_notes(c, env, row["txn"], row["old_oid"], new)
+            sync_published_notes(
+                c, env, row["txn"], row["old_oid"], new, json.loads(views) if views else ()
+            )
             for other in env.tracker.affected(c, row["old_oid"], new):
                 if not is_note_id(other) and self.mode != REACTIVE:
                     continue

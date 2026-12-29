@@ -234,9 +234,9 @@ class FaultCoordinator(Coordinator):
         self.rig = rig
         self.inflight: Optional[Tuple[str, str, str]] = None
 
-    def _publish(self, txn, main, candidate, tests):
+    def _publish(self, txn, main, candidate, tests, step):
         self.inflight = (txn, main, candidate)
-        return super()._publish(txn, main, candidate, tests)
+        return super()._publish(txn, main, candidate, tests, step)
 
     def _maybe_crash(self, point: str) -> None:
         if self.rig.crash_now(self.inflight, point):
@@ -247,7 +247,7 @@ class NoIntentCoordinator(FaultCoordinator):
     """Ablation: no intent record. The ref moves first and the metadata follows. The guard
     hook admits only ref updates that match an intent, so this variant bypasses it."""
 
-    def _publish(self, txn, main, candidate, tests):
+    def _publish(self, txn, main, candidate, tests, step):
         self.inflight = (txn, main, candidate)
         env = self.env
         moved = env.repo.run(["-c", "core.hooksPath=/dev/null", "update-ref", MAIN_REF,

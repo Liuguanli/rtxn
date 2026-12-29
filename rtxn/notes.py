@@ -15,6 +15,7 @@ import csv
 import io
 import json
 import os
+import re
 from collections import defaultdict, deque
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
@@ -287,6 +288,55 @@ def _merge_holder(
     return holder
 
 
+def _registration_snapshot(
+    conn: Any, env: Environment, path: str, head: str, snapshot: str | None
+) -> str:
+    repo = env.repo
+    current = repo.blob_at(head, path)
+    if snapshot is not None:
+        if (
+            not re.fullmatch(r"[0-9a-f]{40}(?:[0-9a-f]{24})?", snapshot)
+            or not repo.is_ancestor(snapshot, head)
+            or repo.blob_at(snapshot, path) != current
+        ):
+            raise ValueError("snapshot must identify this output revision on main")
+        return snapshot
+    if current == NULL_OID:
+        return head  # Pre-registration, before the first write.
+
+    # A staged rewrite can have the same bytes. Git history alone omits that publication.
+    existing = conn.execute(
+        "SELECT commit_oid FROM txn WHERE id=? AND state='NOTE'", (note_id(path),)
+    ).fetchone()
+    if existing and existing[0] and repo.blob_at(existing[0], path) == current:
+        origin = existing[0]
+    else:
+        origin = repo.run(
+            [
+                "log",
+                "--first-parent",
+                "--no-renames",
+                "-1",
+                "--format=%H",
+                head,
+                "--",
+                f":(literal){path}",
+            ]
+        ).stdout.strip()
+    if not origin:
+        raise ValueError("missing output provenance; provide a verified snapshot")
+    # Git history and committed transaction rows survive collection of the write sets.
+    publisher = conn.execute(
+        "SELECT refreshed, output_rule FROM txn WHERE state='COMMITTED' AND commit_oid=?",
+        (origin,),
+    ).fetchone()
+    if publisher is None and not repo.run(["show", "-s", "--format=%P", origin]).stdout.strip():
+        return origin  # Initial seed.
+    if publisher is None or publisher["refreshed"] or publisher["output_rule"]:
+        raise ValueError("cannot infer the input versions; provide a verified snapshot")
+    return origin
+
+
 def record_note(
     env: Environment,
     path: str,
@@ -295,19 +345,18 @@ def record_note(
     snapshot: Optional[str] = None,
     agent: str = "note",
 ) -> str:
-    """Register or refresh ``path`` as a persistent note holder at ``snapshot``."""
+    """Pin an attested snapshot or infer the last C1 publication, then catch up."""
     env.labels.sync(env.repo)
     with env.store.tx() as conn:
-        pending = conn.execute(
-            "SELECT t.output_rule FROM publication p JOIN txn t ON t.id=p.txn "
-            "WHERE p.state='VALIDATED' AND t.output_rule IS NOT NULL"
-        )
-        if any(json.loads(rule)["target"] == path for (rule,) in pending):
-            raise RuntimeError(
-                "Resolve the pending checked publication before registering its output"
-            )
-        snap = snapshot or env.repo.resolve(MAIN_REF)
-        return _upsert_holder(conn, env, path, snap, agent, reads, predicates)
+        # Intent creation takes the same writer lock. No CAS can interleave after this check.
+        if conn.execute("SELECT 1 FROM publication WHERE state='VALIDATED'").fetchone():
+            raise RuntimeError("Recover the pending publication before registering a view")
+        head = env.repo.resolve(MAIN_REF)
+        snap = _registration_snapshot(conn, env, path, head, snapshot)
+        holder = _upsert_holder(conn, env, path, snap, agent, reads, predicates)
+        if snap != head:
+            env.tracker.notify(conn, holder, head, env.tracker.stale(conn, holder, head))
+        return holder
 
 
 def remove_note(env: Environment, path: str) -> None:
@@ -502,20 +551,28 @@ def _filter_reread_before_note_write(
 
 
 def sync_published_notes(
-    conn: Any, env: Environment, pub_txn: str, old_oid: str, new_oid: str
+    conn: Any,
+    env: Environment,
+    pub_txn: str,
+    old_oid: str,
+    new_oid: str,
+    declared: Sequence[str] = (),
 ) -> List[str]:
     """Update or remove note holders touched by a newly published commit."""
     changed = env.repo.changed(old_oid, new_oid)
-    if not changed:
+    if not changed and not declared:
         return []
     changed_paths = set(changed)
-    tracked = sorted(
+    tracked = {
         p
         for p in changed_paths
         if p in NOTE_PATHS
         or conn.execute("SELECT 1 FROM txn WHERE id=? AND state='NOTE'", (note_id(p),)).fetchone()
         is not None
-    )
+    }
+    if declared:
+        staged = {r[0] for r in conn.execute("SELECT path FROM write_set WHERE txn=?", (pub_txn,))}
+        tracked.update(staged.intersection(declared))
     if not tracked:
         return []
     read_paths = [
@@ -549,10 +606,9 @@ def sync_published_notes(
         )
     }
     touched: List[str] = []
-    for path in tracked:
-        _, new_blob = changed[path]
+    for path in sorted(tracked):
         holder = note_id(path)
-        if new_blob == NULL_OID:
+        if path in changed and changed[path][1] == NULL_OID:
             _delete_holder(conn, holder)
         else:
             prior_inputs = {

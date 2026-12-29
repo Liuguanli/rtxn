@@ -31,7 +31,7 @@ from typing import Dict, Iterator, List, Optional, Sequence, Set, Tuple
 
 from rtxn import notes
 from rtxn.coordinator import CTR, OCC, REACTIVE, Coordinator
-from rtxn.env import bootstrap
+from rtxn.env import Environment, bootstrap
 from rtxn.gateway import Session
 from rtxn.gitstore import MAIN_REF
 
@@ -149,7 +149,13 @@ class _SimpleRunner:
         return self._gen_fn(self)
 
 
-def _schedule_pair(agents: Sequence[_SimpleRunner], key: str, serial: bool = False) -> int:
+def _schedule_pair(
+    agents: Sequence[_SimpleRunner],
+    key: str,
+    serial: bool = False,
+    *,
+    steps: list[tuple[int, str]] | None = None,
+) -> int:
     speed = {a.n: 0.5 + 0.5 * random.Random(f"{key}:{a.n}").random() for a in agents}
     turns = {a.n: random.Random(f"{key}:{a.n}:turns") for a in agents}
     shuffle = random.Random(f"{key}:order")
@@ -167,14 +173,22 @@ def _schedule_pair(agents: Sequence[_SimpleRunner], key: str, serial: bool = Fal
             shuffle.shuffle(order)
         for agent in order:
             if not agent.finished and draw[agent.n] < speed[agent.n]:
-                next(runs[agent.n])
+                kind = next(runs[agent.n])
+                if steps is not None:
+                    steps.append((agent.n, kind))
                 if agent.finished:
                     agent.finish_round = rnd
     return rnd
 
 
-def _run_xfile_rtxn(contract: CrossFileContract, mode: str, pin_views: bool,
-                    key: str) -> Dict[str, object]:
+def _run_xfile_rtxn(
+    contract: CrossFileContract,
+    mode: str,
+    pin_views: bool,
+    key: str,
+    *,
+    inspect_views: bool = False,
+) -> Dict[str, object]:
     tmp = tempfile.mkdtemp(prefix="rtxn-xf-")
     try:
         root, checks = os.path.join(tmp, "env"), os.path.join(tmp, "checks")
@@ -182,16 +196,14 @@ def _run_xfile_rtxn(contract: CrossFileContract, mode: str, pin_views: bool,
         _write_pass_checks(checks, ("producer", "consumer"))
         seed = {p: f"# {p}\nCONTRACT=v0\n" for p in contract.producer_files}
         seed.update({p: f"# {p}\nDERIVED_FROM=init\n" for p in contract.consumer_files})
-        prev_note_paths = notes.NOTE_PATHS
         env = None
         try:
-            if pin_views:
-                notes.NOTE_PATHS = prev_note_paths + contract.consumer_files  # type: ignore[assignment]
             env = bootstrap(root, seed, checks)
             coord = Coordinator(env, mode)
             sp = Session(env, coord, "P")
             sc = Session(env, coord, "C")
             pub_order: List[str] = []
+            consumer_commit = ""
 
             def prod_gen(ag: _SimpleRunner) -> Iterator[str]:
                 sp.begin("producer")
@@ -211,8 +223,9 @@ def _run_xfile_rtxn(contract: CrossFileContract, mode: str, pin_views: bool,
                 yield ag.spend(PLANNED)
 
             def cons_gen(ag: _SimpleRunner) -> Iterator[str]:
+                nonlocal consumer_commit
                 for _ in range(10):
-                    sc.begin("consumer")
+                    sc.begin("consumer", views=contract.consumer_files if pin_views else ())
                     yield ag.spend(PLANNED)
                     assumed = "v0"
                     for p in contract.producer_files:
@@ -260,6 +273,7 @@ def _run_xfile_rtxn(contract: CrossFileContract, mode: str, pin_views: bool,
                     while True:
                         out = sc.commit()
                         if out.status == "PUBLISHED":
+                            consumer_commit = out.commit or ""
                             pub_order.append("C")
                             ag.finished = True
                             yield ag.spend(PLANNED)
@@ -283,28 +297,89 @@ def _run_xfile_rtxn(contract: CrossFileContract, mode: str, pin_views: bool,
 
             p_ag = _SimpleRunner(1, prod_gen)
             c_ag = _SimpleRunner(2, cons_gen)
-            makespan = _schedule_pair((p_ag, c_ag), key)
+            steps: list[tuple[int, str]] = []
+            makespan = _schedule_pair((p_ag, c_ag), key, steps=steps if inspect_views else None)
             main_oid = env.repo.resolve(MAIN_REF)
             c_blobs = [env.repo.get_blob(env.repo.blob_at(main_oid, p)) for p in contract.consumer_files]
             stale = any(_derived_version(txt) != "v1" for txt in c_blobs)
-            flagged = len(notes.stale_notes(env)) > 0 if pin_views else False
+            warnings = notes.stale_notes(env) if pin_views or inspect_views else []
             p_first = pub_order[0] == "P"
             calls = sum((p_ag.calls + c_ag.calls).values())
-            return {
+            result: dict[str, object] = {
                 "makespan": makespan,
                 "calls": calls,
                 "p_before_c": int(p_first),
                 "stale": int(stale),
                 "inflight_stale": int(stale and p_first),
                 "postcommit_stale": int(stale and not p_first),
-                "unflagged_stale": int(stale and not flagged),
+                "unflagged_stale": int(stale and not warnings),
             }
+            if inspect_views:
+                result.update(_view_evidence(env, contract, consumer_commit, warnings))
+                result["calls_by_kind"] = dict(p_ag.calls + c_ag.calls)
+                result["steps"] = [["P" if n == 1 else "C", k] for n, k in steps]
+                # Only the final producer message can additionally name persistent holders.
+                result["trace"] = [
+                    [r.actor, r.call, r.result.partition("; notify ")[0]] for r in env.trace.rows
+                ]
+            return result
         finally:
-            notes.NOTE_PATHS = prev_note_paths  # type: ignore[assignment]
             if env is not None:
                 env.store.close()
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
+
+
+def _view_evidence(
+    env: Environment, contract: CrossFileContract, commit: str, warnings: Sequence[notes.StaleNote]
+) -> dict[str, object]:
+    """Observe publication contents, pull results and durable notices independently."""
+    tree = env.repo.tree_map(commit)
+    files = contract.producer_files + contract.consumer_files
+    blobs = env.repo.cat_blobs([tree[p] for p in files])
+    versions = {}
+    for path in files:
+        marker = b"CONTRACT=" if path in contract.producer_files else b"DERIVED_FROM="
+        lines = blobs[tree[path]].splitlines()
+        versions[path] = next((v for v in ("v0", "v1") if marker + v.encode() in lines), "unknown")
+    head = env.repo.resolve(MAIN_REF)
+    final = env.repo.tree_map(head)
+    if any(final[p] != tree[p] for p in contract.consumer_files) or any(
+        "CONTRACT=v1" not in env.repo.get_blob(final[p]).splitlines()
+        for p in contract.producer_files
+    ):
+        raise ValueError("Expected one source update and immutable consumer outputs")
+    pins = env.store.conn.execute(
+        "SELECT r.path, t.id, r.blob FROM read_set r JOIN txn t ON t.id=r.txn "
+        "WHERE t.state='NOTE' AND r.is_input=1 ORDER BY 1,2"
+    ).fetchall()
+    queued = env.store.conn.execute(
+        "SELECT n.target, t.id, n.kind, n.old_value, n.new_value, n.cause "
+        "FROM notification n JOIN txn t ON t.id=n.txn "
+        "WHERE t.state='NOTE' AND n.delivered=0 ORDER BY 1,2,3"
+    )
+    return {
+        "at_commit": versions,
+        "versions": {p: [tree[p], final[p]] for p in contract.producer_files},
+        "pins": [[p, holder.removeprefix(notes.NOTE_PREFIX), blob] for p, holder, blob in pins],
+        "flagged": sorted(w.path for w in warnings),
+        "direct": sorted(
+            [d.target if d.kind == "file" else f"{d.kind}:{d.target}", w.path]
+            for w in warnings
+            if w.via is None
+            for d in w.deltas
+        ),
+        "queued": [
+            [
+                target if kind == "file" else f"{kind}:{target}",
+                holder.removeprefix(notes.NOTE_PREFIX),
+                old,
+                new,
+                cause == head,
+            ]
+            for target, holder, kind, old, new, cause in queued
+        ],
+    }
 
 
 def _run_xfile_git_or_coagent(contract: CrossFileContract, method: str, key: str) -> Dict[str, object]:

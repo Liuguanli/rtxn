@@ -270,10 +270,7 @@ def validate(traces: Sequence[Schedule], rows: Sequence[Result]) -> None:
         raise ValueError("Missing, duplicated or misclassified measurements")
 
 
-def replay(root: Path, dataset: Path, workers: int, fetch: bool, out: Path) -> None:
-    start = datetime.now(timezone.utc)
-    state, code = git_state(), source_snapshot()
-    pins = {name: checkout(root, name, fetch) for name in PINS}
+def paper_schedules(dataset: Path, fetch: bool) -> list[Schedule]:
     if fetch:
         dataset.mkdir()
         git(dataset, "init", "-q")
@@ -283,13 +280,21 @@ def replay(root: Path, dataset: Path, workers: int, fetch: bool, out: Path) -> N
     traces = [schedule(c, seed) for c in cases for seed in xfile.XFILE_SEEDS]
     if len(traces) != 200 or sum(s.during for s in traces) != 103:
         raise ValueError("Changed paper schedule population")
+    return traces
+
+
+def replay(root: Path, dataset: Path, workers: int, fetch: bool, out: Path) -> None:
+    start = datetime.now(timezone.utc)
+    state, code = git_state(), source_snapshot()
+    pins = {name: checkout(root, name, fetch) for name in PINS}
+    traces = paper_schedules(dataset, fetch)
     rows = list(peer_results(root, traces))
     with ProcessPoolExecutor(max_workers=workers) as pool:
         for group in pool.map(file_results, traces):
             rows.extend(group)
     validate(traces, rows)
     if (
-        contracts(dataset) != cases
+        paper_schedules(dataset, False) != traces
         or code != source_snapshot()
         or state["commit"] != git_state()["commit"]
     ):

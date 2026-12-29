@@ -22,7 +22,7 @@ CREATE TABLE IF NOT EXISTS txn(
   state TEXT NOT NULL CHECK (state IN ('ACTIVE','PAUSED','REPAIR','COMMITTED','ABORTED','NOTE')),
   workspace TEXT NOT NULL, commit_oid TEXT,
   refreshed INTEGER NOT NULL DEFAULT 0, step_seq INTEGER NOT NULL DEFAULT 0,
-  output_rule TEXT);
+  output_rule TEXT, view_paths TEXT);
 CREATE TABLE IF NOT EXISTS read_set(
   txn TEXT NOT NULL REFERENCES txn(id), path TEXT NOT NULL, blob TEXT NOT NULL,
   obs_seq INTEGER NOT NULL DEFAULT 0, obs_blob TEXT,
@@ -62,6 +62,7 @@ CREATE INDEX IF NOT EXISTS projection_read_path ON projection_read(path);
 CREATE INDEX IF NOT EXISTS write_set_path ON write_set(path);
 CREATE INDEX IF NOT EXISTS predicate_pattern ON predicate_read(pattern);
 CREATE INDEX IF NOT EXISTS txn_state ON txn(state);
+CREATE INDEX IF NOT EXISTS pending_publication ON publication(txn) WHERE state='VALIDATED';
 """
 
 
@@ -69,6 +70,7 @@ EXTRA_COLUMNS = (
     ("txn", "refreshed", "INTEGER NOT NULL DEFAULT 0"),
     ("txn", "step_seq", "INTEGER NOT NULL DEFAULT 0"),
     ("txn", "output_rule", "TEXT"),
+    ("txn", "view_paths", "TEXT"),
     ("read_set", "obs_seq", "INTEGER NOT NULL DEFAULT 0"),
     ("read_set", "obs_blob", "TEXT"),
     ("read_set", "is_input", "INTEGER NOT NULL DEFAULT 1"),
