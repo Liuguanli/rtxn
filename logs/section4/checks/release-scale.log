@@ -1,0 +1,16 @@
+{'cpu': 'Apple M4', 'cores': '10', 'os': 'macOS-26.5.2-arm64-arm-64bit', 'python': '3.12.13', 'git': 'git version 2.54.0', 'sqlite': '3.53.2'}; load (2.9638671875, 3.21533203125, 2.81005859375)
+tests N=2  seed=0: 41 acked (4.0/s), 0.00 rej/ack, 0 gave up, 0 violations, 0 stalled, 0 errors
+tests N=4  seed=0: 38 acked (3.5/s), 0.37 rej/ack, 0 gave up, 0 violations, 0 stalled, 0 errors
+tests N=8  seed=0: 28 acked (2.5/s), 1.79 rej/ack, 0 gave up, 0 violations, 8 stalled, 0 errors
+tests N=2  seed=1: 43 acked (4.1/s), 0.00 rej/ack, 0 gave up, 0 violations, 0 stalled, 0 errors
+tests N=4  seed=1: 39 acked (3.6/s), 0.38 rej/ack, 0 gave up, 0 violations, 1 stalled, 0 errors
+tests N=8  seed=1: 28 acked (2.5/s), 1.79 rej/ack, 0 gave up, 0 violations, 8 stalled, 0 errors
+tests N=2  seed=2: 43 acked (4.1/s), 0.02 rej/ack, 0 gave up, 0 violations, 0 stalled, 0 errors
+tests N=4  seed=2: 39 acked (3.6/s), 0.41 rej/ack, 0 gave up, 0 violations, 0 stalled, 0 errors
+tests N=8  seed=2: 29 acked (2.6/s), 1.83 rej/ack, 0 gave up, 0 violations, 8 stalled, 0 errors
+109 s; load (4.986328125, 3.8271484375, 3.09423828125)
+  val N acked ed/s rej/ack stale retry gaveup p50_s p95_s stall idle lost phant torn viol err
+tests 2    42  4.1    0.01     0     0    0.0  0.45  0.67   0.0  0.0  0.0   0.0  0.0    0   0
+tests 4    39  3.6    0.39     1    14    0.0  0.80  1.73   0.3  0.0  0.0   0.0  0.0    0   0
+tests 8    28  2.5    1.80     4    47    0.0  2.08  5.91   8.0  0.0  0.0   0.0  0.0    0   0
+wrote results/rtxn_scale.csv (9 runs, 3 means)

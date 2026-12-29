@@ -1,25 +1,22 @@
 # Experiments
 
-Every experiment behind rtxn: what it runs, what it found, and the command that
-reproduces it. The [README](README.md) shows the headline results;
-[`ARTIFACT.md`](ARTIFACT.md) maps claims to the checks and their expected output.
+Start with the [current paper evidence](ARTIFACT.md#paper-evidence) for inputs,
+failure cases and verification commands. `make audit-paper` checks the archived
+records. The [README](README.md#key-results) separates the live Copilot sessions
+from the [same-schedule direct replay](bench/README.md#common-paper-replay).
 
-* **Scripted agents**, deterministic stand-ins for LLM agents, run the code example, the
-  stress cases, the benchmarks, and the CooperBench replay, so their counts are exact and
-  reproducible.
+* **Scripted agents** run the code example, stress cases and protocol replays.
+  The fixed schedules are reproducible. Timed concurrency trials and crash timing
+  depend on the machine and load.
 * **Real models** run in the unmodified GitHub Copilot CLI in the live runs and the
   pilots. Their sessions are not deterministic, so new sessions do not repeat the recorded
   counts; every table is derived from the recorded logs.
-* **Paper sections.** *Agent Inconsistency Is a Transaction and View Problem [Vision]*
-  reports the metadata-store comparison in §3.2, the protocol and delta-join bounds in
-  §3.3, the C1/C2 guarantees and TLA+/TLC model checking in §3.4, the CooperBench,
-  AsynCodeBench, CoAgent, and live Copilot CLI evaluations in §4.1–§4.3 (using the
-  balanced 3-model frontier cohort—one model per provider: `Claude Opus 5.5`,
-  `Gemini 4 Carbon`, `GPT-6.2 Sol`, `171` runs / `333` CLI invocations; run
-  `make frontier-summary` to compare against the full 4-model archive below), and the
-  prefix-recertification, hook-coverage, forgery, and prose-view bounds in §5.1–§5.3;
-  earlier `§5.*` subsection labels in the generated tables below group the full benchmark
-  suite.
+* **Historical labels.** Below, “Figure 1” and `fig1` refer to the archived sales
+  workload, not the current paper's latency illustration. Older section numbers
+  identify the original archive. `coagent`, `coagent_stream` and `coagent_wt` are
+  historical launch-order simulations, not the new v2 ROCC model. `make
+  frontier-summary` compares the 171-run, three-model cohort with the four-model
+  archive of 228 runs. These counts exclude direct replays.
 
 ## Contents
 
@@ -823,7 +820,10 @@ against `results/` with 0 mismatched count cells. See [`LOG.md`](LOG.md).
 
 ## Logs and provenance
 
-* `make example`, `make stress`, `make bench-*`, `make pilot`, and `make repro` run through
+* `make bench-paper`, `make bench-consistency` and `make bench-lifecycle` use
+  timestamped manifests under `build/consistency/`. [Published copies](logs/section4/)
+  retain the original observations and hashes. These commands do not overwrite `results/`.
+* `make example`, `make stress`, the older benchmark targets, `make pilot`, and `make repro` run through
   [`scripts/record.py`](scripts/record.py). It saves the full console output to
   `logs/runs/<UTC time>-<name>.log` and appends one JSON line to
   [`logs/runs.jsonl`](logs/runs.jsonl) with the command, start and end time,

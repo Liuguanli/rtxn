@@ -1,0 +1,17 @@
+suite | method | evidence | passed / checked
+---|---|---|---
+S2-conflict | MemTX | implementation | 10 / 10
+S2-conflict | rtxn | file-mapping | 10 / 10
+S2-control | MemTX | implementation | 5 / 5
+S2-control | rtxn | file-mapping | 4 / 5
+commit | MTPO | paper-model | 20 / 20
+commit | ROCC | paper-model | 20 / 20
+commit | rtxn | implementation | 20 / 20
+lineage-change | DUNE | solver | 3 / 3
+lineage-change | MemTX | implementation | 0 / 3
+lineage-change | MemTX+revoke | explicit-revocation | 3 / 3
+lineage-change | rtxn | implementation | 3 / 3
+lineage-control | DUNE | solver | 3 / 3
+lineage-control | MemTX | implementation | 3 / 3
+lineage-control | MemTX+revoke | explicit-revocation | 3 / 3
+lineage-control | rtxn | implementation | 3 / 3

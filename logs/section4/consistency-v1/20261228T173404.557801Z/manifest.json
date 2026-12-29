@@ -1,0 +1,93 @@
+{
+  "coagent_paper_model": "https://arxiv.org/abs/2606.15376v2",
+  "code": {
+    "bench/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "bench/asyncodebench_static.py": "8d6105499457489a4bb9b1a928f33e6ebf9fbaf8a5be06d427da58df3c8a1715",
+    "bench/common.py": "7afa30eb92115cd6e62549f1e49b479f7341722063ac519dedb0a254cf47d63a",
+    "bench/consistency.py": "b0d553d625f54ec167312091b4c416ae9a463820982aaa52365e6ae8c92690f7",
+    "bench/cooperbench_base.py": "e817efdac7e49a28aca50c5771715463d8e32b7e7e5f90397abd78cafcec8066",
+    "bench/cooperbench_gold.py": "ef7bdffb9d9fd76694397881878c72315ca4fd59863c91b2367dc99fd1383b31",
+    "bench/cooperbench_static.py": "5182b61d4a23a9cb552e1ce1803d68e9661dccf79bb4dbfc67b914cfdc7552e4",
+    "bench/equal_gate_live.py": "2ddeb5547e15cd498e3920ebe46033237359103bcf770236dc64e62026dd0356",
+    "bench/forge.py": "522ae1c0fff4cbbba0e102759b928ec884300ee72e0b701539e492179e63e7fd",
+    "bench/interleavings.py": "f6d52aa0e53147445ce5d29fea32de16da50d5ac68432ba36920c726106166af",
+    "bench/lifecycle.py": "3bdde15ce5ddfc6ebde99b882a7b41c401609dda8148b8b7f82f3905cd69a7b7",
+    "bench/overhead.py": "3e6e61e61e3a14e05f356c8d09956d1ab0daed98782bc7f740f2f01fa6f75ecf",
+    "bench/peer_adapters.py": "a6cdcfb289aa1633e87235a3d28141916842476ad93986cfd99606d16b72844f",
+    "bench/projection_eval.py": "8c6514c746f40118544c7bfcb1acdeeb260686bc09a0c96e8917eb79526c9a81",
+    "bench/realbench.py": "4afca04fe19f275d1b04fc7e08c53fd2404f4b6aeca27eb8d790fa8d773e85a0",
+    "bench/realbench_agents.py": "0da547eefee6b3e3e069f2ac0e44ad6884b17aa76ba9fa681b54441207bfcd1d",
+    "bench/realbench_data.py": "114dbb0806b39989656ee9f5984cbc91449a224db26466ab4b6efb42bc27a98e",
+    "bench/realbench_summary.py": "d5e2cf285575e012bce437aa2794febb4b05722f5090c79cf2e2476f819e60f2",
+    "bench/robust.py": "5b6504995c4994c4244a8135b5b0f1a35e0dea5498ef88ad1700177d93265eb9",
+    "bench/robust_summary.py": "92bd3b2bde213a0fbede8264d2bf5a6f8ac31f2744528050d25181cc8b20ccd3",
+    "bench/rtxn_scale.py": "e4d8c12fbd53756b8b825b006f17bade35d9d774ce241ede38f0a915ea4ff15c",
+    "bench/scale.py": "f795844073a44d8c87518cf20e2ab6788a381d666bb03b84789bb4b04e14207a",
+    "bench/scan_compare.py": "d18203941e36051971cc95a9d26d49bdba15087451b542b9c04fdae89806f3a7",
+    "bench/store_ablation.py": "3b7ea7ffd2cce1020cfe4d56005b3bb6a38864c48b3277dfadbe48804ba3f9ea",
+    "bench/storm_scale.py": "a36e4094dfb911943f46dd6234e2fa8b04b30ec950672a16a5a10fbae7c8bb1f",
+    "bench/synth.py": "e4b733c40df44cb779076286fcb179bc13f2c7d837ed8bdfd9047d806d516b84",
+    "bench/unbarriered_live.py": "54f48472dc412810b159fea7d1be4d5980535e77e9b008327c0d23d5f50ad077",
+    "bench/workload.py": "e874f85bbd0642f37a5f6009bc1828d2d8381968ebde0e8903c5d1b233a457c1",
+    "bench/xfile.py": "c56740186cb74c75e88bce9432a3c28fe12b997a35f98312d656f6483d793627",
+    "rtxn/__init__.py": "25a143f75ee675f60d59a99b5d9907d505e1f9fa4adf59f96837bb9600a87711",
+    "rtxn/__main__.py": "e875c7fb725bfbbf63fa02ad60ef4a3bd597a020d8719fdc88b17aba3a6971f0",
+    "rtxn/agent_config.py": "e77ac8b0fe6efd05fbb11ca99ac346cc0ff2a609caa517b043bc48bc540b26b0",
+    "rtxn/cli.py": "e867ba0e0e49772e17acd73ea0d16ceb66b9f555214d514b448a281bf8e306d2",
+    "rtxn/coordinator.py": "41568e9d23d01ae78495df8eefa9b258b431e0c34ee60152beaea9bdc0f49607",
+    "rtxn/deps.py": "a6c03613f8c200491d3f506ed6ded4cef4837c13d09d981d55af120cd69e26c8",
+    "rtxn/env.py": "4925aa6d14cdd45425d7c2ccab724a49cb890814ae3ef6982771b46d0d44a52f",
+    "rtxn/gateway.py": "41a9fbec081a585296a56bde283852b7e90a69af241002f6e99eea22bf09bb92",
+    "rtxn/gc.py": "1be5b41614535421307417de52902bfb90fb71ff2dd7abb94680a8cf8772343e",
+    "rtxn/gitstore.py": "d476add89ad3d01c6bc206b701cf66fc897aaa46bd86bea64cc0b514e7d08d43",
+    "rtxn/hooks.py": "3eb071b33aa5f9ae041c595b367fd876671c4d10030f461f039237b5de85b280",
+    "rtxn/mcp_server.py": "4b8ce031be63f741093e62b856e9abb5fa5f9290a693dcef3089ca073d7edc41",
+    "rtxn/notes.py": "9d4518beb383d6679c68d8483b6bc29f30111b284476aa8276ec86dc819bd4d3",
+    "rtxn/pgstore.py": "7e5ebdfcc134295c076f0b18c6e76c90af24809efca922751ae8761469552782",
+    "rtxn/projections.py": "77f0bddfb08eaaa66953bc8f3d02d3ad648efbe3b235b243ac4ecd6a650bc016",
+    "rtxn/recover.py": "c727ca98f8fc194b7f207337db8482df1402a1ab61fc8a7cf88c4c016034cc71",
+    "rtxn/shared.py": "479747a52193dfe9476dd6ca014f287cd0a96f1add4fad80fa29f6aa1f678592",
+    "rtxn/store.py": "1850554e04e68f3d6fbc20907a9297b79adecc8e4694973229ad1bf8ed3aa546",
+    "rtxn/substrate.py": "d251127159832098db0c4ba7225a582e18b9c66a4607cf618e41629f837deea3",
+    "rtxn/validator.py": "322a1e2e27cbd060d5e843a09a97be043c796a41d98a3e0d790b6076a95117e2",
+    "scripts/record.py": "6f187596953e0441d231efabe5658f9f1fdf30fab857404e2d51431409b90634"
+  },
+  "git": {
+    "changed": [],
+    "commit": "091c1f094b493d0cd87bcb5f821e806e5ac325cb",
+    "dirty": false,
+    "untracked": []
+  },
+  "machine": {
+    "cores": "10",
+    "cpu": "Apple M4",
+    "git": "git version 2.54.0",
+    "os": "macOS-26.5.2-arm64-arm-64bit",
+    "python": "3.12.13",
+    "sqlite": "3.53.2"
+  },
+  "not_measured": [
+    "CoAgent upstream implementation",
+    "DRM-Bench QA",
+    "LLM tokens",
+    "speed"
+  ],
+  "peers": {
+    "dune": {
+      "repository": "https://github.com/makexine/DUNE.git",
+      "revision": "ddc0a424ca7f9f033dbc471b5a1cba5f0eb96b18",
+      "upstream_head": "ddc0a424ca7f9f033dbc471b5a1cba5f0eb96b18"
+    },
+    "memtx": {
+      "repository": "https://github.com/lxy1134/MEMTX_.git",
+      "revision": "4e1124ccd5fd384857463020e3497aa73ec93be6",
+      "upstream_head": "4e1124ccd5fd384857463020e3497aa73ec93be6"
+    }
+  },
+  "sha256": {
+    "observations.csv": "051559ceed3fd5d28507fc222ceafc408a8e2baa0279958684f9ecb6c8208ef8",
+    "summary.txt": "b20dd391f11ae143e2dc610e103cc847b7798c1aada534051f79d5074e8211a8"
+  },
+  "utc": "20261228T173404.557801Z",
+  "version": "consistency-v1"
+}

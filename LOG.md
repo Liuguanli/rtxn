@@ -1,7 +1,8 @@
 # Research log
 
-Newest entries first. Times are AEDT (UTC+11). Each recorded run has a full console
-log in `logs/runs/` and a JSON line in `logs/runs.jsonl` (see `scripts/record.py`).
+Newest entries first. Times are AEDT (UTC+11). The original runner keeps console
+logs in `logs/runs/` and a JSON line in `logs/runs.jsonl` (see `scripts/record.py`).
+The newer suites store UTC-stamped manifests and observations in `logs/section4/`.
 Template for new entries:
 
 ```
@@ -11,6 +12,51 @@ Why:      the question or the reason
 Result:   numbers and verdict; links to logs/runs/... and the report
 Next:     follow-up or open question
 ```
+
+## 2026-12-29 11:53  The paper workload across file and memory interfaces
+
+What: [Offline preflight and clean replay](logs/section4/paper-replay-v1/)
+of the same 40 contracts and five seeds. The clean checkout at `18d1a23`
+runs `python3.12 -B -m bench.paper_replay --fetch --workers 4`. Both emit
+the same observations (SHA-256 `ebd11c1d0262c3b94d16aade611c2eb6b7ea02fde4e40d7cd791e1dff9e667c2`).
+
+Why: A scheduler that groups cases by a method's eventual completion order
+can change the denominator. Here the planned order selects the test before
+any policy runs. The adapter checks actual completion order and records
+every applicable outcome. This is not live Copilot inference.
+
+Result: [1,600 rows](results/section4/paper_replay.csv) across 200 schedules.
+In 103 producer-first cases, ROCC (model), OCC, CTR and `rtxn` each finish
+with current outputs. MemTX replacement does so in three, explicit revocation
+in 103 with 100 retries. For the other 97 schedules, `rtxn`, DUNE and
+MemTX with revocation each signal 97. Plain replacement signals none.
+No DUNE transaction or persistent ROCC result is imputed. The historical
+launch-order model is distinct from this ROCC model. [Evidence guide](ARTIFACT.md#paper-evidence).
+
+## 2026-12-29 04:34  Checked outputs, multi-hop warnings and failure cases
+
+What: `091c1f0` runs `make bench-consistency` and `make bench-lifecycle`.
+[The original 20 TLC checks and 21 additional checks](logs/section4/checks/)
+include both passes and named counterexamples. The original 200 skew and
+phantom schedules reproduce the same two decisions per schedule.
+
+Result: Multi-hop warnings improve from one to all three linked views.
+Default S2 remains 14/15. The additional rule takes five literal requests
+from the initial instructions and scores 15/15 without changing the other
+ten decisions. [The native MemTX run](logs/section4/native-memtx/) is a
+separate 72/90, not a paired result. In 128 updates the default gate blocks
+64 still-valid ratios and permits 32 stale drafts after ignored diffs.
+Recomputation reverses both outcomes. Each policy recovers from 18 injected
+stops. The [nine-window audit](results/section4/rtxn_scale.csv) counts 328
+commits, 183 requests to retry, no lost or duplicate edits and stalls under
+contention.
+
+Provenance limits: The first two [paired preflights](logs/section4/consistency-v1/)
+lack complete source snapshots. The third captures the measured sources.
+An eight-update development smoke run and a preliminary process audit
+(326 commits, 182 retry requests) have no retained per-trial files. They
+are not part of the reported sample. We do not recreate lost traces from
+their totals. The archived live runs are not reruns of this new code.
 
 ## 2026-12-11 17:15  Tag v0.3.7: Hermetic 48-run equal-gate rerun (108 sessions, 0 leaks), projection ABA re-arming, and 6.66M TLA+ Q1b parity
 

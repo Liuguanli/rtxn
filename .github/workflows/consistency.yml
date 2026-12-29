@@ -20,13 +20,19 @@ jobs:
         with:
           python-version: "3.12"
       - name: Check benchmark invariants
-        run: python -B -m unittest tests.test_consistency tests.test_lifecycle tests.test_checked_output tests.test_notes
+        run: python -B -m unittest tests.test_consistency tests.test_lifecycle tests.test_paper_replay tests.test_checked_output tests.test_notes
+      - name: Replay the same paper schedules
+        shell: bash
+        run: python -B -m bench.paper_replay --fetch | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Compare reviewed revisions
         shell: bash
         run: python -B -m bench.consistency --fetch | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Check assignments, repeated changes and recovery
         shell: bash
         run: python -B -m bench.lifecycle --fetch | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Compare every outcome with the paper snapshot
+        shell: bash
+        run: python -B -m scripts.audit_section4 --replay-dir build/consistency | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:

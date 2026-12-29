@@ -1,0 +1,172 @@
+source,model,run,workload,method,check,value,outcome
+fig1_runs.csv,gemini-4-carbon,git-r1,Sales (worktrees),git,correct,0,failure
+fig1_runs.csv,gemini-4-carbon,mq-r1,Sales (worktrees),mq,correct,0,failure
+fig1_runs.csv,gemini-4-carbon,storm-r1,Sales (shared),storm,correct,1,output
+fig1_runs.csv,gemini-4-carbon,rtxn-r1,Sales (worktrees),rtxn,correct,1,output
+fig1_runs.csv,gemini-4-carbon,shared-r1,Sales (shared),rtxn,correct,1,output
+fig1_runs.csv,gemini-4-carbon,git-r2,Sales (worktrees),git,correct,0,failure
+fig1_runs.csv,gemini-4-carbon,mq-r2,Sales (worktrees),mq,correct,0,failure
+fig1_runs.csv,gemini-4-carbon,storm-r2,Sales (shared),storm,correct,1,output
+fig1_runs.csv,gemini-4-carbon,rtxn-r2,Sales (worktrees),rtxn,correct,1,output
+fig1_runs.csv,gemini-4-carbon,shared-r2,Sales (shared),rtxn,correct,1,output
+fig1_runs.csv,gemini-4-carbon,git-r3,Sales (worktrees),git,correct,0,failure
+fig1_runs.csv,gemini-4-carbon,mq-r3,Sales (worktrees),mq,correct,0,failure
+fig1_runs.csv,gemini-4-carbon,storm-r3,Sales (shared),storm,correct,1,output
+fig1_runs.csv,gemini-4-carbon,rtxn-r3,Sales (worktrees),rtxn,correct,1,output
+fig1_runs.csv,gemini-4-carbon,shared-r3,Sales (shared),rtxn,correct,1,output
+fig1_runs.csv,claude-opus-5.5,git-r1,Sales (worktrees),git,correct,0,failure
+fig1_runs.csv,claude-opus-5.5,mq-r1,Sales (worktrees),mq,correct,0,failure
+fig1_runs.csv,claude-opus-5.5,storm-r1,Sales (shared),storm,correct,0,failure
+fig1_runs.csv,claude-opus-5.5,rtxn-r1,Sales (worktrees),rtxn,correct,1,output
+fig1_runs.csv,claude-opus-5.5,shared-r1,Sales (shared),rtxn,correct,1,output
+fig1_runs.csv,claude-opus-5.5,git-r2,Sales (worktrees),git,correct,0,failure
+fig1_runs.csv,claude-opus-5.5,mq-r2,Sales (worktrees),mq,correct,0,failure
+fig1_runs.csv,claude-opus-5.5,storm-r2,Sales (shared),storm,correct,1,output
+fig1_runs.csv,claude-opus-5.5,rtxn-r2,Sales (worktrees),rtxn,correct,1,output
+fig1_runs.csv,claude-opus-5.5,shared-r2,Sales (shared),rtxn,correct,1,output
+fig1_runs.csv,claude-opus-5.5,git-r3,Sales (worktrees),git,correct,0,failure
+fig1_runs.csv,claude-opus-5.5,mq-r3,Sales (worktrees),mq,correct,0,failure
+fig1_runs.csv,claude-opus-5.5,storm-r3,Sales (shared),storm,correct,0,failure
+fig1_runs.csv,claude-opus-5.5,rtxn-r3,Sales (worktrees),rtxn,correct,1,output
+fig1_runs.csv,claude-opus-5.5,shared-r3,Sales (shared),rtxn,correct,1,output
+fig1_runs.csv,gpt-6.2-sol,git-r1,Sales (worktrees),git,correct,0,failure
+fig1_runs.csv,gpt-6.2-sol,mq-r1,Sales (worktrees),mq,correct,0,failure
+fig1_runs.csv,gpt-6.2-sol,storm-r1,Sales (shared),storm,correct,1,output
+fig1_runs.csv,gpt-6.2-sol,rtxn-r1,Sales (worktrees),rtxn,correct,1,output
+fig1_runs.csv,gpt-6.2-sol,shared-r1,Sales (shared),rtxn,correct,1,output
+fig1_runs.csv,gpt-6.2-sol,git-r2,Sales (worktrees),git,correct,0,failure
+fig1_runs.csv,gpt-6.2-sol,mq-r2,Sales (worktrees),mq,correct,0,failure
+fig1_runs.csv,gpt-6.2-sol,storm-r2,Sales (shared),storm,correct,0,failure
+fig1_runs.csv,gpt-6.2-sol,rtxn-r2,Sales (worktrees),rtxn,correct,1,output
+fig1_runs.csv,gpt-6.2-sol,shared-r2,Sales (shared),rtxn,correct,1,output
+fig1_runs.csv,gpt-6.2-sol,git-r3,Sales (worktrees),git,correct,0,failure
+fig1_runs.csv,gpt-6.2-sol,mq-r3,Sales (worktrees),mq,correct,0,failure
+fig1_runs.csv,gpt-6.2-sol,storm-r3,Sales (shared),storm,correct,0,failure
+fig1_runs.csv,gpt-6.2-sol,rtxn-r3,Sales (worktrees),rtxn,correct,1,output
+fig1_runs.csv,gpt-6.2-sol,shared-r3,Sales (shared),rtxn,correct,1,output
+notes_runs.csv,claude-opus-5.5,git-r1,Note,git,correct,1,output
+notes_runs.csv,claude-opus-5.5,git-r2,Note,git,correct,1,output
+notes_runs.csv,claude-opus-5.5,git-r3,Note,git,correct,1,output
+notes_runs.csv,claude-opus-5.5,rtxn-r1,Note,rtxn,correct,1,output
+notes_runs.csv,claude-opus-5.5,rtxn-r2,Note,rtxn,correct,1,output
+notes_runs.csv,claude-opus-5.5,rtxn-r3,Note,rtxn,correct,1,output
+notes_runs.csv,gemini-4-carbon,git-r1,Note,git,correct,1,output
+notes_runs.csv,gemini-4-carbon,git-r2,Note,git,correct,1,output
+notes_runs.csv,gemini-4-carbon,git-r3,Note,git,correct,1,output
+notes_runs.csv,gemini-4-carbon,rtxn-r1,Note,rtxn,correct,1,output
+notes_runs.csv,gemini-4-carbon,rtxn-r2,Note,rtxn,correct,1,output
+notes_runs.csv,gemini-4-carbon,rtxn-r3,Note,rtxn,correct,1,output
+notes_runs.csv,gpt-6.2-sol,git-r1,Note,git,correct,1,output
+notes_runs.csv,gpt-6.2-sol,git-r2,Note,git,correct,1,output
+notes_runs.csv,gpt-6.2-sol,git-r3,Note,git,correct,1,output
+notes_runs.csv,gpt-6.2-sol,rtxn-r1,Note,rtxn,correct,1,output
+notes_runs.csv,gpt-6.2-sol,rtxn-r2,Note,rtxn,correct,1,output
+notes_runs.csv,gpt-6.2-sol,rtxn-r3,Note,rtxn,correct,1,output
+cooper_runs.csv,gemini-4-carbon,baseline-r1,Click,git,correct,0,failure
+cooper_runs.csv,gemini-4-carbon,mq-r1,Click,mq,correct,1,output
+cooper_runs.csv,gemini-4-carbon,storm-r1,Click,storm,correct,1,output
+cooper_runs.csv,gemini-4-carbon,reactive-r1,Click,rtxn,correct,1,output
+cooper_runs.csv,gemini-4-carbon,ctr-r1,Click,ctr,correct,1,output
+cooper_runs.csv,gemini-4-carbon,occ-r1,Click,occ,correct,1,output
+cooper_runs.csv,gemini-4-carbon,baseline-r2,Click,git,correct,0,failure
+cooper_runs.csv,gemini-4-carbon,mq-r2,Click,mq,correct,1,output
+cooper_runs.csv,gemini-4-carbon,storm-r2,Click,storm,correct,1,output
+cooper_runs.csv,gemini-4-carbon,reactive-r2,Click,rtxn,correct,1,output
+cooper_runs.csv,gemini-4-carbon,ctr-r2,Click,ctr,correct,1,output
+cooper_runs.csv,gemini-4-carbon,occ-r2,Click,occ,correct,1,output
+cooper_runs.csv,gemini-4-carbon,baseline-r3,Click,git,correct,0,failure
+cooper_runs.csv,gemini-4-carbon,mq-r3,Click,mq,correct,1,output
+cooper_runs.csv,gemini-4-carbon,storm-r3,Click,storm,correct,1,output
+cooper_runs.csv,gemini-4-carbon,reactive-r3,Click,rtxn,correct,1,output
+cooper_runs.csv,gemini-4-carbon,ctr-r3,Click,ctr,correct,1,output
+cooper_runs.csv,gemini-4-carbon,occ-r3,Click,occ,correct,1,output
+cooper_runs.csv,claude-opus-5.5,baseline-r1,Click,git,correct,0,failure
+cooper_runs.csv,claude-opus-5.5,mq-r1,Click,mq,correct,1,output
+cooper_runs.csv,claude-opus-5.5,storm-r1,Click,storm,correct,1,output
+cooper_runs.csv,claude-opus-5.5,reactive-r1,Click,rtxn,correct,1,output
+cooper_runs.csv,claude-opus-5.5,ctr-r1,Click,ctr,correct,1,output
+cooper_runs.csv,claude-opus-5.5,occ-r1,Click,occ,correct,1,output
+cooper_runs.csv,claude-opus-5.5,baseline-r2,Click,git,correct,0,failure
+cooper_runs.csv,claude-opus-5.5,mq-r2,Click,mq,correct,1,output
+cooper_runs.csv,claude-opus-5.5,storm-r2,Click,storm,correct,1,output
+cooper_runs.csv,claude-opus-5.5,reactive-r2,Click,rtxn,correct,1,output
+cooper_runs.csv,claude-opus-5.5,ctr-r2,Click,ctr,correct,1,output
+cooper_runs.csv,claude-opus-5.5,occ-r2,Click,occ,correct,1,output
+cooper_runs.csv,claude-opus-5.5,baseline-r3,Click,git,correct,0,failure
+cooper_runs.csv,claude-opus-5.5,mq-r3,Click,mq,correct,1,output
+cooper_runs.csv,claude-opus-5.5,storm-r3,Click,storm,correct,1,output
+cooper_runs.csv,claude-opus-5.5,reactive-r3,Click,rtxn,correct,1,output
+cooper_runs.csv,claude-opus-5.5,ctr-r3,Click,ctr,correct,1,output
+cooper_runs.csv,claude-opus-5.5,occ-r3,Click,occ,correct,1,output
+cooper_runs.csv,gpt-6.2-sol,baseline-r1,Click,git,correct,0,failure
+cooper_runs.csv,gpt-6.2-sol,mq-r1,Click,mq,correct,1,output
+cooper_runs.csv,gpt-6.2-sol,storm-r1,Click,storm,correct,1,output
+cooper_runs.csv,gpt-6.2-sol,reactive-r1,Click,rtxn,correct,1,output
+cooper_runs.csv,gpt-6.2-sol,ctr-r1,Click,ctr,correct,1,output
+cooper_runs.csv,gpt-6.2-sol,occ-r1,Click,occ,correct,1,output
+cooper_runs.csv,gpt-6.2-sol,baseline-r2,Click,git,correct,0,failure
+cooper_runs.csv,gpt-6.2-sol,mq-r2,Click,mq,correct,1,output
+cooper_runs.csv,gpt-6.2-sol,storm-r2,Click,storm,correct,1,output
+cooper_runs.csv,gpt-6.2-sol,reactive-r2,Click,rtxn,correct,1,output
+cooper_runs.csv,gpt-6.2-sol,ctr-r2,Click,ctr,correct,1,output
+cooper_runs.csv,gpt-6.2-sol,occ-r2,Click,occ,correct,1,output
+cooper_runs.csv,gpt-6.2-sol,baseline-r3,Click,git,correct,0,failure
+cooper_runs.csv,gpt-6.2-sol,mq-r3,Click,mq,correct,1,output
+cooper_runs.csv,gpt-6.2-sol,storm-r3,Click,storm,correct,1,output
+cooper_runs.csv,gpt-6.2-sol,reactive-r3,Click,rtxn,correct,1,output
+cooper_runs.csv,gpt-6.2-sol,ctr-r3,Click,ctr,correct,1,output
+cooper_runs.csv,gpt-6.2-sol,occ-r3,Click,occ,correct,1,output
+equal_gate_runs.csv,claude-opus-5.5,ctr-r1,Paper (equal checks),ctr,passed_gate,1,output
+equal_gate_runs.csv,claude-opus-5.5,ctr-r2,Paper (equal checks),ctr,passed_gate,1,output
+equal_gate_runs.csv,claude-opus-5.5,ctr-r3,Paper (equal checks),ctr,passed_gate,1,output
+equal_gate_runs.csv,claude-opus-5.5,mq-r1,Paper (equal checks),mq,passed_gate,1,output
+equal_gate_runs.csv,claude-opus-5.5,mq-r2,Paper (equal checks),mq,passed_gate,1,output
+equal_gate_runs.csv,claude-opus-5.5,mq-r3,Paper (equal checks),mq,passed_gate,1,output
+equal_gate_runs.csv,claude-opus-5.5,occ-r1,Paper (equal checks),occ,passed_gate,1,output
+equal_gate_runs.csv,claude-opus-5.5,occ-r2,Paper (equal checks),occ,passed_gate,1,output
+equal_gate_runs.csv,claude-opus-5.5,occ-r3,Paper (equal checks),occ,passed_gate,1,output
+equal_gate_runs.csv,claude-opus-5.5,rtxn-r1,Paper (equal checks),rtxn,passed_gate,1,output
+equal_gate_runs.csv,claude-opus-5.5,rtxn-r2,Paper (equal checks),rtxn,passed_gate,1,output
+equal_gate_runs.csv,claude-opus-5.5,rtxn-r3,Paper (equal checks),rtxn,passed_gate,1,output
+equal_gate_runs.csv,gemini-4-carbon,ctr-r1,Paper (equal checks),ctr,passed_gate,1,output
+equal_gate_runs.csv,gemini-4-carbon,ctr-r2,Paper (equal checks),ctr,passed_gate,1,output
+equal_gate_runs.csv,gemini-4-carbon,ctr-r3,Paper (equal checks),ctr,passed_gate,1,output
+equal_gate_runs.csv,gemini-4-carbon,mq-r1,Paper (equal checks),mq,passed_gate,1,output
+equal_gate_runs.csv,gemini-4-carbon,mq-r2,Paper (equal checks),mq,passed_gate,1,output
+equal_gate_runs.csv,gemini-4-carbon,mq-r3,Paper (equal checks),mq,passed_gate,1,output
+equal_gate_runs.csv,gemini-4-carbon,occ-r1,Paper (equal checks),occ,passed_gate,1,output
+equal_gate_runs.csv,gemini-4-carbon,occ-r2,Paper (equal checks),occ,passed_gate,1,output
+equal_gate_runs.csv,gemini-4-carbon,occ-r3,Paper (equal checks),occ,passed_gate,1,output
+equal_gate_runs.csv,gemini-4-carbon,rtxn-r1,Paper (equal checks),rtxn,passed_gate,1,output
+equal_gate_runs.csv,gemini-4-carbon,rtxn-r2,Paper (equal checks),rtxn,passed_gate,1,output
+equal_gate_runs.csv,gemini-4-carbon,rtxn-r3,Paper (equal checks),rtxn,passed_gate,1,output
+equal_gate_runs.csv,gpt-6.2-sol,ctr-r1,Paper (equal checks),ctr,passed_gate,1,output
+equal_gate_runs.csv,gpt-6.2-sol,ctr-r2,Paper (equal checks),ctr,passed_gate,1,output
+equal_gate_runs.csv,gpt-6.2-sol,ctr-r3,Paper (equal checks),ctr,passed_gate,1,output
+equal_gate_runs.csv,gpt-6.2-sol,mq-r1,Paper (equal checks),mq,passed_gate,1,output
+equal_gate_runs.csv,gpt-6.2-sol,mq-r2,Paper (equal checks),mq,passed_gate,1,output
+equal_gate_runs.csv,gpt-6.2-sol,mq-r3,Paper (equal checks),mq,passed_gate,1,output
+equal_gate_runs.csv,gpt-6.2-sol,occ-r1,Paper (equal checks),occ,passed_gate,1,output
+equal_gate_runs.csv,gpt-6.2-sol,occ-r2,Paper (equal checks),occ,passed_gate,1,output
+equal_gate_runs.csv,gpt-6.2-sol,occ-r3,Paper (equal checks),occ,passed_gate,1,output
+equal_gate_runs.csv,gpt-6.2-sol,rtxn-r1,Paper (equal checks),rtxn,passed_gate,1,output
+equal_gate_runs.csv,gpt-6.2-sol,rtxn-r2,Paper (equal checks),rtxn,passed_gate,1,output
+equal_gate_runs.csv,gpt-6.2-sol,rtxn-r3,Paper (equal checks),rtxn,passed_gate,1,output
+unbarriered_runs.csv,claude-opus-5.5,git-r1,Paper (no barrier),git,eval_consistent_main,0,failure
+unbarriered_runs.csv,claude-opus-5.5,git-r2,Paper (no barrier),git,eval_consistent_main,0,failure
+unbarriered_runs.csv,claude-opus-5.5,git-r3,Paper (no barrier),git,eval_consistent_main,0,failure
+unbarriered_runs.csv,claude-opus-5.5,rtxn-r1,Paper (no barrier),rtxn,eval_consistent_main,1,output
+unbarriered_runs.csv,claude-opus-5.5,rtxn-r2,Paper (no barrier),rtxn,p2_note_flagged_main,1,registered_note_alert
+unbarriered_runs.csv,claude-opus-5.5,rtxn-r3,Paper (no barrier),rtxn,eval_consistent_main,1,output
+unbarriered_runs.csv,gemini-4-carbon,git-r1,Paper (no barrier),git,eval_consistent_main,0,failure
+unbarriered_runs.csv,gemini-4-carbon,git-r2,Paper (no barrier),git,eval_consistent_main,0,failure
+unbarriered_runs.csv,gemini-4-carbon,git-r3,Paper (no barrier),git,eval_consistent_main,0,failure
+unbarriered_runs.csv,gemini-4-carbon,rtxn-r1,Paper (no barrier),rtxn,eval_consistent_main,1,output
+unbarriered_runs.csv,gemini-4-carbon,rtxn-r2,Paper (no barrier),rtxn,eval_consistent_main,1,output
+unbarriered_runs.csv,gemini-4-carbon,rtxn-r3,Paper (no barrier),rtxn,eval_consistent_main,1,output
+unbarriered_runs.csv,gpt-6.2-sol,git-r1,Paper (no barrier),git,eval_consistent_main,0,failure
+unbarriered_runs.csv,gpt-6.2-sol,git-r2,Paper (no barrier),git,eval_consistent_main,0,failure
+unbarriered_runs.csv,gpt-6.2-sol,git-r3,Paper (no barrier),git,eval_consistent_main,0,failure
+unbarriered_runs.csv,gpt-6.2-sol,rtxn-r1,Paper (no barrier),rtxn,eval_consistent_main,1,output
+unbarriered_runs.csv,gpt-6.2-sol,rtxn-r2,Paper (no barrier),rtxn,eval_consistent_main,1,output
+unbarriered_runs.csv,gpt-6.2-sol,rtxn-r3,Paper (no barrier),rtxn,eval_consistent_main,1,output

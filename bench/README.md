@@ -1,7 +1,8 @@
 # Benchmarks
 
-For the Vision paper, start with the [paired checks](#paired-consistency-benchmark)
-and [lifecycle supplement](#lifecycle-supplement). The table below retains
+For the Vision paper, start with the [common replay](#common-paper-replay).
+The [paired checks](#paired-consistency-benchmark) and
+[lifecycle supplement](#lifecycle-supplement) test narrower properties. The table below retains
 the section numbers of the original experiment archive. Run from the
 repository root. The archived commands regenerate CSV files in
 [`results/`](../results/), which the plots read through copies;
@@ -197,6 +198,56 @@ README run the same commands and record each run in `logs/`.
   `bench.store_ablation --quick` (under 60 s) print and write nothing.
 
 Timings depend on the machine; tool-call counts and rounds do not.
+
+## Common paper replay
+
+`make bench-paper` (or `python3.12 -B -m bench.paper_replay --fetch`) runs
+`paper-replay-v1` without models or Docker. For offline use replace `--fetch`
+with `--baselines DIR --asyncodebench PATH`. Use the two clean checkouts
+listed below and [AsynCodeBench at 2a639b0](https://github.com/KaituoZhang/AsynCodeBench/tree/2a639b049f249e79eb2031876bc06a110be9ac3a/manifests/pilot/v0.3/metrics).
+Missing manifests, mismatched contracts, incomplete peers and changes to
+publication order are errors. The small synthetic fallback used by unit
+tests in `xfile.py` is **not** allowed for a measured run.
+
+The 15 manifests contain 44 dependency points. We take all 40 whose input
+and output file sets are disjoint. This is a replay of version dependencies,
+not a run of the underlying coding tasks. Each producer replaces all input
+versions together. Each consumer derives all outputs from those inputs.
+`xfile._schedule_pair` schedules both tasks with seeds 1–5, including both
+edit hunks per file and a module-test step. A trace in `detail.order` lists
+planned producer (`P`) and consumer (`C`) tool positions, not extra repair
+calls. The task, dependency and seed identify the same trace across methods.
+
+| Window fixed before running a method | Required observation | Compared methods |
+|---|---|---|
+| Producer finishes first (103) | All consumer outputs commit with the current version. A rejection alone is not success. | Git, MQ, OCC, CTR, rtxn, ROCC, MemTX with and without revocation |
+| Consumer finishes first (97) | A later replacement signals an obsolete dependent. Score once per contract, not per file. | Git, MQ, OCC, CTR, rtxn, DUNE, MemTX with and without revocation |
+
+* The five file arms reuse `xfile.py`. Git and MQ have identical dictionary
+  models here: disjoint edits, no covering test. OCC, CTR and rtxn use Git
+  worktrees and SQLite. Only rtxn registers the outputs for later notification.
+* The **ROCC model** projects each trace onto one atomic input update, the
+  first input read, the draft and both finish operations. No update can split
+  the input reads in this projection. The model consumes a pending notice
+  at finish and assumes cooperative repair. It does not implement persistence.
+  MTPO can reorder completion, so it stays in the separate 20-order check.
+* **MemTX** runs the released manager at high isolation, one slot per path,
+  with version IDs from `retrieve` and direct `derived_from` edges on summaries.
+  The last hunk stages each write. `MemTX` uses same-source supersession.
+  `MemTX+revoke` calls `abort_memory` on the old sources before the update.
+  These are different operations. A full consumer abort allows a fresh read
+  and one retry; a partial commit is not a repair. Retraction is measured
+  by disappearance from `current_belief_view`, not by a rewritten file.
+* **DUNE** receives the same explicit input-to-output links in consumer-first
+  histories. Its released solver computes validity before and after supersession,
+  with confidence 1, dependency weight 12, warm start and a disconnected
+  control. A native invalid state is a signal, not a commit gate or a QA score.
+
+There is one producer update, and repairs are scripted. A warning, an invalid
+graph node and a hidden belief are comparable only as **signals**. Unmeasured
+windows have no trial rows, not zero successes. No model tokens, throughput
+or end-to-end Copilot quality are inferred from these schedules. Output goes to
+`build/consistency/paper-replay-v1/<UTC>/` in the same format as the checks below.
 
 ## Paired consistency benchmark
 

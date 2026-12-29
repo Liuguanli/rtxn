@@ -31,8 +31,8 @@ NEED_BASELINES = @test -d "$(EVAL_ROOT)/baselines/STORM" && test -d "$(EVAL_ROOT
 	{ echo "no STORM or Claim Plane checkout in $(EVAL_ROOT)/baselines: run bash eval/setup.sh baselines" >&2; exit 2; }
 
 .PHONY: help check test verify example stress smoke bench-overhead bench-workload bench-scale \
-	bench-cooperbench bench-xfile bench-consistency bench-lifecycle bench-projection bench-scan bench-robust bench-forge bench-agents bench-store bench figures \
-	check-readme frontier-summary repro sync-paper check-paper clean pilot pilot-summary pg-start pg-stop \
+	bench-cooperbench bench-xfile bench-consistency bench-lifecycle bench-paper bench-projection bench-scan bench-robust bench-forge bench-agents bench-store bench figures \
+	check-readme audit-paper frontier-summary repro sync-paper check-paper clean pilot pilot-summary pg-start pg-stop \
 	check-pg
 
 help: ## List the targets
@@ -47,6 +47,9 @@ bench-consistency: ## Paired consistency checks: pinned MemTX and DUNE, CoAgent 
 
 bench-lifecycle: ## Fixed assignments, repeated source changes, view checks and recovery, no LLM calls
 	$(REPLAY_PY) -B -m bench.lifecycle --fetch
+
+bench-paper: ## Same 200 AsynCodeBench schedules across file, memory and protocol interfaces
+	$(REPLAY_PY) -B -m bench.paper_replay --fetch --workers $(JOBS)
 
 test: ## Unit and end-to-end tests (standard-library unittest)
 	$(PYTHON) -B -m unittest discover -s tests -t .
@@ -148,7 +151,10 @@ figures: ## figures/*.png and the generated results in EXPERIMENTS.md, from resu
 	$(UV) run --script scripts/make_figures.py
 	$(PYTHON) scripts/update_readme.py
 
-check-readme: ## Fail if the generated results in EXPERIMENTS.md are stale; re-checks the synthetic-workload runs, 3-model frontier vs. 4-model archive summaries, and the invariants of the replay, robustness, forgery, many-agent, and store benchmarks
+audit-paper: ## Verify archived trials, savings, TLC traces and benchmark manifests without network or models
+	$(PYTHON) -B -m scripts.audit_section4
+
+check-readme: audit-paper ## Fail if the generated results in EXPERIMENTS.md are stale; re-checks the synthetic-workload runs, 3-model frontier vs. 4-model archive summaries, and the invariants of the replay, robustness, forgery, many-agent, and store benchmarks
 	$(PYTHON) scripts/update_readme.py --check
 	$(PYTHON) -B scripts/frontier_summary.py --check
 

@@ -1,0 +1,86 @@
+{
+  "coagent_paper_model": "https://arxiv.org/abs/2606.15376v2",
+  "code": {
+    "bench/consistency.py": "af276b300ca165df8ddd7809b6e9d00bc7c73470d0622d42cb09a5344bf1a64f",
+    "bench/peer_adapters.py": "ef7d797aa5f818c20109f3741735a4b915d4f0df56b993cc09be962c5a7bf800",
+    "bench/xfile.py": "c56740186cb74c75e88bce9432a3c28fe12b997a35f98312d656f6483d793627",
+    "rtxn/__init__.py": "25a143f75ee675f60d59a99b5d9907d505e1f9fa4adf59f96837bb9600a87711",
+    "rtxn/__main__.py": "e875c7fb725bfbbf63fa02ad60ef4a3bd597a020d8719fdc88b17aba3a6971f0",
+    "rtxn/agent_config.py": "e77ac8b0fe6efd05fbb11ca99ac346cc0ff2a609caa517b043bc48bc540b26b0",
+    "rtxn/cli.py": "a501b105252e1b61400a955249ac5fcf53551b6f1f860234aa4c51896ddc426e",
+    "rtxn/coordinator.py": "21156be1065cdc1e884f2819f0a51061f502b33e39e154c838ca4e315e230a24",
+    "rtxn/deps.py": "a6c03613f8c200491d3f506ed6ded4cef4837c13d09d981d55af120cd69e26c8",
+    "rtxn/env.py": "31c2f76510319aefa5f867e25e0b7f69bbc1da6cf77bfbfc251a8f3b68d5ebaf",
+    "rtxn/gateway.py": "d0de30690b162b9fbfdcdb6caae255d75ea7f3198ffe9577ccbbc4adf3749882",
+    "rtxn/gc.py": "f60103ae6fcd3caa362c54447f30eb452969c44a2d2672deae09dcaea46bd5d4",
+    "rtxn/gitstore.py": "d476add89ad3d01c6bc206b701cf66fc897aaa46bd86bea64cc0b514e7d08d43",
+    "rtxn/hooks.py": "9e7bf7d07267a54a715ac99fc4b1dc963cb9bca74989660a940e4c602565cbbd",
+    "rtxn/mcp_server.py": "4b8ce031be63f741093e62b856e9abb5fa5f9290a693dcef3089ca073d7edc41",
+    "rtxn/notes.py": "e71ddf6eceac9d2d4c298a9f77db551729fc13928357d25e016e5da19269b64c",
+    "rtxn/pgstore.py": "baf804498f1fc050af73456c7174f99f9b2f0b43726f4cb38f5be546082ab1da",
+    "rtxn/projections.py": "77f0bddfb08eaaa66953bc8f3d02d3ad648efbe3b235b243ac4ecd6a650bc016",
+    "rtxn/recover.py": "c727ca98f8fc194b7f207337db8482df1402a1ab61fc8a7cf88c4c016034cc71",
+    "rtxn/shared.py": "479747a52193dfe9476dd6ca014f287cd0a96f1add4fad80fa29f6aa1f678592",
+    "rtxn/store.py": "a70b9ab5f57c0fa2bb8fa5814259974ec726da8affd5c5fcdb24bb9ccab04748",
+    "rtxn/substrate.py": "d251127159832098db0c4ba7225a582e18b9c66a4607cf618e41629f837deea3",
+    "rtxn/validator.py": "322a1e2e27cbd060d5e843a09a97be043c796a41d98a3e0d790b6076a95117e2"
+  },
+  "git": {
+    "changed": [
+      "Makefile",
+      "README.md",
+      "bench/README.md",
+      "com.github.copilot/hooks/hooks.json",
+      "rtxn/README.md",
+      "rtxn/cli.py",
+      "rtxn/deps.py",
+      "rtxn/hooks.py",
+      "rtxn/shared.py",
+      "scripts/rtxn-hook.ps1",
+      "scripts/rtxn-hook.sh",
+      "tests/test_cli.py",
+      "tests/test_hooks.py",
+      "tests/test_shared.py"
+    ],
+    "commit": "3e99b498137a51a5529c83ea15b85a65ab244872",
+    "dirty": true,
+    "untracked": [
+      ".github/workflows/consistency.yml",
+      "bench/consistency.py",
+      "bench/peer_adapters.py",
+      "tests/test_consistency.py"
+    ]
+  },
+  "machine": {
+    "cores": "10",
+    "cpu": "Apple M4",
+    "git": "git version 2.54.0",
+    "os": "macOS-26.5.2-arm64-arm-64bit",
+    "python": "3.12.13",
+    "sqlite": "3.53.2"
+  },
+  "not_measured": [
+    "CoAgent upstream implementation",
+    "DRM-Bench QA",
+    "LLM tokens",
+    "speed"
+  ],
+  "peers": {
+    "dune": {
+      "repository": "https://github.com/makexine/DUNE.git",
+      "revision": "ddc0a424ca7f9f033dbc471b5a1cba5f0eb96b18",
+      "upstream_head": "ddc0a424ca7f9f033dbc471b5a1cba5f0eb96b18"
+    },
+    "memtx": {
+      "repository": "https://github.com/lxy1134/MEMTX_.git",
+      "revision": "4e1124ccd5fd384857463020e3497aa73ec93be6",
+      "upstream_head": "4e1124ccd5fd384857463020e3497aa73ec93be6"
+    }
+  },
+  "sha256": {
+    "observations.csv": "2371bc1a53439db8d4050e1385007dd3b9dd235379817b2708b559d2d26726b1",
+    "summary.txt": "08c81f9373e9babd0b2846dd271f9300033c434a550daf07cf6901ccd045cb60"
+  },
+  "utc": "20261228T140843.208857Z",
+  "version": "consistency-v1"
+}

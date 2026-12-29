@@ -40,6 +40,7 @@ KEYS: Dict[str, Tuple[str, ...]] = {
     "interleavings.csv": ("case", "method", "order"),
     "consistency_v1.csv": ("suite", "case", "method"),
     "lifecycle_v1.csv": ("suite", "case", "method"),
+    "paper_replay.csv": ("suite", "case", "method"),
     "pilot.csv": ("pair", "strategy"),
     "cooper.csv": ("model", "cell"),
     "cooper_runs.csv": ("model", "run"),

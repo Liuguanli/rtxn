@@ -1,0 +1,40 @@
+test,method,trials,passes_excluding_live_alert,live_alerts_passed,failures
+Write skew,git,20,2,0,18
+Write skew,mq,20,2,0,18
+Write skew,occ,20,20,0,0
+Write skew,ctr,20,20,0,0
+Write skew,rtxn,20,20,0,0
+Phantom,git,20,11,0,9
+Phantom,mq,20,11,0,9
+Phantom,occ,20,20,0,0
+Phantom,ctr,20,20,0,0
+Phantom,rtxn,20,20,0,0
+Stale read,git,103,0,0,103
+Stale read,mq,103,0,0,103
+Stale read,occ,103,103,0,0
+Stale read,ctr,103,103,0,0
+Stale read,rtxn,103,103,0,0
+Stale view,git,97,0,0,97
+Stale view,mq,97,0,0,97
+Stale view,occ,97,0,0,97
+Stale view,ctr,97,0,0,97
+Stale view,rtxn,97,97,0,0
+Sales (worktrees),git,9,0,0,9
+Sales (worktrees),mq,9,0,0,9
+Sales (worktrees),rtxn,9,9,0,0
+Sales (shared),storm,9,5,0,4
+Sales (shared),rtxn,9,9,0,0
+Note,git,9,9,0,0
+Note,rtxn,9,9,0,0
+Click,git,9,0,0,9
+Click,mq,9,9,0,0
+Click,occ,9,9,0,0
+Click,ctr,9,9,0,0
+Click,storm,9,9,0,0
+Click,rtxn,9,9,0,0
+Paper (equal checks),mq,9,9,0,0
+Paper (equal checks),occ,9,9,0,0
+Paper (equal checks),ctr,9,9,0,0
+Paper (equal checks),rtxn,9,9,0,0
+Paper (no barrier),git,9,0,0,9
+Paper (no barrier),rtxn,9,8,1,0

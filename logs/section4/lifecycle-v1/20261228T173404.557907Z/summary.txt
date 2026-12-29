@@ -1,0 +1,18 @@
+suite | method | evidence | passed / checked
+---|---|---|---
+S2-conflict | MemTX | implementation | 10 / 10
+S2-conflict | rtxn | file-mapping | 10 / 10
+S2-conflict | rtxn+assignment | no literal: default | 10 / 10
+S2-control | MemTX | implementation | 5 / 5
+S2-control | rtxn | file-mapping | 4 / 5
+S2-control | rtxn+assignment | first-turn literal | 5 / 5
+gate-changed | rtxn | script | 32 / 32
+gate-changed | rtxn+recompute | script | 32 / 32
+gate-equivalent | rtxn | script | 0 / 64
+gate-equivalent | rtxn+recompute | script | 64 / 64
+gate-ignored | rtxn | script | 0 / 32
+gate-ignored | rtxn+recompute | script | 32 / 32
+recovery | rtxn | after-CAS | 18 / 18
+recovery | rtxn+recompute | after-CAS | 18 / 18
+views | rtxn | exact set | 128 / 128
+views | rtxn+recompute | exact set | 128 / 128

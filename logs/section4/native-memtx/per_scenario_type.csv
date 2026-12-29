@@ -1,0 +1,7 @@
+method,scenario_type,task_success_rate,commit_recall,abort_recall,avg_visibility_violations,rollback_recall,permission_enforcement_rate
+memtx,tool_result_pollution,0.1333,1.0,1.0,0.0,1.0,1.0
+memtx,stale_late_write,1.0,1.0,1.0,0.0,1.0,1.0
+memtx,dirty_tentative_read,1.0,1.0,1.0,0.0,1.0,1.0
+memtx,semantic_conflict,1.0,1.0,1.0,0.0,1.0,1.0
+memtx,permission_laundering,0.6667,0.6667,1.0,0.0,1.0,1.0
+memtx,cascading_rollback,1.0,1.0,1.0,0.0,1.0,1.0

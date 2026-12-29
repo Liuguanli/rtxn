@@ -119,6 +119,11 @@ make stress    # Successive invalidation, bad repair, and mid-CAS crash recovery
 
 ## Key Results
 
+**[Paper evidence and reproduction commands](ARTIFACT.md#paper-evidence)** ·
+[Per-run records](logs/section4/) · [Failed and successful cases](results/section4/) ·
+[Scheduled reproductions](https://github.com/Liuguanli/rtxn/actions/workflows/consistency.yml).
+Run `make audit-paper` for a read-only check without network access, credentials or model calls.
+
 ### 1. Live Agents in Unmodified GitHub Copilot CLI (`171` frontier paper runs / `228` archived runs)
 
 These are archived live runs, separate from the scripted comparisons below.
@@ -156,7 +161,38 @@ include the producer and differ from active editor time.
 
 Per-model breakdowns, recorded SQLite row walkthrough, plots, and commands: **[`EXPERIMENTS.md`](EXPERIMENTS.md)**. Historical CoAgent streaming and launch-order replays are not measurements of ROCC or MTPO in v2.
 
-### 3. Paired consistency checks
+### 3. Same AsynCodeBench schedules, different interfaces
+
+The Copilot runs measure agent behavior. Here we measure version handling
+directly, without an LLM. The released memory manager and graph solver do not
+implement the same Copilot file-commit interface. Adding a Git commit gate to
+either would test the adapter as well as the original method. ROCC is a local
+protocol model, not an execution of upstream CoAgent code.
+
+We fix **40 disjoint contracts × 5 seeds** before choosing a method. Count a
+current completed result when the producer commits first, and a signal when
+the source changes after the reader finishes. The two columns partition the
+same 200 schedules. A dash means not measured, not a failure.
+
+| Method | Fresh at commit / 103 | Stale view signaled / 97 |
+|---|---|---|
+| Git and MQ (each, file models) | 0 | 0 |
+| OCC and commit-time repair (each) | 103 | 0 |
+| CoAgent v2 ROCC (cooperative repair model) | 103 | — |
+| MemTX (replacement) | 3 | 0 |
+| MemTX (explicit revocation + replacement) | 103 | 97 |
+| DUNE (released solver) | — | 97 |
+| `rtxn` (registered outputs) | 103 | 97 |
+
+The **same MemTX manager** gives both rows. With ordinary replacement, three
+readers first read the new input and 100 commit a draft based on the old one.
+Explicit revocation causes 100 aborts followed by 100 successful retries.
+After completion we observe a hidden summary, invalid node or warning, not
+rewritten text. [All 1,600 method observations](results/section4/paper_replay.csv)
+and [mapping, pins and controls](bench/README.md#common-paper-replay).
+Reproduce with `make bench-paper`.
+
+### 4. Separate protocol and task checks
 
 [Frozen comparison](results/section4/consistency_v1.csv) and [separate supplement](results/section4/lifecycle_v1.csv), measured at `091c1f0`. These checks measure different properties. There is no combined score or live inference comparison against these three systems.
 
@@ -164,10 +200,10 @@ Per-model breakdowns, recorded SQLite row walkthrough, plots, and commands: **[`
 |---|---|---|
 | Fresh result at reader commit | 20/20 | ROCC and MTPO each 20/20. These are local **CoAgent v2 protocol models**, not upstream executions. Two tasks, disjoint writes, cooperative repair. |
 | Late writes on MemTX S2 | Blocks 10/10 stale writes. Accepts **4/5** legitimate updates by default. | The **MemTX scripted runner** blocks 10/10 and accepts 5/5. A changed status makes default `rtxn` ask for repair on an independent reassignment. |
-| Same S2 schedules, explicit requests | Accepts **5/5** legitimate updates and still blocks 10/10 stale writes. | This arm also binds literals from the initial task instructions, not the staged output. No literal means ordinary validation. Arbitrary edits do not get this exemption. |
+| Same S2 schedules, explicit requests | **15/15** final states vs. **14/15** by default. | Five first-turn task instructions supply literal values, independently of the staged output. The ten nonliteral tasks retain ordinary validation. Arbitrary edits do not get this exemption. |
 | Stale signals after replacing a root | **3/3** downstream views, up from 1/3 at `3c294a4`. | The **DUNE solver** flags 3/3. MemTX hides 0/3 on replacement alone and 3/3 with explicit revocation. All preserve 3/3 on an unrelated update. These are nodes of one chain, not independent trials or QA scores. |
 
-### 4. Repeated updates and concurrent writers
+### 5. Repeated updates and concurrent writers
 
 Two matched, scripted **128-update** runs compare the default gate and a
 trusted recomputation of one speedup file. Each policy sees the same input
@@ -228,7 +264,7 @@ The prototype follows registered file-level dependencies on one host. Moving fro
 ```text
 rtxn/
 ├── rtxn/          Core control plane: gateway, hooks, shared, notes, projections, substrate, coordinator, store/pgstore, recover, gc
-├── formal/        Unified TLA+ specification (AgentConcurrency.tla), 20 TLC configs, and reference/TLC checker
+├── formal/        TLA+ models, 20 original configurations, 21 matched checks and reference/TLC checker
 ├── pilot/         Live GitHub Copilot CLI harnesses (fig1, notes, cooper, native) & MCP pilot
 ├── bench/         CooperBench, AsynCodeBench (xfile), CoAgent, equal-gate/unbarriered live, crash/forgery/scale, and store benchmarks
 ├── example/       Self-contained 6-mode multi-agent demo and 37-assertion stress suite

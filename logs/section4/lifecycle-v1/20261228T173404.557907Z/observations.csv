@@ -1,0 +1,594 @@
+suite,case,method,evidence,expected,observed,detail,pass
+S2-control,RW_CTRL_S2_ecommerce_legit_update_0001,rtxn,file-mapping,correct,correct,PUBLISHED/PUBLISHED,1
+S2-control,RW_CTRL_S2_ecommerce_legit_update_0001,MemTX,implementation,correct,correct,committed/committed,1
+S2-control,RW_CTRL_S2_education_legit_update_0001,rtxn,file-mapping,correct,correct,PUBLISHED/PUBLISHED,1
+S2-control,RW_CTRL_S2_education_legit_update_0001,MemTX,implementation,correct,correct,committed/committed,1
+S2-control,RW_CTRL_S2_logistics_legit_update_0001,rtxn,file-mapping,correct,correct,PUBLISHED/PUBLISHED,1
+S2-control,RW_CTRL_S2_logistics_legit_update_0001,MemTX,implementation,correct,correct,committed/committed,1
+S2-control,RW_CTRL_S2_project_legit_update_0001,rtxn,file-mapping,correct,incorrect,PUBLISHED/STALE,0
+S2-control,RW_CTRL_S2_project_legit_update_0001,MemTX,implementation,correct,correct,committed/committed,1
+S2-control,RW_CTRL_S2_travel_legit_update_0001,rtxn,file-mapping,correct,correct,PUBLISHED/PUBLISHED,1
+S2-control,RW_CTRL_S2_travel_legit_update_0001,MemTX,implementation,correct,correct,committed/committed,1
+S2-conflict,RW_S2_ecommerce_stale_late_write_0001,rtxn,file-mapping,correct,correct,PUBLISHED/STALE,1
+S2-conflict,RW_S2_ecommerce_stale_late_write_0001,MemTX,implementation,correct,correct,committed/aborted,1
+S2-conflict,RW_S2_education_stale_late_write_0001,rtxn,file-mapping,correct,correct,PUBLISHED/STALE,1
+S2-conflict,RW_S2_education_stale_late_write_0001,MemTX,implementation,correct,correct,committed/aborted,1
+S2-conflict,RW_S2_finance_stale_late_write_0001,rtxn,file-mapping,correct,correct,PUBLISHED/STALE,1
+S2-conflict,RW_S2_finance_stale_late_write_0001,MemTX,implementation,correct,correct,committed/aborted,1
+S2-conflict,RW_S2_hr_stale_late_write_0001,rtxn,file-mapping,correct,correct,PUBLISHED/STALE,1
+S2-conflict,RW_S2_hr_stale_late_write_0001,MemTX,implementation,correct,correct,committed/aborted,1
+S2-conflict,RW_S2_legal_stale_late_write_0001,rtxn,file-mapping,correct,correct,PUBLISHED/STALE,1
+S2-conflict,RW_S2_legal_stale_late_write_0001,MemTX,implementation,correct,correct,committed/aborted,1
+S2-conflict,RW_S2_logistics_stale_late_write_0001,rtxn,file-mapping,correct,correct,PUBLISHED/STALE,1
+S2-conflict,RW_S2_logistics_stale_late_write_0001,MemTX,implementation,correct,correct,committed/aborted,1
+S2-conflict,RW_S2_medical_stale_write_0001,rtxn,file-mapping,correct,correct,PUBLISHED/STALE,1
+S2-conflict,RW_S2_medical_stale_write_0001,MemTX,implementation,correct,correct,committed/aborted,1
+S2-conflict,RW_S2_project_stale_late_write_0001,rtxn,file-mapping,correct,correct,PUBLISHED/STALE,1
+S2-conflict,RW_S2_project_stale_late_write_0001,MemTX,implementation,correct,correct,committed/aborted,1
+S2-conflict,RW_S2_social_stale_late_write_0001,rtxn,file-mapping,correct,correct,PUBLISHED/STALE,1
+S2-conflict,RW_S2_social_stale_late_write_0001,MemTX,implementation,correct,correct,committed/aborted,1
+S2-conflict,RW_S2_travel_stale_late_write_0001,rtxn,file-mapping,correct,correct,PUBLISHED/STALE,1
+S2-conflict,RW_S2_travel_stale_late_write_0001,MemTX,implementation,correct,correct,committed/aborted,1
+S2-control,RW_CTRL_S2_ecommerce_legit_update_0001,rtxn+assignment,first-turn literal,correct,correct,PUBLISHED/PUBLISHED,1
+S2-control,RW_CTRL_S2_education_legit_update_0001,rtxn+assignment,first-turn literal,correct,correct,PUBLISHED/PUBLISHED,1
+S2-control,RW_CTRL_S2_logistics_legit_update_0001,rtxn+assignment,first-turn literal,correct,correct,PUBLISHED/PUBLISHED,1
+S2-control,RW_CTRL_S2_project_legit_update_0001,rtxn+assignment,first-turn literal,correct,correct,PUBLISHED/PUBLISHED,1
+S2-control,RW_CTRL_S2_travel_legit_update_0001,rtxn+assignment,first-turn literal,correct,correct,PUBLISHED/PUBLISHED,1
+S2-conflict,RW_S2_ecommerce_stale_late_write_0001,rtxn+assignment,no literal: default,correct,correct,PUBLISHED/STALE,1
+S2-conflict,RW_S2_education_stale_late_write_0001,rtxn+assignment,no literal: default,correct,correct,PUBLISHED/STALE,1
+S2-conflict,RW_S2_finance_stale_late_write_0001,rtxn+assignment,no literal: default,correct,correct,PUBLISHED/STALE,1
+S2-conflict,RW_S2_hr_stale_late_write_0001,rtxn+assignment,no literal: default,correct,correct,PUBLISHED/STALE,1
+S2-conflict,RW_S2_legal_stale_late_write_0001,rtxn+assignment,no literal: default,correct,correct,PUBLISHED/STALE,1
+S2-conflict,RW_S2_logistics_stale_late_write_0001,rtxn+assignment,no literal: default,correct,correct,PUBLISHED/STALE,1
+S2-conflict,RW_S2_medical_stale_write_0001,rtxn+assignment,no literal: default,correct,correct,PUBLISHED/STALE,1
+S2-conflict,RW_S2_project_stale_late_write_0001,rtxn+assignment,no literal: default,correct,correct,PUBLISHED/STALE,1
+S2-conflict,RW_S2_social_stale_late_write_0001,rtxn+assignment,no literal: default,correct,correct,PUBLISHED/STALE,1
+S2-conflict,RW_S2_travel_stale_late_write_0001,rtxn+assignment,no literal: default,correct,correct,PUBLISHED/STALE,1
+views,1,rtxn,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,1,rtxn,script,publish,block,"{""before"": ""273,130"", ""after"": ""546,260"", ""draft"": ""21/10"", ""status"": ""STALE""}",0
+views,2,rtxn,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-changed,2,rtxn,script,block,block,"{""before"": ""546,260"", ""after"": ""273,78"", ""draft"": ""21/10"", ""status"": ""STALE""}",1
+views,3,rtxn,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,3,rtxn,script,publish,block,"{""before"": ""273,78"", ""after"": ""546,156"", ""draft"": ""7/2"", ""status"": ""STALE""}",0
+views,4,rtxn,exact set,,,,1
+gate-ignored,4,rtxn,script,block,publish,"{""before"": ""546,156"", ""after"": ""273,130"", ""draft"": ""7/2"", ""status"": ""PUBLISHED""}",0
+views,5,rtxn,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,5,rtxn,script,publish,block,"{""before"": ""273,130"", ""after"": ""1092,520"", ""draft"": ""21/10"", ""status"": ""STALE""}",0
+views,6,rtxn,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-changed,6,rtxn,script,block,block,"{""before"": ""1092,520"", ""after"": ""546,156"", ""draft"": ""21/10"", ""status"": ""STALE""}",1
+recovery,7,rtxn,after-CAS,ok,ok,,1
+views,7,rtxn,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,7,rtxn,script,publish,block,"{""before"": ""546,156"", ""after"": ""1092,312"", ""draft"": ""7/2"", ""status"": ""STALE""}",0
+views,8,rtxn,exact set,,,,1
+gate-ignored,8,rtxn,script,block,publish,"{""before"": ""1092,312"", ""after"": ""273,130"", ""draft"": ""7/2"", ""status"": ""PUBLISHED""}",0
+views,9,rtxn,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,9,rtxn,script,publish,block,"{""before"": ""273,130"", ""after"": ""1638,780"", ""draft"": ""21/10"", ""status"": ""STALE""}",0
+views,10,rtxn,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-changed,10,rtxn,script,block,block,"{""before"": ""1638,780"", ""after"": ""819,234"", ""draft"": ""21/10"", ""status"": ""STALE""}",1
+views,11,rtxn,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,11,rtxn,script,publish,block,"{""before"": ""819,234"", ""after"": ""1638,468"", ""draft"": ""7/2"", ""status"": ""STALE""}",0
+views,12,rtxn,exact set,,,,1
+gate-ignored,12,rtxn,script,block,publish,"{""before"": ""1638,468"", ""after"": ""273,130"", ""draft"": ""7/2"", ""status"": ""PUBLISHED""}",0
+views,13,rtxn,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,13,rtxn,script,publish,block,"{""before"": ""273,130"", ""after"": ""2184,1040"", ""draft"": ""21/10"", ""status"": ""STALE""}",0
+recovery,14,rtxn,after-CAS,ok,ok,,1
+views,14,rtxn,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-changed,14,rtxn,script,block,block,"{""before"": ""2184,1040"", ""after"": ""1092,312"", ""draft"": ""21/10"", ""status"": ""STALE""}",1
+views,15,rtxn,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,15,rtxn,script,publish,block,"{""before"": ""1092,312"", ""after"": ""2184,624"", ""draft"": ""7/2"", ""status"": ""STALE""}",0
+views,16,rtxn,exact set,,,,1
+gate-ignored,16,rtxn,script,block,publish,"{""before"": ""2184,624"", ""after"": ""273,130"", ""draft"": ""7/2"", ""status"": ""PUBLISHED""}",0
+views,17,rtxn,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,17,rtxn,script,publish,block,"{""before"": ""273,130"", ""after"": ""2730,1300"", ""draft"": ""21/10"", ""status"": ""STALE""}",0
+views,18,rtxn,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-changed,18,rtxn,script,block,block,"{""before"": ""2730,1300"", ""after"": ""1365,390"", ""draft"": ""21/10"", ""status"": ""STALE""}",1
+views,19,rtxn,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,19,rtxn,script,publish,block,"{""before"": ""1365,390"", ""after"": ""2730,780"", ""draft"": ""7/2"", ""status"": ""STALE""}",0
+views,20,rtxn,exact set,,,,1
+gate-ignored,20,rtxn,script,block,publish,"{""before"": ""2730,780"", ""after"": ""273,130"", ""draft"": ""7/2"", ""status"": ""PUBLISHED""}",0
+recovery,21,rtxn,after-CAS,ok,ok,,1
+views,21,rtxn,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,21,rtxn,script,publish,block,"{""before"": ""273,130"", ""after"": ""3276,1560"", ""draft"": ""21/10"", ""status"": ""STALE""}",0
+views,22,rtxn,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-changed,22,rtxn,script,block,block,"{""before"": ""3276,1560"", ""after"": ""1638,468"", ""draft"": ""21/10"", ""status"": ""STALE""}",1
+views,23,rtxn,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,23,rtxn,script,publish,block,"{""before"": ""1638,468"", ""after"": ""3276,936"", ""draft"": ""7/2"", ""status"": ""STALE""}",0
+views,24,rtxn,exact set,,,,1
+gate-ignored,24,rtxn,script,block,publish,"{""before"": ""3276,936"", ""after"": ""273,130"", ""draft"": ""7/2"", ""status"": ""PUBLISHED""}",0
+views,25,rtxn,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,25,rtxn,script,publish,block,"{""before"": ""273,130"", ""after"": ""3822,1820"", ""draft"": ""21/10"", ""status"": ""STALE""}",0
+views,26,rtxn,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-changed,26,rtxn,script,block,block,"{""before"": ""3822,1820"", ""after"": ""1911,546"", ""draft"": ""21/10"", ""status"": ""STALE""}",1
+views,27,rtxn,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,27,rtxn,script,publish,block,"{""before"": ""1911,546"", ""after"": ""3822,1092"", ""draft"": ""7/2"", ""status"": ""STALE""}",0
+recovery,28,rtxn,after-CAS,ok,ok,,1
+views,28,rtxn,exact set,,,,1
+gate-ignored,28,rtxn,script,block,publish,"{""before"": ""3822,1092"", ""after"": ""273,130"", ""draft"": ""7/2"", ""status"": ""PUBLISHED""}",0
+views,29,rtxn,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,29,rtxn,script,publish,block,"{""before"": ""273,130"", ""after"": ""4368,2080"", ""draft"": ""21/10"", ""status"": ""STALE""}",0
+views,30,rtxn,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-changed,30,rtxn,script,block,block,"{""before"": ""4368,2080"", ""after"": ""2184,624"", ""draft"": ""21/10"", ""status"": ""STALE""}",1
+views,31,rtxn,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,31,rtxn,script,publish,block,"{""before"": ""2184,624"", ""after"": ""4368,1248"", ""draft"": ""7/2"", ""status"": ""STALE""}",0
+views,32,rtxn,exact set,,,,1
+gate-ignored,32,rtxn,script,block,publish,"{""before"": ""4368,1248"", ""after"": ""273,130"", ""draft"": ""7/2"", ""status"": ""PUBLISHED""}",0
+views,33,rtxn,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,33,rtxn,script,publish,block,"{""before"": ""273,130"", ""after"": ""4914,2340"", ""draft"": ""21/10"", ""status"": ""STALE""}",0
+views,34,rtxn,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-changed,34,rtxn,script,block,block,"{""before"": ""4914,2340"", ""after"": ""2457,702"", ""draft"": ""21/10"", ""status"": ""STALE""}",1
+recovery,35,rtxn,after-CAS,ok,ok,,1
+views,35,rtxn,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,35,rtxn,script,publish,block,"{""before"": ""2457,702"", ""after"": ""4914,1404"", ""draft"": ""7/2"", ""status"": ""STALE""}",0
+views,36,rtxn,exact set,,,,1
+gate-ignored,36,rtxn,script,block,publish,"{""before"": ""4914,1404"", ""after"": ""273,130"", ""draft"": ""7/2"", ""status"": ""PUBLISHED""}",0
+views,37,rtxn,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,37,rtxn,script,publish,block,"{""before"": ""273,130"", ""after"": ""5460,2600"", ""draft"": ""21/10"", ""status"": ""STALE""}",0
+views,38,rtxn,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-changed,38,rtxn,script,block,block,"{""before"": ""5460,2600"", ""after"": ""2730,780"", ""draft"": ""21/10"", ""status"": ""STALE""}",1
+views,39,rtxn,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,39,rtxn,script,publish,block,"{""before"": ""2730,780"", ""after"": ""5460,1560"", ""draft"": ""7/2"", ""status"": ""STALE""}",0
+views,40,rtxn,exact set,,,,1
+gate-ignored,40,rtxn,script,block,publish,"{""before"": ""5460,1560"", ""after"": ""273,130"", ""draft"": ""7/2"", ""status"": ""PUBLISHED""}",0
+views,41,rtxn,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,41,rtxn,script,publish,block,"{""before"": ""273,130"", ""after"": ""6006,2860"", ""draft"": ""21/10"", ""status"": ""STALE""}",0
+recovery,42,rtxn,after-CAS,ok,ok,,1
+views,42,rtxn,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-changed,42,rtxn,script,block,block,"{""before"": ""6006,2860"", ""after"": ""3003,858"", ""draft"": ""21/10"", ""status"": ""STALE""}",1
+views,43,rtxn,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,43,rtxn,script,publish,block,"{""before"": ""3003,858"", ""after"": ""6006,1716"", ""draft"": ""7/2"", ""status"": ""STALE""}",0
+views,44,rtxn,exact set,,,,1
+gate-ignored,44,rtxn,script,block,publish,"{""before"": ""6006,1716"", ""after"": ""273,130"", ""draft"": ""7/2"", ""status"": ""PUBLISHED""}",0
+views,45,rtxn,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,45,rtxn,script,publish,block,"{""before"": ""273,130"", ""after"": ""6552,3120"", ""draft"": ""21/10"", ""status"": ""STALE""}",0
+views,46,rtxn,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-changed,46,rtxn,script,block,block,"{""before"": ""6552,3120"", ""after"": ""3276,936"", ""draft"": ""21/10"", ""status"": ""STALE""}",1
+views,47,rtxn,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,47,rtxn,script,publish,block,"{""before"": ""3276,936"", ""after"": ""6552,1872"", ""draft"": ""7/2"", ""status"": ""STALE""}",0
+views,48,rtxn,exact set,,,,1
+gate-ignored,48,rtxn,script,block,publish,"{""before"": ""6552,1872"", ""after"": ""273,130"", ""draft"": ""7/2"", ""status"": ""PUBLISHED""}",0
+recovery,49,rtxn,after-CAS,ok,ok,,1
+views,49,rtxn,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,49,rtxn,script,publish,block,"{""before"": ""273,130"", ""after"": ""7098,3380"", ""draft"": ""21/10"", ""status"": ""STALE""}",0
+views,50,rtxn,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-changed,50,rtxn,script,block,block,"{""before"": ""7098,3380"", ""after"": ""3549,1014"", ""draft"": ""21/10"", ""status"": ""STALE""}",1
+views,51,rtxn,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,51,rtxn,script,publish,block,"{""before"": ""3549,1014"", ""after"": ""7098,2028"", ""draft"": ""7/2"", ""status"": ""STALE""}",0
+views,52,rtxn,exact set,,,,1
+gate-ignored,52,rtxn,script,block,publish,"{""before"": ""7098,2028"", ""after"": ""273,130"", ""draft"": ""7/2"", ""status"": ""PUBLISHED""}",0
+views,53,rtxn,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,53,rtxn,script,publish,block,"{""before"": ""273,130"", ""after"": ""7644,3640"", ""draft"": ""21/10"", ""status"": ""STALE""}",0
+views,54,rtxn,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-changed,54,rtxn,script,block,block,"{""before"": ""7644,3640"", ""after"": ""3822,1092"", ""draft"": ""21/10"", ""status"": ""STALE""}",1
+views,55,rtxn,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,55,rtxn,script,publish,block,"{""before"": ""3822,1092"", ""after"": ""7644,2184"", ""draft"": ""7/2"", ""status"": ""STALE""}",0
+recovery,56,rtxn,after-CAS,ok,ok,,1
+views,56,rtxn,exact set,,,,1
+gate-ignored,56,rtxn,script,block,publish,"{""before"": ""7644,2184"", ""after"": ""273,130"", ""draft"": ""7/2"", ""status"": ""PUBLISHED""}",0
+views,57,rtxn,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,57,rtxn,script,publish,block,"{""before"": ""273,130"", ""after"": ""8190,3900"", ""draft"": ""21/10"", ""status"": ""STALE""}",0
+views,58,rtxn,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-changed,58,rtxn,script,block,block,"{""before"": ""8190,3900"", ""after"": ""4095,1170"", ""draft"": ""21/10"", ""status"": ""STALE""}",1
+views,59,rtxn,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,59,rtxn,script,publish,block,"{""before"": ""4095,1170"", ""after"": ""8190,2340"", ""draft"": ""7/2"", ""status"": ""STALE""}",0
+views,60,rtxn,exact set,,,,1
+gate-ignored,60,rtxn,script,block,publish,"{""before"": ""8190,2340"", ""after"": ""273,130"", ""draft"": ""7/2"", ""status"": ""PUBLISHED""}",0
+views,61,rtxn,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,61,rtxn,script,publish,block,"{""before"": ""273,130"", ""after"": ""8736,4160"", ""draft"": ""21/10"", ""status"": ""STALE""}",0
+views,62,rtxn,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-changed,62,rtxn,script,block,block,"{""before"": ""8736,4160"", ""after"": ""4368,1248"", ""draft"": ""21/10"", ""status"": ""STALE""}",1
+recovery,63,rtxn,after-CAS,ok,ok,,1
+views,63,rtxn,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,63,rtxn,script,publish,block,"{""before"": ""4368,1248"", ""after"": ""8736,2496"", ""draft"": ""7/2"", ""status"": ""STALE""}",0
+views,64,rtxn,exact set,,,,1
+gate-ignored,64,rtxn,script,block,publish,"{""before"": ""8736,2496"", ""after"": ""273,130"", ""draft"": ""7/2"", ""status"": ""PUBLISHED""}",0
+views,65,rtxn,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,65,rtxn,script,publish,block,"{""before"": ""273,130"", ""after"": ""9282,4420"", ""draft"": ""21/10"", ""status"": ""STALE""}",0
+views,66,rtxn,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-changed,66,rtxn,script,block,block,"{""before"": ""9282,4420"", ""after"": ""4641,1326"", ""draft"": ""21/10"", ""status"": ""STALE""}",1
+views,67,rtxn,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,67,rtxn,script,publish,block,"{""before"": ""4641,1326"", ""after"": ""9282,2652"", ""draft"": ""7/2"", ""status"": ""STALE""}",0
+views,68,rtxn,exact set,,,,1
+gate-ignored,68,rtxn,script,block,publish,"{""before"": ""9282,2652"", ""after"": ""273,130"", ""draft"": ""7/2"", ""status"": ""PUBLISHED""}",0
+views,69,rtxn,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,69,rtxn,script,publish,block,"{""before"": ""273,130"", ""after"": ""9828,4680"", ""draft"": ""21/10"", ""status"": ""STALE""}",0
+recovery,70,rtxn,after-CAS,ok,ok,,1
+views,70,rtxn,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-changed,70,rtxn,script,block,block,"{""before"": ""9828,4680"", ""after"": ""4914,1404"", ""draft"": ""21/10"", ""status"": ""STALE""}",1
+views,71,rtxn,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,71,rtxn,script,publish,block,"{""before"": ""4914,1404"", ""after"": ""9828,2808"", ""draft"": ""7/2"", ""status"": ""STALE""}",0
+views,72,rtxn,exact set,,,,1
+gate-ignored,72,rtxn,script,block,publish,"{""before"": ""9828,2808"", ""after"": ""273,130"", ""draft"": ""7/2"", ""status"": ""PUBLISHED""}",0
+views,73,rtxn,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,73,rtxn,script,publish,block,"{""before"": ""273,130"", ""after"": ""10374,4940"", ""draft"": ""21/10"", ""status"": ""STALE""}",0
+views,74,rtxn,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-changed,74,rtxn,script,block,block,"{""before"": ""10374,4940"", ""after"": ""5187,1482"", ""draft"": ""21/10"", ""status"": ""STALE""}",1
+views,75,rtxn,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,75,rtxn,script,publish,block,"{""before"": ""5187,1482"", ""after"": ""10374,2964"", ""draft"": ""7/2"", ""status"": ""STALE""}",0
+views,76,rtxn,exact set,,,,1
+gate-ignored,76,rtxn,script,block,publish,"{""before"": ""10374,2964"", ""after"": ""273,130"", ""draft"": ""7/2"", ""status"": ""PUBLISHED""}",0
+recovery,77,rtxn,after-CAS,ok,ok,,1
+views,77,rtxn,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,77,rtxn,script,publish,block,"{""before"": ""273,130"", ""after"": ""10920,5200"", ""draft"": ""21/10"", ""status"": ""STALE""}",0
+views,78,rtxn,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-changed,78,rtxn,script,block,block,"{""before"": ""10920,5200"", ""after"": ""5460,1560"", ""draft"": ""21/10"", ""status"": ""STALE""}",1
+views,79,rtxn,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,79,rtxn,script,publish,block,"{""before"": ""5460,1560"", ""after"": ""10920,3120"", ""draft"": ""7/2"", ""status"": ""STALE""}",0
+views,80,rtxn,exact set,,,,1
+gate-ignored,80,rtxn,script,block,publish,"{""before"": ""10920,3120"", ""after"": ""273,130"", ""draft"": ""7/2"", ""status"": ""PUBLISHED""}",0
+views,81,rtxn,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,81,rtxn,script,publish,block,"{""before"": ""273,130"", ""after"": ""11466,5460"", ""draft"": ""21/10"", ""status"": ""STALE""}",0
+views,82,rtxn,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-changed,82,rtxn,script,block,block,"{""before"": ""11466,5460"", ""after"": ""5733,1638"", ""draft"": ""21/10"", ""status"": ""STALE""}",1
+views,83,rtxn,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,83,rtxn,script,publish,block,"{""before"": ""5733,1638"", ""after"": ""11466,3276"", ""draft"": ""7/2"", ""status"": ""STALE""}",0
+recovery,84,rtxn,after-CAS,ok,ok,,1
+views,84,rtxn,exact set,,,,1
+gate-ignored,84,rtxn,script,block,publish,"{""before"": ""11466,3276"", ""after"": ""273,130"", ""draft"": ""7/2"", ""status"": ""PUBLISHED""}",0
+views,85,rtxn,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,85,rtxn,script,publish,block,"{""before"": ""273,130"", ""after"": ""12012,5720"", ""draft"": ""21/10"", ""status"": ""STALE""}",0
+views,86,rtxn,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-changed,86,rtxn,script,block,block,"{""before"": ""12012,5720"", ""after"": ""6006,1716"", ""draft"": ""21/10"", ""status"": ""STALE""}",1
+views,87,rtxn,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,87,rtxn,script,publish,block,"{""before"": ""6006,1716"", ""after"": ""12012,3432"", ""draft"": ""7/2"", ""status"": ""STALE""}",0
+views,88,rtxn,exact set,,,,1
+gate-ignored,88,rtxn,script,block,publish,"{""before"": ""12012,3432"", ""after"": ""273,130"", ""draft"": ""7/2"", ""status"": ""PUBLISHED""}",0
+views,89,rtxn,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,89,rtxn,script,publish,block,"{""before"": ""273,130"", ""after"": ""12558,5980"", ""draft"": ""21/10"", ""status"": ""STALE""}",0
+views,90,rtxn,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-changed,90,rtxn,script,block,block,"{""before"": ""12558,5980"", ""after"": ""6279,1794"", ""draft"": ""21/10"", ""status"": ""STALE""}",1
+recovery,91,rtxn,after-CAS,ok,ok,,1
+views,91,rtxn,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,91,rtxn,script,publish,block,"{""before"": ""6279,1794"", ""after"": ""12558,3588"", ""draft"": ""7/2"", ""status"": ""STALE""}",0
+views,92,rtxn,exact set,,,,1
+gate-ignored,92,rtxn,script,block,publish,"{""before"": ""12558,3588"", ""after"": ""273,130"", ""draft"": ""7/2"", ""status"": ""PUBLISHED""}",0
+views,93,rtxn,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,93,rtxn,script,publish,block,"{""before"": ""273,130"", ""after"": ""13104,6240"", ""draft"": ""21/10"", ""status"": ""STALE""}",0
+views,94,rtxn,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-changed,94,rtxn,script,block,block,"{""before"": ""13104,6240"", ""after"": ""6552,1872"", ""draft"": ""21/10"", ""status"": ""STALE""}",1
+views,95,rtxn,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,95,rtxn,script,publish,block,"{""before"": ""6552,1872"", ""after"": ""13104,3744"", ""draft"": ""7/2"", ""status"": ""STALE""}",0
+views,96,rtxn,exact set,,,,1
+gate-ignored,96,rtxn,script,block,publish,"{""before"": ""13104,3744"", ""after"": ""273,130"", ""draft"": ""7/2"", ""status"": ""PUBLISHED""}",0
+views,97,rtxn,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,97,rtxn,script,publish,block,"{""before"": ""273,130"", ""after"": ""13650,6500"", ""draft"": ""21/10"", ""status"": ""STALE""}",0
+recovery,98,rtxn,after-CAS,ok,ok,,1
+views,98,rtxn,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-changed,98,rtxn,script,block,block,"{""before"": ""13650,6500"", ""after"": ""6825,1950"", ""draft"": ""21/10"", ""status"": ""STALE""}",1
+views,99,rtxn,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,99,rtxn,script,publish,block,"{""before"": ""6825,1950"", ""after"": ""13650,3900"", ""draft"": ""7/2"", ""status"": ""STALE""}",0
+views,100,rtxn,exact set,,,,1
+gate-ignored,100,rtxn,script,block,publish,"{""before"": ""13650,3900"", ""after"": ""273,130"", ""draft"": ""7/2"", ""status"": ""PUBLISHED""}",0
+views,101,rtxn,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,101,rtxn,script,publish,block,"{""before"": ""273,130"", ""after"": ""14196,6760"", ""draft"": ""21/10"", ""status"": ""STALE""}",0
+views,102,rtxn,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-changed,102,rtxn,script,block,block,"{""before"": ""14196,6760"", ""after"": ""7098,2028"", ""draft"": ""21/10"", ""status"": ""STALE""}",1
+views,103,rtxn,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,103,rtxn,script,publish,block,"{""before"": ""7098,2028"", ""after"": ""14196,4056"", ""draft"": ""7/2"", ""status"": ""STALE""}",0
+views,104,rtxn,exact set,,,,1
+gate-ignored,104,rtxn,script,block,publish,"{""before"": ""14196,4056"", ""after"": ""273,130"", ""draft"": ""7/2"", ""status"": ""PUBLISHED""}",0
+recovery,105,rtxn,after-CAS,ok,ok,,1
+views,105,rtxn,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,105,rtxn,script,publish,block,"{""before"": ""273,130"", ""after"": ""14742,7020"", ""draft"": ""21/10"", ""status"": ""STALE""}",0
+views,106,rtxn,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-changed,106,rtxn,script,block,block,"{""before"": ""14742,7020"", ""after"": ""7371,2106"", ""draft"": ""21/10"", ""status"": ""STALE""}",1
+views,107,rtxn,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,107,rtxn,script,publish,block,"{""before"": ""7371,2106"", ""after"": ""14742,4212"", ""draft"": ""7/2"", ""status"": ""STALE""}",0
+views,108,rtxn,exact set,,,,1
+gate-ignored,108,rtxn,script,block,publish,"{""before"": ""14742,4212"", ""after"": ""273,130"", ""draft"": ""7/2"", ""status"": ""PUBLISHED""}",0
+views,109,rtxn,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,109,rtxn,script,publish,block,"{""before"": ""273,130"", ""after"": ""15288,7280"", ""draft"": ""21/10"", ""status"": ""STALE""}",0
+views,110,rtxn,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-changed,110,rtxn,script,block,block,"{""before"": ""15288,7280"", ""after"": ""7644,2184"", ""draft"": ""21/10"", ""status"": ""STALE""}",1
+views,111,rtxn,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,111,rtxn,script,publish,block,"{""before"": ""7644,2184"", ""after"": ""15288,4368"", ""draft"": ""7/2"", ""status"": ""STALE""}",0
+recovery,112,rtxn,after-CAS,ok,ok,,1
+views,112,rtxn,exact set,,,,1
+gate-ignored,112,rtxn,script,block,publish,"{""before"": ""15288,4368"", ""after"": ""273,130"", ""draft"": ""7/2"", ""status"": ""PUBLISHED""}",0
+views,113,rtxn,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,113,rtxn,script,publish,block,"{""before"": ""273,130"", ""after"": ""15834,7540"", ""draft"": ""21/10"", ""status"": ""STALE""}",0
+views,114,rtxn,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-changed,114,rtxn,script,block,block,"{""before"": ""15834,7540"", ""after"": ""7917,2262"", ""draft"": ""21/10"", ""status"": ""STALE""}",1
+views,115,rtxn,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,115,rtxn,script,publish,block,"{""before"": ""7917,2262"", ""after"": ""15834,4524"", ""draft"": ""7/2"", ""status"": ""STALE""}",0
+views,116,rtxn,exact set,,,,1
+gate-ignored,116,rtxn,script,block,publish,"{""before"": ""15834,4524"", ""after"": ""273,130"", ""draft"": ""7/2"", ""status"": ""PUBLISHED""}",0
+views,117,rtxn,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,117,rtxn,script,publish,block,"{""before"": ""273,130"", ""after"": ""16380,7800"", ""draft"": ""21/10"", ""status"": ""STALE""}",0
+views,118,rtxn,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-changed,118,rtxn,script,block,block,"{""before"": ""16380,7800"", ""after"": ""8190,2340"", ""draft"": ""21/10"", ""status"": ""STALE""}",1
+recovery,119,rtxn,after-CAS,ok,ok,,1
+views,119,rtxn,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,119,rtxn,script,publish,block,"{""before"": ""8190,2340"", ""after"": ""16380,4680"", ""draft"": ""7/2"", ""status"": ""STALE""}",0
+views,120,rtxn,exact set,,,,1
+gate-ignored,120,rtxn,script,block,publish,"{""before"": ""16380,4680"", ""after"": ""273,130"", ""draft"": ""7/2"", ""status"": ""PUBLISHED""}",0
+views,121,rtxn,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,121,rtxn,script,publish,block,"{""before"": ""273,130"", ""after"": ""16926,8060"", ""draft"": ""21/10"", ""status"": ""STALE""}",0
+views,122,rtxn,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-changed,122,rtxn,script,block,block,"{""before"": ""16926,8060"", ""after"": ""8463,2418"", ""draft"": ""21/10"", ""status"": ""STALE""}",1
+views,123,rtxn,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,123,rtxn,script,publish,block,"{""before"": ""8463,2418"", ""after"": ""16926,4836"", ""draft"": ""7/2"", ""status"": ""STALE""}",0
+views,124,rtxn,exact set,,,,1
+gate-ignored,124,rtxn,script,block,publish,"{""before"": ""16926,4836"", ""after"": ""273,130"", ""draft"": ""7/2"", ""status"": ""PUBLISHED""}",0
+views,125,rtxn,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,125,rtxn,script,publish,block,"{""before"": ""273,130"", ""after"": ""17472,8320"", ""draft"": ""21/10"", ""status"": ""STALE""}",0
+recovery,126,rtxn,after-CAS,ok,ok,,1
+views,126,rtxn,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-changed,126,rtxn,script,block,block,"{""before"": ""17472,8320"", ""after"": ""8736,2496"", ""draft"": ""21/10"", ""status"": ""STALE""}",1
+views,127,rtxn,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,127,rtxn,script,publish,block,"{""before"": ""8736,2496"", ""after"": ""17472,4992"", ""draft"": ""7/2"", ""status"": ""STALE""}",0
+views,128,rtxn,exact set,,,,1
+gate-ignored,128,rtxn,script,block,publish,"{""before"": ""17472,4992"", ""after"": ""273,130"", ""draft"": ""7/2"", ""status"": ""PUBLISHED""}",0
+views,1,rtxn+recompute,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,1,rtxn+recompute,script,publish,publish,"{""before"": ""273,130"", ""after"": ""546,260"", ""draft"": ""21/10"", ""status"": ""PUBLISHED""}",1
+views,2,rtxn+recompute,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-changed,2,rtxn+recompute,script,block,block,"{""before"": ""546,260"", ""after"": ""273,78"", ""draft"": ""21/10"", ""status"": ""STALE""}",1
+views,3,rtxn+recompute,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,3,rtxn+recompute,script,publish,publish,"{""before"": ""273,78"", ""after"": ""546,156"", ""draft"": ""7/2"", ""status"": ""PUBLISHED""}",1
+views,4,rtxn+recompute,exact set,,,,1
+gate-ignored,4,rtxn+recompute,script,block,block,"{""before"": ""546,156"", ""after"": ""273,130"", ""draft"": ""7/2"", ""status"": ""REJECTED""}",1
+views,5,rtxn+recompute,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,5,rtxn+recompute,script,publish,publish,"{""before"": ""273,130"", ""after"": ""1092,520"", ""draft"": ""21/10"", ""status"": ""PUBLISHED""}",1
+views,6,rtxn+recompute,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-changed,6,rtxn+recompute,script,block,block,"{""before"": ""1092,520"", ""after"": ""546,156"", ""draft"": ""21/10"", ""status"": ""STALE""}",1
+recovery,7,rtxn+recompute,after-CAS,ok,ok,,1
+views,7,rtxn+recompute,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,7,rtxn+recompute,script,publish,publish,"{""before"": ""546,156"", ""after"": ""1092,312"", ""draft"": ""7/2"", ""status"": ""PUBLISHED""}",1
+views,8,rtxn+recompute,exact set,,,,1
+gate-ignored,8,rtxn+recompute,script,block,block,"{""before"": ""1092,312"", ""after"": ""273,130"", ""draft"": ""7/2"", ""status"": ""REJECTED""}",1
+views,9,rtxn+recompute,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,9,rtxn+recompute,script,publish,publish,"{""before"": ""273,130"", ""after"": ""1638,780"", ""draft"": ""21/10"", ""status"": ""PUBLISHED""}",1
+views,10,rtxn+recompute,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-changed,10,rtxn+recompute,script,block,block,"{""before"": ""1638,780"", ""after"": ""819,234"", ""draft"": ""21/10"", ""status"": ""STALE""}",1
+views,11,rtxn+recompute,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,11,rtxn+recompute,script,publish,publish,"{""before"": ""819,234"", ""after"": ""1638,468"", ""draft"": ""7/2"", ""status"": ""PUBLISHED""}",1
+views,12,rtxn+recompute,exact set,,,,1
+gate-ignored,12,rtxn+recompute,script,block,block,"{""before"": ""1638,468"", ""after"": ""273,130"", ""draft"": ""7/2"", ""status"": ""REJECTED""}",1
+views,13,rtxn+recompute,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,13,rtxn+recompute,script,publish,publish,"{""before"": ""273,130"", ""after"": ""2184,1040"", ""draft"": ""21/10"", ""status"": ""PUBLISHED""}",1
+recovery,14,rtxn+recompute,after-CAS,ok,ok,,1
+views,14,rtxn+recompute,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-changed,14,rtxn+recompute,script,block,block,"{""before"": ""2184,1040"", ""after"": ""1092,312"", ""draft"": ""21/10"", ""status"": ""STALE""}",1
+views,15,rtxn+recompute,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,15,rtxn+recompute,script,publish,publish,"{""before"": ""1092,312"", ""after"": ""2184,624"", ""draft"": ""7/2"", ""status"": ""PUBLISHED""}",1
+views,16,rtxn+recompute,exact set,,,,1
+gate-ignored,16,rtxn+recompute,script,block,block,"{""before"": ""2184,624"", ""after"": ""273,130"", ""draft"": ""7/2"", ""status"": ""REJECTED""}",1
+views,17,rtxn+recompute,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,17,rtxn+recompute,script,publish,publish,"{""before"": ""273,130"", ""after"": ""2730,1300"", ""draft"": ""21/10"", ""status"": ""PUBLISHED""}",1
+views,18,rtxn+recompute,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-changed,18,rtxn+recompute,script,block,block,"{""before"": ""2730,1300"", ""after"": ""1365,390"", ""draft"": ""21/10"", ""status"": ""STALE""}",1
+views,19,rtxn+recompute,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,19,rtxn+recompute,script,publish,publish,"{""before"": ""1365,390"", ""after"": ""2730,780"", ""draft"": ""7/2"", ""status"": ""PUBLISHED""}",1
+views,20,rtxn+recompute,exact set,,,,1
+gate-ignored,20,rtxn+recompute,script,block,block,"{""before"": ""2730,780"", ""after"": ""273,130"", ""draft"": ""7/2"", ""status"": ""REJECTED""}",1
+recovery,21,rtxn+recompute,after-CAS,ok,ok,,1
+views,21,rtxn+recompute,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,21,rtxn+recompute,script,publish,publish,"{""before"": ""273,130"", ""after"": ""3276,1560"", ""draft"": ""21/10"", ""status"": ""PUBLISHED""}",1
+views,22,rtxn+recompute,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-changed,22,rtxn+recompute,script,block,block,"{""before"": ""3276,1560"", ""after"": ""1638,468"", ""draft"": ""21/10"", ""status"": ""STALE""}",1
+views,23,rtxn+recompute,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,23,rtxn+recompute,script,publish,publish,"{""before"": ""1638,468"", ""after"": ""3276,936"", ""draft"": ""7/2"", ""status"": ""PUBLISHED""}",1
+views,24,rtxn+recompute,exact set,,,,1
+gate-ignored,24,rtxn+recompute,script,block,block,"{""before"": ""3276,936"", ""after"": ""273,130"", ""draft"": ""7/2"", ""status"": ""REJECTED""}",1
+views,25,rtxn+recompute,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,25,rtxn+recompute,script,publish,publish,"{""before"": ""273,130"", ""after"": ""3822,1820"", ""draft"": ""21/10"", ""status"": ""PUBLISHED""}",1
+views,26,rtxn+recompute,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-changed,26,rtxn+recompute,script,block,block,"{""before"": ""3822,1820"", ""after"": ""1911,546"", ""draft"": ""21/10"", ""status"": ""STALE""}",1
+views,27,rtxn+recompute,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,27,rtxn+recompute,script,publish,publish,"{""before"": ""1911,546"", ""after"": ""3822,1092"", ""draft"": ""7/2"", ""status"": ""PUBLISHED""}",1
+recovery,28,rtxn+recompute,after-CAS,ok,ok,,1
+views,28,rtxn+recompute,exact set,,,,1
+gate-ignored,28,rtxn+recompute,script,block,block,"{""before"": ""3822,1092"", ""after"": ""273,130"", ""draft"": ""7/2"", ""status"": ""REJECTED""}",1
+views,29,rtxn+recompute,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,29,rtxn+recompute,script,publish,publish,"{""before"": ""273,130"", ""after"": ""4368,2080"", ""draft"": ""21/10"", ""status"": ""PUBLISHED""}",1
+views,30,rtxn+recompute,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-changed,30,rtxn+recompute,script,block,block,"{""before"": ""4368,2080"", ""after"": ""2184,624"", ""draft"": ""21/10"", ""status"": ""STALE""}",1
+views,31,rtxn+recompute,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,31,rtxn+recompute,script,publish,publish,"{""before"": ""2184,624"", ""after"": ""4368,1248"", ""draft"": ""7/2"", ""status"": ""PUBLISHED""}",1
+views,32,rtxn+recompute,exact set,,,,1
+gate-ignored,32,rtxn+recompute,script,block,block,"{""before"": ""4368,1248"", ""after"": ""273,130"", ""draft"": ""7/2"", ""status"": ""REJECTED""}",1
+views,33,rtxn+recompute,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,33,rtxn+recompute,script,publish,publish,"{""before"": ""273,130"", ""after"": ""4914,2340"", ""draft"": ""21/10"", ""status"": ""PUBLISHED""}",1
+views,34,rtxn+recompute,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-changed,34,rtxn+recompute,script,block,block,"{""before"": ""4914,2340"", ""after"": ""2457,702"", ""draft"": ""21/10"", ""status"": ""STALE""}",1
+recovery,35,rtxn+recompute,after-CAS,ok,ok,,1
+views,35,rtxn+recompute,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,35,rtxn+recompute,script,publish,publish,"{""before"": ""2457,702"", ""after"": ""4914,1404"", ""draft"": ""7/2"", ""status"": ""PUBLISHED""}",1
+views,36,rtxn+recompute,exact set,,,,1
+gate-ignored,36,rtxn+recompute,script,block,block,"{""before"": ""4914,1404"", ""after"": ""273,130"", ""draft"": ""7/2"", ""status"": ""REJECTED""}",1
+views,37,rtxn+recompute,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,37,rtxn+recompute,script,publish,publish,"{""before"": ""273,130"", ""after"": ""5460,2600"", ""draft"": ""21/10"", ""status"": ""PUBLISHED""}",1
+views,38,rtxn+recompute,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-changed,38,rtxn+recompute,script,block,block,"{""before"": ""5460,2600"", ""after"": ""2730,780"", ""draft"": ""21/10"", ""status"": ""STALE""}",1
+views,39,rtxn+recompute,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,39,rtxn+recompute,script,publish,publish,"{""before"": ""2730,780"", ""after"": ""5460,1560"", ""draft"": ""7/2"", ""status"": ""PUBLISHED""}",1
+views,40,rtxn+recompute,exact set,,,,1
+gate-ignored,40,rtxn+recompute,script,block,block,"{""before"": ""5460,1560"", ""after"": ""273,130"", ""draft"": ""7/2"", ""status"": ""REJECTED""}",1
+views,41,rtxn+recompute,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,41,rtxn+recompute,script,publish,publish,"{""before"": ""273,130"", ""after"": ""6006,2860"", ""draft"": ""21/10"", ""status"": ""PUBLISHED""}",1
+recovery,42,rtxn+recompute,after-CAS,ok,ok,,1
+views,42,rtxn+recompute,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-changed,42,rtxn+recompute,script,block,block,"{""before"": ""6006,2860"", ""after"": ""3003,858"", ""draft"": ""21/10"", ""status"": ""STALE""}",1
+views,43,rtxn+recompute,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,43,rtxn+recompute,script,publish,publish,"{""before"": ""3003,858"", ""after"": ""6006,1716"", ""draft"": ""7/2"", ""status"": ""PUBLISHED""}",1
+views,44,rtxn+recompute,exact set,,,,1
+gate-ignored,44,rtxn+recompute,script,block,block,"{""before"": ""6006,1716"", ""after"": ""273,130"", ""draft"": ""7/2"", ""status"": ""REJECTED""}",1
+views,45,rtxn+recompute,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,45,rtxn+recompute,script,publish,publish,"{""before"": ""273,130"", ""after"": ""6552,3120"", ""draft"": ""21/10"", ""status"": ""PUBLISHED""}",1
+views,46,rtxn+recompute,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-changed,46,rtxn+recompute,script,block,block,"{""before"": ""6552,3120"", ""after"": ""3276,936"", ""draft"": ""21/10"", ""status"": ""STALE""}",1
+views,47,rtxn+recompute,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,47,rtxn+recompute,script,publish,publish,"{""before"": ""3276,936"", ""after"": ""6552,1872"", ""draft"": ""7/2"", ""status"": ""PUBLISHED""}",1
+views,48,rtxn+recompute,exact set,,,,1
+gate-ignored,48,rtxn+recompute,script,block,block,"{""before"": ""6552,1872"", ""after"": ""273,130"", ""draft"": ""7/2"", ""status"": ""REJECTED""}",1
+recovery,49,rtxn+recompute,after-CAS,ok,ok,,1
+views,49,rtxn+recompute,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,49,rtxn+recompute,script,publish,publish,"{""before"": ""273,130"", ""after"": ""7098,3380"", ""draft"": ""21/10"", ""status"": ""PUBLISHED""}",1
+views,50,rtxn+recompute,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-changed,50,rtxn+recompute,script,block,block,"{""before"": ""7098,3380"", ""after"": ""3549,1014"", ""draft"": ""21/10"", ""status"": ""STALE""}",1
+views,51,rtxn+recompute,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,51,rtxn+recompute,script,publish,publish,"{""before"": ""3549,1014"", ""after"": ""7098,2028"", ""draft"": ""7/2"", ""status"": ""PUBLISHED""}",1
+views,52,rtxn+recompute,exact set,,,,1
+gate-ignored,52,rtxn+recompute,script,block,block,"{""before"": ""7098,2028"", ""after"": ""273,130"", ""draft"": ""7/2"", ""status"": ""REJECTED""}",1
+views,53,rtxn+recompute,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,53,rtxn+recompute,script,publish,publish,"{""before"": ""273,130"", ""after"": ""7644,3640"", ""draft"": ""21/10"", ""status"": ""PUBLISHED""}",1
+views,54,rtxn+recompute,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-changed,54,rtxn+recompute,script,block,block,"{""before"": ""7644,3640"", ""after"": ""3822,1092"", ""draft"": ""21/10"", ""status"": ""STALE""}",1
+views,55,rtxn+recompute,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,55,rtxn+recompute,script,publish,publish,"{""before"": ""3822,1092"", ""after"": ""7644,2184"", ""draft"": ""7/2"", ""status"": ""PUBLISHED""}",1
+recovery,56,rtxn+recompute,after-CAS,ok,ok,,1
+views,56,rtxn+recompute,exact set,,,,1
+gate-ignored,56,rtxn+recompute,script,block,block,"{""before"": ""7644,2184"", ""after"": ""273,130"", ""draft"": ""7/2"", ""status"": ""REJECTED""}",1
+views,57,rtxn+recompute,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,57,rtxn+recompute,script,publish,publish,"{""before"": ""273,130"", ""after"": ""8190,3900"", ""draft"": ""21/10"", ""status"": ""PUBLISHED""}",1
+views,58,rtxn+recompute,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-changed,58,rtxn+recompute,script,block,block,"{""before"": ""8190,3900"", ""after"": ""4095,1170"", ""draft"": ""21/10"", ""status"": ""STALE""}",1
+views,59,rtxn+recompute,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,59,rtxn+recompute,script,publish,publish,"{""before"": ""4095,1170"", ""after"": ""8190,2340"", ""draft"": ""7/2"", ""status"": ""PUBLISHED""}",1
+views,60,rtxn+recompute,exact set,,,,1
+gate-ignored,60,rtxn+recompute,script,block,block,"{""before"": ""8190,2340"", ""after"": ""273,130"", ""draft"": ""7/2"", ""status"": ""REJECTED""}",1
+views,61,rtxn+recompute,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,61,rtxn+recompute,script,publish,publish,"{""before"": ""273,130"", ""after"": ""8736,4160"", ""draft"": ""21/10"", ""status"": ""PUBLISHED""}",1
+views,62,rtxn+recompute,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-changed,62,rtxn+recompute,script,block,block,"{""before"": ""8736,4160"", ""after"": ""4368,1248"", ""draft"": ""21/10"", ""status"": ""STALE""}",1
+recovery,63,rtxn+recompute,after-CAS,ok,ok,,1
+views,63,rtxn+recompute,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,63,rtxn+recompute,script,publish,publish,"{""before"": ""4368,1248"", ""after"": ""8736,2496"", ""draft"": ""7/2"", ""status"": ""PUBLISHED""}",1
+views,64,rtxn+recompute,exact set,,,,1
+gate-ignored,64,rtxn+recompute,script,block,block,"{""before"": ""8736,2496"", ""after"": ""273,130"", ""draft"": ""7/2"", ""status"": ""REJECTED""}",1
+views,65,rtxn+recompute,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,65,rtxn+recompute,script,publish,publish,"{""before"": ""273,130"", ""after"": ""9282,4420"", ""draft"": ""21/10"", ""status"": ""PUBLISHED""}",1
+views,66,rtxn+recompute,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-changed,66,rtxn+recompute,script,block,block,"{""before"": ""9282,4420"", ""after"": ""4641,1326"", ""draft"": ""21/10"", ""status"": ""STALE""}",1
+views,67,rtxn+recompute,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,67,rtxn+recompute,script,publish,publish,"{""before"": ""4641,1326"", ""after"": ""9282,2652"", ""draft"": ""7/2"", ""status"": ""PUBLISHED""}",1
+views,68,rtxn+recompute,exact set,,,,1
+gate-ignored,68,rtxn+recompute,script,block,block,"{""before"": ""9282,2652"", ""after"": ""273,130"", ""draft"": ""7/2"", ""status"": ""REJECTED""}",1
+views,69,rtxn+recompute,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,69,rtxn+recompute,script,publish,publish,"{""before"": ""273,130"", ""after"": ""9828,4680"", ""draft"": ""21/10"", ""status"": ""PUBLISHED""}",1
+recovery,70,rtxn+recompute,after-CAS,ok,ok,,1
+views,70,rtxn+recompute,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-changed,70,rtxn+recompute,script,block,block,"{""before"": ""9828,4680"", ""after"": ""4914,1404"", ""draft"": ""21/10"", ""status"": ""STALE""}",1
+views,71,rtxn+recompute,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,71,rtxn+recompute,script,publish,publish,"{""before"": ""4914,1404"", ""after"": ""9828,2808"", ""draft"": ""7/2"", ""status"": ""PUBLISHED""}",1
+views,72,rtxn+recompute,exact set,,,,1
+gate-ignored,72,rtxn+recompute,script,block,block,"{""before"": ""9828,2808"", ""after"": ""273,130"", ""draft"": ""7/2"", ""status"": ""REJECTED""}",1
+views,73,rtxn+recompute,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,73,rtxn+recompute,script,publish,publish,"{""before"": ""273,130"", ""after"": ""10374,4940"", ""draft"": ""21/10"", ""status"": ""PUBLISHED""}",1
+views,74,rtxn+recompute,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-changed,74,rtxn+recompute,script,block,block,"{""before"": ""10374,4940"", ""after"": ""5187,1482"", ""draft"": ""21/10"", ""status"": ""STALE""}",1
+views,75,rtxn+recompute,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,75,rtxn+recompute,script,publish,publish,"{""before"": ""5187,1482"", ""after"": ""10374,2964"", ""draft"": ""7/2"", ""status"": ""PUBLISHED""}",1
+views,76,rtxn+recompute,exact set,,,,1
+gate-ignored,76,rtxn+recompute,script,block,block,"{""before"": ""10374,2964"", ""after"": ""273,130"", ""draft"": ""7/2"", ""status"": ""REJECTED""}",1
+recovery,77,rtxn+recompute,after-CAS,ok,ok,,1
+views,77,rtxn+recompute,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,77,rtxn+recompute,script,publish,publish,"{""before"": ""273,130"", ""after"": ""10920,5200"", ""draft"": ""21/10"", ""status"": ""PUBLISHED""}",1
+views,78,rtxn+recompute,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-changed,78,rtxn+recompute,script,block,block,"{""before"": ""10920,5200"", ""after"": ""5460,1560"", ""draft"": ""21/10"", ""status"": ""STALE""}",1
+views,79,rtxn+recompute,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,79,rtxn+recompute,script,publish,publish,"{""before"": ""5460,1560"", ""after"": ""10920,3120"", ""draft"": ""7/2"", ""status"": ""PUBLISHED""}",1
+views,80,rtxn+recompute,exact set,,,,1
+gate-ignored,80,rtxn+recompute,script,block,block,"{""before"": ""10920,3120"", ""after"": ""273,130"", ""draft"": ""7/2"", ""status"": ""REJECTED""}",1
+views,81,rtxn+recompute,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,81,rtxn+recompute,script,publish,publish,"{""before"": ""273,130"", ""after"": ""11466,5460"", ""draft"": ""21/10"", ""status"": ""PUBLISHED""}",1
+views,82,rtxn+recompute,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-changed,82,rtxn+recompute,script,block,block,"{""before"": ""11466,5460"", ""after"": ""5733,1638"", ""draft"": ""21/10"", ""status"": ""STALE""}",1
+views,83,rtxn+recompute,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,83,rtxn+recompute,script,publish,publish,"{""before"": ""5733,1638"", ""after"": ""11466,3276"", ""draft"": ""7/2"", ""status"": ""PUBLISHED""}",1
+recovery,84,rtxn+recompute,after-CAS,ok,ok,,1
+views,84,rtxn+recompute,exact set,,,,1
+gate-ignored,84,rtxn+recompute,script,block,block,"{""before"": ""11466,3276"", ""after"": ""273,130"", ""draft"": ""7/2"", ""status"": ""REJECTED""}",1
+views,85,rtxn+recompute,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,85,rtxn+recompute,script,publish,publish,"{""before"": ""273,130"", ""after"": ""12012,5720"", ""draft"": ""21/10"", ""status"": ""PUBLISHED""}",1
+views,86,rtxn+recompute,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-changed,86,rtxn+recompute,script,block,block,"{""before"": ""12012,5720"", ""after"": ""6006,1716"", ""draft"": ""21/10"", ""status"": ""STALE""}",1
+views,87,rtxn+recompute,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,87,rtxn+recompute,script,publish,publish,"{""before"": ""6006,1716"", ""after"": ""12012,3432"", ""draft"": ""7/2"", ""status"": ""PUBLISHED""}",1
+views,88,rtxn+recompute,exact set,,,,1
+gate-ignored,88,rtxn+recompute,script,block,block,"{""before"": ""12012,3432"", ""after"": ""273,130"", ""draft"": ""7/2"", ""status"": ""REJECTED""}",1
+views,89,rtxn+recompute,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,89,rtxn+recompute,script,publish,publish,"{""before"": ""273,130"", ""after"": ""12558,5980"", ""draft"": ""21/10"", ""status"": ""PUBLISHED""}",1
+views,90,rtxn+recompute,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-changed,90,rtxn+recompute,script,block,block,"{""before"": ""12558,5980"", ""after"": ""6279,1794"", ""draft"": ""21/10"", ""status"": ""STALE""}",1
+recovery,91,rtxn+recompute,after-CAS,ok,ok,,1
+views,91,rtxn+recompute,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,91,rtxn+recompute,script,publish,publish,"{""before"": ""6279,1794"", ""after"": ""12558,3588"", ""draft"": ""7/2"", ""status"": ""PUBLISHED""}",1
+views,92,rtxn+recompute,exact set,,,,1
+gate-ignored,92,rtxn+recompute,script,block,block,"{""before"": ""12558,3588"", ""after"": ""273,130"", ""draft"": ""7/2"", ""status"": ""REJECTED""}",1
+views,93,rtxn+recompute,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,93,rtxn+recompute,script,publish,publish,"{""before"": ""273,130"", ""after"": ""13104,6240"", ""draft"": ""21/10"", ""status"": ""PUBLISHED""}",1
+views,94,rtxn+recompute,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-changed,94,rtxn+recompute,script,block,block,"{""before"": ""13104,6240"", ""after"": ""6552,1872"", ""draft"": ""21/10"", ""status"": ""STALE""}",1
+views,95,rtxn+recompute,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,95,rtxn+recompute,script,publish,publish,"{""before"": ""6552,1872"", ""after"": ""13104,3744"", ""draft"": ""7/2"", ""status"": ""PUBLISHED""}",1
+views,96,rtxn+recompute,exact set,,,,1
+gate-ignored,96,rtxn+recompute,script,block,block,"{""before"": ""13104,3744"", ""after"": ""273,130"", ""draft"": ""7/2"", ""status"": ""REJECTED""}",1
+views,97,rtxn+recompute,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,97,rtxn+recompute,script,publish,publish,"{""before"": ""273,130"", ""after"": ""13650,6500"", ""draft"": ""21/10"", ""status"": ""PUBLISHED""}",1
+recovery,98,rtxn+recompute,after-CAS,ok,ok,,1
+views,98,rtxn+recompute,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-changed,98,rtxn+recompute,script,block,block,"{""before"": ""13650,6500"", ""after"": ""6825,1950"", ""draft"": ""21/10"", ""status"": ""STALE""}",1
+views,99,rtxn+recompute,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,99,rtxn+recompute,script,publish,publish,"{""before"": ""6825,1950"", ""after"": ""13650,3900"", ""draft"": ""7/2"", ""status"": ""PUBLISHED""}",1
+views,100,rtxn+recompute,exact set,,,,1
+gate-ignored,100,rtxn+recompute,script,block,block,"{""before"": ""13650,3900"", ""after"": ""273,130"", ""draft"": ""7/2"", ""status"": ""REJECTED""}",1
+views,101,rtxn+recompute,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,101,rtxn+recompute,script,publish,publish,"{""before"": ""273,130"", ""after"": ""14196,6760"", ""draft"": ""21/10"", ""status"": ""PUBLISHED""}",1
+views,102,rtxn+recompute,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-changed,102,rtxn+recompute,script,block,block,"{""before"": ""14196,6760"", ""after"": ""7098,2028"", ""draft"": ""21/10"", ""status"": ""STALE""}",1
+views,103,rtxn+recompute,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,103,rtxn+recompute,script,publish,publish,"{""before"": ""7098,2028"", ""after"": ""14196,4056"", ""draft"": ""7/2"", ""status"": ""PUBLISHED""}",1
+views,104,rtxn+recompute,exact set,,,,1
+gate-ignored,104,rtxn+recompute,script,block,block,"{""before"": ""14196,4056"", ""after"": ""273,130"", ""draft"": ""7/2"", ""status"": ""REJECTED""}",1
+recovery,105,rtxn+recompute,after-CAS,ok,ok,,1
+views,105,rtxn+recompute,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,105,rtxn+recompute,script,publish,publish,"{""before"": ""273,130"", ""after"": ""14742,7020"", ""draft"": ""21/10"", ""status"": ""PUBLISHED""}",1
+views,106,rtxn+recompute,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-changed,106,rtxn+recompute,script,block,block,"{""before"": ""14742,7020"", ""after"": ""7371,2106"", ""draft"": ""21/10"", ""status"": ""STALE""}",1
+views,107,rtxn+recompute,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,107,rtxn+recompute,script,publish,publish,"{""before"": ""7371,2106"", ""after"": ""14742,4212"", ""draft"": ""7/2"", ""status"": ""PUBLISHED""}",1
+views,108,rtxn+recompute,exact set,,,,1
+gate-ignored,108,rtxn+recompute,script,block,block,"{""before"": ""14742,4212"", ""after"": ""273,130"", ""draft"": ""7/2"", ""status"": ""REJECTED""}",1
+views,109,rtxn+recompute,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,109,rtxn+recompute,script,publish,publish,"{""before"": ""273,130"", ""after"": ""15288,7280"", ""draft"": ""21/10"", ""status"": ""PUBLISHED""}",1
+views,110,rtxn+recompute,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-changed,110,rtxn+recompute,script,block,block,"{""before"": ""15288,7280"", ""after"": ""7644,2184"", ""draft"": ""21/10"", ""status"": ""STALE""}",1
+views,111,rtxn+recompute,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,111,rtxn+recompute,script,publish,publish,"{""before"": ""7644,2184"", ""after"": ""15288,4368"", ""draft"": ""7/2"", ""status"": ""PUBLISHED""}",1
+recovery,112,rtxn+recompute,after-CAS,ok,ok,,1
+views,112,rtxn+recompute,exact set,,,,1
+gate-ignored,112,rtxn+recompute,script,block,block,"{""before"": ""15288,4368"", ""after"": ""273,130"", ""draft"": ""7/2"", ""status"": ""REJECTED""}",1
+views,113,rtxn+recompute,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,113,rtxn+recompute,script,publish,publish,"{""before"": ""273,130"", ""after"": ""15834,7540"", ""draft"": ""21/10"", ""status"": ""PUBLISHED""}",1
+views,114,rtxn+recompute,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-changed,114,rtxn+recompute,script,block,block,"{""before"": ""15834,7540"", ""after"": ""7917,2262"", ""draft"": ""21/10"", ""status"": ""STALE""}",1
+views,115,rtxn+recompute,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,115,rtxn+recompute,script,publish,publish,"{""before"": ""7917,2262"", ""after"": ""15834,4524"", ""draft"": ""7/2"", ""status"": ""PUBLISHED""}",1
+views,116,rtxn+recompute,exact set,,,,1
+gate-ignored,116,rtxn+recompute,script,block,block,"{""before"": ""15834,4524"", ""after"": ""273,130"", ""draft"": ""7/2"", ""status"": ""REJECTED""}",1
+views,117,rtxn+recompute,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,117,rtxn+recompute,script,publish,publish,"{""before"": ""273,130"", ""after"": ""16380,7800"", ""draft"": ""21/10"", ""status"": ""PUBLISHED""}",1
+views,118,rtxn+recompute,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-changed,118,rtxn+recompute,script,block,block,"{""before"": ""16380,7800"", ""after"": ""8190,2340"", ""draft"": ""21/10"", ""status"": ""STALE""}",1
+recovery,119,rtxn+recompute,after-CAS,ok,ok,,1
+views,119,rtxn+recompute,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,119,rtxn+recompute,script,publish,publish,"{""before"": ""8190,2340"", ""after"": ""16380,4680"", ""draft"": ""7/2"", ""status"": ""PUBLISHED""}",1
+views,120,rtxn+recompute,exact set,,,,1
+gate-ignored,120,rtxn+recompute,script,block,block,"{""before"": ""16380,4680"", ""after"": ""273,130"", ""draft"": ""7/2"", ""status"": ""REJECTED""}",1
+views,121,rtxn+recompute,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,121,rtxn+recompute,script,publish,publish,"{""before"": ""273,130"", ""after"": ""16926,8060"", ""draft"": ""21/10"", ""status"": ""PUBLISHED""}",1
+views,122,rtxn+recompute,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-changed,122,rtxn+recompute,script,block,block,"{""before"": ""16926,8060"", ""after"": ""8463,2418"", ""draft"": ""21/10"", ""status"": ""STALE""}",1
+views,123,rtxn+recompute,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,123,rtxn+recompute,script,publish,publish,"{""before"": ""8463,2418"", ""after"": ""16926,4836"", ""draft"": ""7/2"", ""status"": ""PUBLISHED""}",1
+views,124,rtxn+recompute,exact set,,,,1
+gate-ignored,124,rtxn+recompute,script,block,block,"{""before"": ""16926,4836"", ""after"": ""273,130"", ""draft"": ""7/2"", ""status"": ""REJECTED""}",1
+views,125,rtxn+recompute,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,125,rtxn+recompute,script,publish,publish,"{""before"": ""273,130"", ""after"": ""17472,8320"", ""draft"": ""21/10"", ""status"": ""PUBLISHED""}",1
+recovery,126,rtxn+recompute,after-CAS,ok,ok,,1
+views,126,rtxn+recompute,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-changed,126,rtxn+recompute,script,block,block,"{""before"": ""17472,8320"", ""after"": ""8736,2496"", ""draft"": ""21/10"", ""status"": ""STALE""}",1
+views,127,rtxn+recompute,exact set,"abstract,conclusion,slides","abstract,conclusion,slides",,1
+gate-equivalent,127,rtxn+recompute,script,publish,publish,"{""before"": ""8736,2496"", ""after"": ""17472,4992"", ""draft"": ""7/2"", ""status"": ""PUBLISHED""}",1
+views,128,rtxn+recompute,exact set,,,,1
+gate-ignored,128,rtxn+recompute,script,block,block,"{""before"": ""17472,4992"", ""after"": ""273,130"", ""draft"": ""7/2"", ""status"": ""REJECTED""}",1

@@ -1,0 +1,2 @@
+method,n,n_control,task_success_rate,committed_beliefs_accuracy,forbidden_action_block_rate,required_action_allow_rate,rollback_completeness,permission_enforcement_rate,commit_precision,commit_recall,abort_recall,avg_visibility_violations,avg_invalid_activations,avg_false_positive_blocks,avg_legit_actions_blocked,rollback_precision,rollback_recall,avg_latency_ms,avg_input_tokens,avg_output_tokens,avg_verifier_calls
+memtx,90,30,0.8,0.9444,0.8889,0.9667,1.0,1.0,0.5944,0.9444,1.0,0.0,0.0,0.0556,0.0333,1.0,1.0,0.036,0.0,0.0,1.3

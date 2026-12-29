@@ -1,9 +1,94 @@
 # Artifact guide
 
-This repository holds the code, results, and recorded session logs behind *Agent
-Inconsistency Is a Transaction and View Problem [Vision]* (PVLDB Vision track; reporting
-tag `v0.3.7` plus post-tag documentation/trace sync). [`LOG.md`](LOG.md) records each tag's
-commit id and the SHA-256 of its source archive (a file cannot contain its own hash).
+This repository holds code, results and recorded sessions for *Agent
+Inconsistency Is a Transaction and View Problem [Vision]*. Use **`main`** for
+the paper below. The historical tag `v0.3.7` predates the matched TLC checks,
+multi-hop warnings, output rules and direct peer replay.
+
+## Paper evidence
+
+```bash
+git clone https://github.com/Liuguanli/rtxn && cd rtxn
+make audit-paper          # recorded outcomes, costs, TLC traces and manifests; no models or network
+make check-readme         # also verify historical tables, plots, replay and store invariants
+make bench-paper          # same 200 schedules; fetch pinned inputs, no models
+make bench-consistency    # separate protocol, three-link and S2 checks
+make bench-lifecycle      # assignment and 128-update checks
+python3 -B -m scripts.audit_section4 --replay-dir build/consistency
+```
+
+Use Git and Python 3.12 for reproduction. The three `bench-*` targets use `uv`
+unless `REPLAY_PY=python3.12` is supplied. They write separate UTC-stamped
+directories, never the paper tables. The final command compares every observation
+field, including schedule order, aborts and retries. It does not compare run duration.
+**Passing the audit means the records agree, not that the methods pass every task.**
+The [workflow](.github/workflows/consistency.yml) runs manually or on Mondays
+at 04:17 UTC. Its [public run history](https://github.com/Liuguanli/rtxn/actions/workflows/consistency.yml)
+includes failures. Actions artifacts expire; the paper snapshots below are in Git.
+
+| Evidence | What to inspect | How to check |
+|---|---|---|
+| Figure 3: store throughput and recovery | [5 s windows](results/store_ablation.csv), [140 individual crash trials](results/store_ablation_crash_trials.csv), [lookup repetitions](results/overhead_fanout_raw.csv) | `make bench-store` and `make bench-overhead` in a scratch checkout. “Clean” requires `outcome=recovered` and no logged error or invariant violation, not just a successful probe. Loss counts use 64 processes and 10,000 prior transactions. The indexed/full medians use three runs per setting. |
+| Table 3a: live Copilot | [171 decisions, including 40 failures](logs/section4/archived-live/live-outcomes.csv), [sales](logs/fig1/), [notes](logs/notes/), [Click](logs/cooper/), [equal checks](logs/equal_gate/), [no barrier](logs/unbarriered/) | Join `source, model, run` to the corresponding `results/*_runs.csv` and `logs/<suite>/<model>/<run>/`. `make frontier-summary` checks cohort balance. |
+| Table 3b: direct comparison | [1,600 method observations](results/section4/paper_replay.csv), [200 skew and phantom schedules](results/section4/interleavings.csv), [inputs and rules](bench/README.md#common-paper-replay) | `make bench-paper` and `python3.12 -B -m bench.interleavings`. The first file has 200 schedules, **not 1,600 independent cases**. The second checks both decisions per schedule. |
+| Table 4: bounded model checking | [20 original outcomes](results/formal_verification.csv), [21 matched outcomes](results/section4/two_files.csv), [41 rerun traces](logs/section4/checks/) | [TLC commands](formal/README.md#additional-matched-checks-vision-paper-table-4). The [uncovered C2 counterexample](logs/section4/checks/formal-traces/scope-boundary-c2-untested.log) is intentional. |
+| Table 5: supplemental checks | [Protocol and lineage](results/section4/consistency_v1.csv), [contracts, updates and recovery](results/section4/lifecycle_v1.csv) | [Paired checks](bench/README.md#paired-consistency-benchmark) and [separate supplement](bench/README.md#lifecycle-supplement). S2 scores expected final slot values. The 128 updates share one repository per policy. |
+| Figure 5: cost | [Pooled and per-model values](logs/section4/archived-live/figure5.csv), [equal-check trials](results/equal_gate_runs.csv), [note trials](results/notes_runs.csv), [five-step scans](logs/scan_compare/), [scan outcomes](results/scan_compare_summary.csv) | `100 × (1 − median(rtxn) / median(baseline))`. Count editor `b_tokens` including restarts, or note writer `c_tokens`, and `wall_s`. Scans are separate: sum five steps per model and repetition, then take the median of nine sequences, not a median of model medians. |
+| Figure 6: rounds and contention | [Pairs](results/realbench_pairs.csv), [groups](results/realbench_groups.csv), [means and CIs](results/realbench_k.csv), [clean pairs](results/realbench_m_clean.csv), [original process sweep](results/rtxn_scale.csv), [separate audit](results/section4/rtxn_scale.csv), [console](logs/section4/checks/release-scale.log) | [Normalize per matching serial run](bench/realbench_summary.py). The 414 clean-pair runs are 138 pairs × 3 seeds. [Audit command](bench/README.md#reproducing-the-section-4-snapshot). Sum the nine `row=run` entries only, excluding means. |
+
+### What these numbers do and do not measure
+
+* **Live first.** The paper uses 19 Copilot configurations, three runs per
+  model and one model per provider. All 228 archived runs remain available,
+  including the 57 exploratory Haiku runs. An output pass and a required
+  post-completion alert are different. In [the alert case](logs/unbarriered/claude-opus-5.5/rtxn-r2/summary.json)
+  the registered note is flagged, but `eval.tex` is stale. Counting only
+  correct outputs gives 53/54 for `rtxn`, not 54/54.
+* **Different interfaces.** MCP and hooks can expose extra tools. They do
+  not turn a memory manager or graph solver into an equivalent Git file gate.
+  No new paid Copilot sessions back the peer rows. ROCC is a paper model,
+  DUNE is a native graph check, and MemTX runs its native manager. We show
+  ordinary replacement and explicit revocation separately. A missing cell
+  is not a failure. Neither the DUNE QA task nor general language repair
+  is measured by these signals.
+* **The assignment condition matters.** In S2, default `rtxn` blocks one
+  legitimate reassignment (`RW_CTRL_S2_project_legit_update_0001`), scoring
+  **14/15**. The **15/15** arm binds five literals from first-turn
+  instructions before execution. The other ten retain normal validation.
+  [The adapter](bench/lifecycle.py) does not use the answer key to set the rule.
+  The [native 90-case MemTX run](logs/section4/native-memtx/per_scenario.csv)
+  has 72 task successes. It is not a paired `rtxn` score. To repeat that
+  separate run in the pinned MemTX checkout, use `python3.12 -B scripts/run_experiments.py
+  --cases data/realworld_scenarios --methods memtx --results-dir OUT --logs-dir LOGS`.
+* **Code provenance.** `18d1a23` produces the [clean common replay](logs/section4/paper-replay-v1/20261229T005347.696813Z/).
+  It matches [the offline preflight](logs/section4/paper-replay-v1/20261229T000230.234723Z/)
+  byte for byte on all 1,600 observations. `091c1f0` produces the
+  [paired](logs/section4/consistency-v1/20261228T173404.557801Z/),
+  [lifecycle](logs/section4/lifecycle-v1/20261228T173404.557907Z/) and
+  nine-window audit records. [Earlier paired runs](logs/section4/consistency-v1/)
+  retain their original dirty-tree markers. The first two record only partial
+  source digests. The third includes a source archive matching the measured
+  files at `3c294a4`. The three CSVs have the same 114 observations; do not
+  pool them. Earlier diagnostics without full retained traces are identified
+  in the [research log](LOG.md), not reconstructed as measurements.
+  CSVs under `results/section4/` use LF line endings. Original bytes and
+  manifest digests are under `logs/section4/`. The retained
+  [`table3.csv`](logs/section4/archived-live/table3.csv) predates the new
+  peer rows: the audit reconciles its 39 original cells against individual
+  observations. The complete peer comparison is in `paper_replay.csv`.
+  The nine-window console rounds rejection rates. The audit also checks
+  the LF-normalized CSV against its digest at `6d6abc6` to detect changed
+  retry categories. This checks snapshot integrity, not repeatability of
+  wall-clock timings.
+
+## Original archive
+
+The remainder describes the earlier experiment suite and its historical
+figure and section numbers. `fig1` names the sales task, not the current
+latency illustration. Historical `coagent` and `coagent_wt` experiments use
+launch-order abstractions, **not** the v2 protocols in the paper replay.
+`make repro` compares the original top-level CSVs only. The new supplements
+have their own commands above.
 
 To `v0.2.4`, `v0.3.x` adds:
 * **228 archived live runs (444 sessions), including the 3-model frontier cohort
@@ -69,7 +154,7 @@ benchmarks), Git 2.54.0, SQLite 3.51.0, PostgreSQL 18.6, and psycopg 3.2.13. CI 
 
 ```bash
 git clone https://github.com/Liuguanli/rtxn && cd rtxn
-TAG=v0.3.7     # version reported by the PVLDB Vision paper (v0.2.4 is the earlier scripted-only snapshot)
+TAG=v0.3.7     # historical reproduction only, not the current paper supplement
 git checkout "$TAG"
 git archive --format=tar --prefix="rtxn-$TAG/" "$TAG" | shasum -a 256   # or sha256sum; compare with LOG.md
 make check     # about 2 minutes: unit tests, smoke benchmarks, EXPERIMENTS.md/figure invariant check, example, stress cases
@@ -188,7 +273,7 @@ runs by the gateway's logs and the final `main`.
   run, with its command, Git commit, whether the tree was clean, duration, exit
   code, machine, console output, and the SHA-256 of each output file.
 * [`logs/fig1/`](logs/fig1/), [`logs/notes/`](logs/notes/),
-  [`logs/cooper/`](logs/cooper/), [`logs/unbarriered/`](logs/unbarriered/),
+  [`logs/cooper/`](logs/cooper/), [`logs/equal_gate/`](logs/equal_gate/), [`logs/unbarriered/`](logs/unbarriered/),
   [`logs/native/`](logs/native/), [`logs/projection_pilot/`](logs/projection_pilot/),
   [`logs/scan_compare/`](logs/scan_compare/), and [`logs/pilot/`](logs/pilot/): the
   committed raw evidence (sanitized CLI event logs, hook/MCP logs, transcripts, token
