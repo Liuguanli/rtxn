@@ -14,6 +14,19 @@ from scripts import audit_section4 as audit
 
 
 class EvidenceTests(unittest.TestCase):
+    def test_an_exact_historical_copy_is_identified_by_content_not_location(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            original = min((audit.LOGS / "consistency-v1").iterdir())
+            root = Path(tmp, original.parent.name, original.name)
+            shutil.copytree(original, root)
+            self.assertTrue(audit.checked_run(root))
+            manifest = root / "manifest.json"
+            data = json.loads(manifest.read_text(encoding="utf-8"))
+            data["git"]["commit"] = "f" * 40
+            manifest.write_text(json.dumps(data), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "Missing dirty source snapshot"):
+                audit.checked_run(root)
+
     def test_newer_directory_cannot_disappear_by_losing_its_manifest(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             original = max((audit.LOGS / "consistency-v1").iterdir())

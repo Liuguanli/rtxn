@@ -7,6 +7,7 @@ import os
 import sqlite3
 import tempfile
 import unittest
+from contextlib import closing
 from typing import Any, Dict, List
 from unittest.mock import patch
 
@@ -148,12 +149,13 @@ class SharedDirectoryTest(unittest.TestCase):
 
     def test_reader_wakes_after_another_hook_scans_during_pause(self) -> None:
         self.hook("post", "B", "view", path=os.path.join(self.ws, "data.csv"))
-        with sqlite3.connect(os.path.join(self.root, shared.STORE_FILE)) as conn:
+        db = os.path.join(self.root, shared.STORE_FILE)
+        with closing(sqlite3.connect(db)) as conn, conn:
             conn.execute("UPDATE txn SET state='PAUSED' WHERE id='T2-B'")
         self.edit("data.csv", SEED["source/orders.csv"])
         self.hook("post", "A", "edit", path=os.path.join(self.ws, "data.csv"))
         self.assertEqual(self.rows("SELECT state FROM txn WHERE id='T2-B'")[0][0], "PAUSED")
-        with sqlite3.connect(os.path.join(self.root, shared.STORE_FILE)) as conn:
+        with closing(sqlite3.connect(db)) as conn, conn:
             conn.execute("UPDATE txn SET state='ACTIVE' WHERE id='T2-B'")
         ctx = self.hook("prompt", "B")["additionalContext"]
         self.assertIn("changed by agent A", ctx)

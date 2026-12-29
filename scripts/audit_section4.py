@@ -69,10 +69,7 @@ def check_provenance(root: Path, manifest: dict[str, Any]) -> None:
     )
     if git["dirty"] and "source.zip" not in manifest["sha256"]:
         digest = hashlib.sha256((root / "manifest.json").read_bytes()).hexdigest()
-        require(
-            root.is_relative_to(LOGS) and digest in LEGACY_MANIFESTS,
-            f"Missing dirty source snapshot: {root}",
-        )
+        require(digest in LEGACY_MANIFESTS, f"Missing dirty source snapshot: {root}")
         print(f"{root.name}: historical preflight only, incomplete source provenance")
     if version == "lifecycle-v1":
         peers = {"memtx": manifest.get("memtx", {})}

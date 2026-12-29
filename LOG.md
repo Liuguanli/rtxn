@@ -13,6 +13,17 @@ Result:   numbers and verdict; links to logs/runs/... and the report
 Next:     follow-up or open question
 ```
 
+## 2026-12-29 12:31  Public replay and two validation issues
+
+At `33b37f2` the [GitHub-hosted replay](https://github.com/Liuguanli/rtxn/actions/runs/52424182672)
+matches the 114 paired, 593 lifecycle and 1,600 common observations, including
+failed trials. The separate [Windows test job](https://github.com/Liuguanli/rtxn/actions/runs/52423934000)
+fails during cleanup because two SQLite connections in a pause/resume test
+remain open. Close them after each transaction. Also identify the two known
+incomplete preflight manifests by their exact hashes even when an existing
+local `build/` contains copies. New dirty runs still require a source snapshot.
+Neither change alters an experiment, verdict or published CSV.
+
 ## 2026-12-29 11:53  The paper workload across file and memory interfaces
 
 What: [Offline preflight and clean replay](logs/section4/paper-replay-v1/)
