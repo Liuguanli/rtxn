@@ -560,19 +560,17 @@ def sync_published_notes(
 ) -> List[str]:
     """Update or remove note holders touched by a newly published commit."""
     changed = env.repo.changed(old_oid, new_oid)
-    if not changed and not declared:
-        return []
     changed_paths = set(changed)
+    # A rewrite can observe new inputs without changing the output bytes.
+    staged = {r[0] for r in conn.execute("SELECT path FROM write_set WHERE txn=?", (pub_txn,))}
     tracked = {
         p
-        for p in changed_paths
-        if p in NOTE_PATHS
+        for p in changed_paths | staged
+        if p in declared
+        or p in NOTE_PATHS
         or conn.execute("SELECT 1 FROM txn WHERE id=? AND state='NOTE'", (note_id(p),)).fetchone()
         is not None
     }
-    if declared:
-        staged = {r[0] for r in conn.execute("SELECT path FROM write_set WHERE txn=?", (pub_txn,))}
-        tracked.update(staged.intersection(declared))
     if not tracked:
         return []
     read_paths = [

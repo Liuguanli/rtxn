@@ -144,15 +144,33 @@ class HandoffTests(unittest.TestCase):
             editor.write(VIEW, editor.read(SOURCE))
             change_source(env)
             self.assertEqual(editor.commit().status, "ABORTED")
+            notes.record_note(env, "other-note", [SOURCE], agent="C")
             client = mcp_server.Server(env, mcp_server.open_session(env, OCC, "C"), "C")
             client._tool_begin()
+            notes.remove_note(env, "other-note")
             client.session.write(VIEW, client.session.read(SOURCE))
             publish(client.session)
             self.assert_pinned(env, env.repo.resolve(MAIN_REF))
 
+    def test_unchanged_registered_rewrite_does_not_lose_intermediate_read(self) -> None:
+        with workspace({**SEED, VIEW: "same"}) as env:
+            notes.record_note(env, VIEW, [SOURCE])
+            change_source(env)
+            editor = Session(env, Coordinator(env, REACTIVE), "C")
+            editor.begin("C")
+            editor.read(SOURCE)
+            editor.write(VIEW, "same")
+            change_source(env, SEED[SOURCE])
+            editor.refresh()
+            publish(editor)
+            warning = notes.render_note_warnings(notes.stale_notes(env))
+            self.assertIn("-v2\n+v1", warning)
+            with self.assertRaises(ValueError):
+                notes.record_note(env, VIEW, [SOURCE])
+
     def test_probe_does_not_credit_a_dropped_intent(self) -> None:
         with patch.object(Coordinator, "recover", side_effect=[["dropped"], []]):
-            with self.assertRaisesRegex(RuntimeError, "publication"):
+            with self.assertRaisesRegex(RuntimeError, "Expected publication"):
                 handoff.probe("declared", "after_intent")
 
     def test_pending_publication_is_frozen_and_recovers_once(self) -> None:

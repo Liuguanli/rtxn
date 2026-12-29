@@ -216,7 +216,7 @@ class Session:
             views = ()
             if self.coordinator.mode == OCC:
                 prior = self.env.store.conn.execute(
-                    "SELECT task, state, view_paths FROM txn WHERE agent=? "
+                    "SELECT task, state, view_paths FROM txn WHERE agent=? AND state<>'NOTE' "
                     "ORDER BY LENGTH(id) DESC, id DESC LIMIT 1",
                     (self.agent,),
                 ).fetchone()
