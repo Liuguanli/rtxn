@@ -14,6 +14,57 @@ from scripts import audit_section4 as audit
 
 
 class EvidenceTests(unittest.TestCase):
+    def test_refresh_witness_cannot_be_reassigned_or_concatenated(self) -> None:
+        folder = audit.LOGS / "checks/refresh-traces"
+        ctr = (folder / "RefreshCtrIgnored.cfg.log").read_text(encoding="utf-8")
+        rows = audit.rows(audit.RESULTS / "refresh.csv")
+        ignored = {r["mode"]: r for r in rows if r["scenario"] == "ignored"}
+        other = (folder / "ScopeBoundaryC2IgnoreDiff.cfg.log").read_text(encoding="utf-8")
+        passed = (folder / "RefreshCtrCovered.cfg.log").read_text(encoding="utf-8")
+        for trace in (other, ctr + passed):
+            with (
+                self.subTest(trace=trace[-110:]),
+                self.assertRaisesRegex(ValueError, "refresh witness"),
+            ):
+                audit.check_refresh_witness(ignored["ctr"], trace)
+
+    def test_c1_only_cannot_silently_check_all_commits(self) -> None:
+        row = next(r for r in audit.rows(audit.RESULTS / "refresh.csv") if r["scenario"] == "c1")
+        source = (audit.RESULTS_DIR.parent / "formal" / row["config"]).read_text(encoding="utf-8")
+        with (
+            patch.object(Path, "read_text", return_value=source + "    CommitConsistency\n"),
+            self.assertRaisesRegex(ValueError, "refresh settings"),
+        ):
+            audit.check_refresh_settings(row)
+
+    def test_ignored_diff_needs_a_refresh_witness_not_just_a_state_count(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            checks = Path(tmp, "checks")
+            shutil.copytree(audit.LOGS / "checks", checks)
+            trace = checks / "refresh-traces/RefreshCtrIgnored.cfg.log"
+            text = trace.read_text(encoding="utf-8")
+            trace.write_text(text.replace("<RefreshSnapshot ", "<RepairWrite "), encoding="utf-8")
+            with (
+                patch.object(audit, "LOGS", Path(tmp)),
+                self.assertRaisesRegex(ValueError, "refresh witness"),
+            ):
+                audit.audit_tlc()
+
+    def test_refresh_audit_rejects_a_mislabeled_covering_test(self) -> None:
+        original = audit.rows
+
+        def mislabeled(path: Path) -> list[audit.Row]:
+            return [
+                {**r, "covering_test": "1"} if r.get("scenario") == "ignored" else r
+                for r in original(path)
+            ]
+
+        with (
+            patch.object(audit, "rows", mislabeled),
+            self.assertRaisesRegex(ValueError, "refresh settings"),
+        ):
+            audit.audit_tlc()
+
     def test_an_exact_historical_copy_is_identified_by_content_not_location(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             original = min((audit.LOGS / "consistency-v1").iterdir())

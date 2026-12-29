@@ -22,6 +22,11 @@ from scripts.frontier_summary import FRONTIER_MODELS, LOGS_DIR, RESULTS_DIR
 
 LOGS = LOGS_DIR / "section4"
 RESULTS = RESULTS_DIR / "section4"
+# The two sanitized witnesses have the same action suffix but different protocol state.
+REFRESH_WITNESSES = {
+    "ctr": "aa34117b9192abea58e954b3fa53da97121bf4813b2c3d6b378eb3e177c3d654",
+    "rtxn": "2d43c34e800f2255572212d78b7415a6d6538de7ade5d6c4b277334832545cfc",
+}
 # Original LF-normalized CSV in 6d6abc6. The console rounds the rejection breakdown.
 PROCESS_SHA256 = "b6177b8961756cff0ba3f66593eeac87a731c7ac5ee30627c3ed9ffd2144cac4"
 SUITES = {
@@ -280,29 +285,102 @@ def audit_savings() -> None:
     print("Efficiency: all 32 pooled and per-model medians and savings match")
 
 
+def check_refresh_settings(row: Row) -> None:
+    scenario = row["scenario"]
+    three = scenario in {"c1", "covered3"}
+    path = RESULTS_DIR.parent / "formal" / row["config"]
+    settings, _, checks = path.read_text(encoding="utf-8").partition("\nINVARIANTS\n")
+    lines = {line.strip() for line in settings.splitlines()}
+    invariant = "C1CommitConsistency" if scenario == "c1" else "CommitConsistency"
+    require(
+        row["agents"] == ("3" if three else "2")
+        and row["files"] == row["max_commits"] == "2"
+        and row["workers"] == ("auto" if three else "1")
+        and row["invariant"] == invariant
+        and checks.split() == ["TypeOK", "SnapshotConsistency", invariant]
+        and f'Mode = "{row["mode"]}"' in lines
+        and ("Agents = {A1, A2, A3}" if three else "Agents = {A1, A2}") in lines
+        and ("SYMMETRY AgentFileSymmetry" in lines) == three
+        and {"Files = {FA, FB}", "MaxCommits = 2"} <= lines,
+        f"Incorrect refresh settings: {path}",
+    )
+    for flag, field, enabled in (
+        ("EnableCrash", "crash_enabled", three),
+        ("AllowUncooperativeC2", "allow_ignored_diff", scenario != "repair"),
+        ("TestCoversStaleDep", "covering_test", scenario in {"covered", "covered3"}),
+    ):
+        require(
+            row[field] == ("1" if enabled else "0")
+            and f"{flag} = {'TRUE' if enabled else 'FALSE'}" in lines,
+            f"Incorrect refresh settings for {flag}: {path}",
+        )
+
+
+def check_refresh_witness(row: Row, text: str) -> None:
+    actions = re.findall(r"^State \d+: <(\w+)", text, re.MULTILINE)
+    require(
+        row["verdict"] == "COUNTEREXAMPLE"
+        and hashlib.sha256(text.encode("utf-8")).hexdigest() == REFRESH_WITNESSES[row["mode"]]
+        and actions[-5:]
+        == [
+            "RejectStaleAtGate",
+            "RefreshSnapshot",
+            "ValidateLockFree",
+            "PrepareIntent",
+            "ExecuteRefCAS",
+        ]
+        and "staleCommitHappened = TRUE" in text
+        and "c1StaleCommitHappened = TRUE" not in text,
+        f"Missing ignored-diff refresh witness: {row['config']}",
+    )
+
+
 def audit_tlc() -> None:
     for path, folder, count in (
         (RESULTS_DIR / "formal_verification.csv", "formal-traces", 20),
         (RESULTS / "two_files.csv", "paired-traces", 21),
+        (RESULTS / "refresh.csv", "refresh-traces", 10),
     ):
         configs = rows(path)
         require(len({r["config"] for r in configs}) == len(configs) == count, f"Incomplete {path}")
+        if folder == "refresh-traces":
+            scenarios = ("c1", "covered3", "ignored", "covered", "repair")
+            require(
+                {(r["scenario"], r["mode"]) for r in configs}
+                == set(product(scenarios, ("ctr", "rtxn"))),
+                "Missing or duplicate refresh pair",
+            )
         for row in configs:
             log = LOGS / "checks" / folder / (row["config"] + ".log")
             text = log.read_text(encoding="utf-8")
-            if row.get("actual_verdict", row.get("verdict")) == "PASS":
+            verdict = row.get("actual_verdict", row.get("verdict"))
+            require(
+                text.count("Model checking completed.") + text.count("Error: Invariant ") == 1,
+                f"Ambiguous TLC verdict: {log}",
+            )
+            if verdict == "PASS":
                 require(
-                    "Model checking completed. No error has been found." in text, f"No pass: {log}"
+                    "Model checking completed. No error has been found." in text
+                    and "Error:" not in text,
+                    f"No pass: {log}",
                 )
             else:
                 invariant = row.get("invariant") or row["violated_invariant"]
-                require(f"Invariant {invariant} is violated" in text, f"No witness: {log}")
+                require(
+                    verdict == "COUNTEREXAMPLE"
+                    and f"Error: Invariant {invariant} is violated." in text,
+                    f"No witness: {log}",
+                )
             states = re.findall(r"([\d,]+) distinct states found", text)
             require(
-                bool(states) and states[-1].replace(",", "") == row["distinct_states"],
+                len(states) == 1 and states[0].replace(",", "") == row["distinct_states"],
                 f"State count mismatch: {log}",
             )
-    print("TLC: 41 verdicts and state counts match archived traces, including counterexamples")
+            if folder == "refresh-traces":
+                check_refresh_settings(row)
+                if row["scenario"] == "ignored":
+                    check_refresh_witness(row, text)
+    print("TLC: 20 original checks, 21 disjoint checks and 5 CTR/rtxn pairs match the traces")
 
 
 def interleavings() -> list[Row]:

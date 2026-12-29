@@ -13,6 +13,27 @@ Result:   numbers and verdict; links to logs/runs/... and the report
 Next:     follow-up or open question
 ```
 
+## 2026-12-29 13:36  Does a clean refresh suffice for CTR or rtxn?
+
+What: [Five matched pairs](results/section4/refresh.csv) on the unchanged
+`AgentConcurrency.tla` at `f5516ac` (SHA-256 `568f6992602b7818f68db88414b1d047c1499be8235c22690b9940565549a213`).
+Java 17.0.20.1, TLC 2.19, fingerprint and seed 1. Nine new configuration
+files plus the original `ScopeBoundaryC2IgnoreDiff.cfg` run separately from
+the earlier suites. [Commands and assumptions](formal/README.md#matched-refresh-checks).
+
+Result: [Both witnesses](logs/section4/checks/refresh-traces/) show a rejected
+write, a clean rebase and a stale commit without repair. TLC stops at 29,987
+distinct states for CTR and 31,750 for `rtxn`. The latter trace matches the
+original byte for byte. Requiring repair or assuming a covering test removes
+the counterexample within the same two-agent bounds. The three-agent C1 and
+covered checks also complete for both protocols. No runtime policy changes.
+
+Cross-check: `formal.check.explore_reference_model` with two agents, two files,
+two commits, `enable_crash=False`, `check_conflict=False` and the same repair
+and coverage flags agrees on all six verdicts and all four complete counts.
+Its search order differs: the two failures stop at 30,965 and 32,925 states.
+The paper reports TLC counts only.
+
 ## 2026-12-29 12:31  Public replay and two validation issues
 
 At `33b37f2` the [GitHub-hosted replay](https://github.com/Liuguanli/rtxn/actions/runs/52424182672)

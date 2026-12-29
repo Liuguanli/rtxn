@@ -1,0 +1,11 @@
+config,scenario,mode,agents,files,max_commits,crash_enabled,allow_ignored_diff,covering_test,invariant,verdict,distinct_states,workers
+RefreshCtrIgnored.cfg,ignored,ctr,2,2,2,0,1,0,CommitConsistency,COUNTEREXAMPLE,29987,1
+ScopeBoundaryC2IgnoreDiff.cfg,ignored,rtxn,2,2,2,0,1,0,CommitConsistency,COUNTEREXAMPLE,31750,1
+RefreshCtrCovered.cfg,covered,ctr,2,2,2,0,1,1,CommitConsistency,PASS,48193,1
+RefreshRtxnCovered.cfg,covered,rtxn,2,2,2,0,1,1,CommitConsistency,PASS,52333,1
+RefreshCtrRepair.cfg,repair,ctr,2,2,2,0,0,0,CommitConsistency,PASS,43783,1
+RefreshRtxnRepair.cfg,repair,rtxn,2,2,2,0,0,0,CommitConsistency,PASS,46339,1
+RefreshCtrC1.cfg,c1,ctr,3,2,2,1,1,0,C1CommitConsistency,PASS,5353591,auto
+RefreshRtxnC1.cfg,c1,rtxn,3,2,2,1,1,0,C1CommitConsistency,PASS,6663469,auto
+RefreshCtrCovered3.cfg,covered3,ctr,3,2,2,1,1,1,CommitConsistency,PASS,4797367,auto
+RefreshRtxnCovered3.cfg,covered3,rtxn,3,2,2,1,1,1,CommitConsistency,PASS,6032551,auto

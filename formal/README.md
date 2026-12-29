@@ -81,6 +81,78 @@ depth with [`two_files.csv`](../results/section4/two_files.csv). A counterexampl
 requires a named invariant violation, not just a nonzero exit. A pass means
 no counterexample within those bounds.
 
+### Matched refresh checks
+
+In both the [CTR](../logs/section4/checks/refresh-traces/RefreshCtrIgnored.cfg.log#L251-L370)
+and [`rtxn`](../logs/section4/checks/refresh-traces/ScopeBoundaryC2IgnoreDiff.cfg.log#L251-L370)
+traces, two agents edit the same file. The gate rejects A1 after A2 publishes
+`FA@v2` (state 11). A clean rebase advances `readSet` and `writeBase` to v2
+but leaves `trueDeps` at v1 (state 12). Without `RepairWrite`, validation,
+intent preparation and CAS publish the edit as v3 (states 13–15).
+`trueDeps` describes the basis of the edit in the model. It is not a database
+field that can reveal what an agent actually used.
+
+The [lower panel of Table 4](../results/section4/refresh.csv) uses
+[`AgentConcurrency.tla`](AgentConcurrency.tla), not the disjoint-write restriction
+above. Each pair differs only in `Mode`. Both models allow in-place repair.
+OCC discards the attempt on a conflict and has no corresponding refresh path.
+C1 covers commits before any refresh or diff delivery. C1+C2 covers all commits.
+There are two files and at most two commits. The three-agent checks enable
+crashes and symmetry reduction. The two-agent checks enable neither.
+
+| Agents | Commit scope | C2 repair | Test | CTR states | `rtxn` states |
+|---:|---|---|---|---:|---:|
+| 3 | C1 only | Optional | None | 5,353,591 pass | 6,663,469 pass |
+| 3 | C1+C2 | Optional | Covering | 4,797,367 pass | 6,032,551 pass |
+| 2 | C1+C2 | Optional | None | 29,987 counterexample | 31,750 counterexample |
+| 2 | C1+C2 | Optional | Covering | 48,193 pass | 52,333 pass |
+| 2 | C1+C2 | Required | None | 43,783 pass | 46,339 pass |
+
+Numbers count distinct states at search completion or the first violation.
+They do not count failures or rank methods. `ScopeBoundaryC2IgnoreDiff.cfg`
+repeats the original boundary case, not an independent trial.
+
+The last two rows each change **one** assumption from the failing row.
+`TestCoversStaleDep = TRUE` assumes a test rejects every stale dependency.
+`AllowUncooperativeC2 = FALSE` requires a real repair before revalidation
+or discarding the attempt. Acknowledging a diff is not a repair. Neither
+assumption proves that a language model revises its reasoning. The separate
+[implementation replay](../results/section4/lifecycle_v1.csv) blocks 0/32
+stale ratios after ignored diffs by default and 32/32 with a trusted
+[single-output rule](../rtxn/README.md#checking-one-deterministic-output).
+
+From the repository root, `make audit-paper` checks the archived settings,
+verdicts, distinct states and both witnesses offline. To run all ten checks
+again with Java 17, use the existing runner below. It verifies the pinned
+v1.7.4 jar (downloads it if missing), runs TLC in temporary directories and
+compares its observed verdict, named invariant and state count with each row.
+It never overwrites the [archived logs](../logs/section4/checks/refresh-traces/).
+
+```bash
+python3 -B - <<'PY'
+import csv
+from formal import check
+
+java = check.find_java()
+if not java:
+    raise SystemExit("Java 17 required")
+jar = check.ensure_tla2tools_jar(download=True)
+with open("results/section4/refresh.csv", encoding="utf-8") as stream:
+    for r in csv.DictReader(stream):
+        name = r["config"]
+        violation = "none" if r["verdict"] == "PASS" else r["invariant"]
+        cfg = check.ModelConfig(
+            name, name, r["mode"], int(r["agents"]), int(r["files"]),
+            int(r["max_commits"]), int(r["crash_enabled"]), r["verdict"],
+            violation, r["workers"],
+        )
+        run = check.run_tlc_config(java, jar, cfg)
+        print(name, run.actual_verdict, run.violated_invariant, run.distinct_states)
+        if run.distinct_states != int(r["distinct_states"]):
+            raise SystemExit(f"State count mismatch: {name}")
+PY
+```
+
 ### Original 20 configurations
 
 | Config | Mode | Agents / Files / MaxCommits | Crash Injection | Distinct States (`TLC`) | Search Depth | Result |

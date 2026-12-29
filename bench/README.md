@@ -352,15 +352,17 @@ with default settings. Their `observations.csv` files correspond to
 `consistency_v1.csv` and `lifecycle_v1.csv` respectively (LF line endings in
 Git). Rows are identified by suite, case and method. The 114 and 593 rows
 include multiple measurements on the same cases, not independent samples.
-The [matched TLC configurations](../formal/README.md#additional-matched-checks-vision-paper-table-4)
-produce `two_files.csv` independently of the original 20 checks.
+The [disjoint TLC checks](../formal/README.md#additional-matched-checks-vision-paper-table-4)
+produce `two_files.csv`. The [five paired refresh checks](../formal/README.md#matched-refresh-checks)
+in `refresh.csv` allow overlapping writes and include a rerun of the original
+`rtxn` ignored-diff case.
 
 For the nine process windows run `python3.12 -B -m bench.rtxn_scale --agents 2,4,8
 --seeds 3 --seconds 10 --validators tests` in a **scratch checkout**. It writes
 `results/rtxn_scale.csv`; keep that output separate from the archived
 six-setting sweep. Count only `row=run` when summing edits and `retry_later`.
 All eight writers encounter gaps over two seconds in each eight-process run,
-although none gives up after ten rejections. With all five CSVs in one fresh
+although none gives up after ten rejections. With all seven CSVs in one fresh
 directory, `python3 -B scripts/compare_results.py results/section4 DIR`
 compares the deterministic rows by key and treats process timing and counts
 as machine-dependent.

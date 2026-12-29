@@ -155,6 +155,35 @@ class TestFormalVerification(unittest.TestCase):
         )
         self.assertEqual(drift_res.violated_invariant, "CommitConsistency")
 
+    def test_refresh_comparisons_change_only_protocol_within_each_pair(self) -> None:
+        folder = Path(check.FORMAL_DIR)
+        matrix = folder.parent / "results/section4/refresh.csv"
+        with matrix.open(encoding="utf-8") as handle:
+            rows = list(csv.DictReader(handle))
+        pairs: dict[str, dict[str, str]] = {}
+        for row in rows:
+            mode = row["mode"]
+            cfg = (folder / row["config"]).read_text(encoding="utf-8")
+            self.assertIn(f'Mode = "{mode}"', cfg)
+            pair = pairs.setdefault(row["scenario"], {})
+            self.assertNotIn(mode, pair)
+            pair[mode] = cfg.replace(f'Mode = "{mode}"', 'Mode = "paired"')
+        for scenario, pair in pairs.items():
+            with self.subTest(scenario=scenario):
+                self.assertEqual(set(pair), {"ctr", "rtxn"})
+                self.assertEqual(pair["ctr"], pair["rtxn"])
+        ignored = pairs["ignored"]["rtxn"]
+        self.assertEqual(
+            ignored.replace("TestCoversStaleDep = FALSE", "TestCoversStaleDep = TRUE"),
+            pairs["covered"]["rtxn"],
+        )
+        self.assertEqual(
+            ignored.replace(
+                "AllowUncooperativeC2 = TRUE", "AllowUncooperativeC2 = FALSE"
+            ),
+            pairs["repair"]["rtxn"],
+        )
+
     def test_negative_invariants_and_mode_validation(self) -> None:
         with self.assertRaises(ValueError):
             check.explore_reference_model(mode="invalid")
