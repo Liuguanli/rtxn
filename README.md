@@ -28,7 +28,7 @@
   <tr>
     <td width="33%" valign="top">
       <b>⚡ Repair without restarting</b><br>
-      <sub>All <b>36 matched Copilot paper revisions</b> pass the same checks. Median editor token use is <b>18.7–30.3% lower</b> with rtxn than with MQ, OCC or commit-time repair, including restarts.</sub>
+      <sub>All <b>36 matched Copilot paper revisions</b> pass the same cross-file checks. Median editor token use is <b>18.7–30.3% lower</b> with rtxn than with MQ, OCC or commit-time repair, including restarts. Wall-time results depend on the task.</sub>
     </td>
     <td width="33%" valign="top">
       <b>🛡️ Split-State 2PC & C1/C2 Gate</b><br>
@@ -70,9 +70,13 @@ Parallel AI sessions and persistent repository notes (`AGENTS.md`, `CLAUDE.md`) 
 >
 > **Optional checked output.** An application can bind one complete deterministic output before the task starts. Recomputing it on the current head can preserve a still-correct draft or reject a stale one after refresh. This checks the output, not every incidental read. [API and limits](rtxn/README.md#checking-one-deterministic-output).
 >
-> **After a task finishes.** A change to `results.csv` can flag `conclusion.tex`, then `abstract.tex` and `slides.md` through [registered direct links](rtxn/README.md#following-a-change-through-registered-views). Warnings do not rewrite files.
+> **Atomic dependency handoff.** `editor.begin("report", views=("conclusion.tex",))` declares the output, not its inputs. The protected gateway captures reads. Publication finalization transfers the pins before the next writer can publish, including after recovery. A late registration no longer silently substitutes the latest `main` for an old result. [API and limits](rtxn/README.md#following-a-change-through-registered-views) · [Before and after](bench/README.md#registration-and-recovery).
 
 ## How to Use
+
+The default plugin and `rtxn install` observe accesses and issue alerts. They
+do not gate Git commits. The [managed worktree adapter](rtxn/README.md#attaching-via-product-hooks-github-copilot-cli)
+submits edits to a coordinator with a protected ref.
 
 <p align="center">
   <img src="docs/assets/rtxn-copilot-integration.png" width="100%" alt="Using rtxn in GitHub Copilot & Claude Code: Drop-in lifecycle hooks, MCP gateway, SQL control plane, and verified live/replay results">
@@ -89,6 +93,7 @@ Parallel AI sessions and persistent repository notes (`AGENTS.md`, `CLAUDE.md`) 
 | **Rebuild paper tables or run full benchmarks** | [`EXPERIMENTS.md`](EXPERIMENTS.md#reproducing-the-results) | `make frontier-summary`, `make repro`, or `python3 -B -m pilot.{fig1,notes,cooper}_summary` |
 | **Run the rolling comparison** | [Protocol models, MemTX and DUNE](bench/README.md#paired-consistency-benchmark) | `make bench-consistency` (pinned revisions, no model calls) |
 | **Check repeated updates and recovery** | [Task contracts and lifecycle](bench/README.md#lifecycle-supplement) | `make bench-lifecycle` (128 steps per policy, no model calls) |
+| **Separate push from retention** | [Matched ablation](bench/README.md#push-and-retention) | `make bench-retention` (200 schedules, six policies), `make bench-handoff` (registration and recovery) |
 
 ```bash
 git clone https://github.com/Liuguanli/rtxn && cd rtxn
@@ -132,7 +137,11 @@ and 40 runs fail. `rtxn` accounts for 53 correct outputs and that one alert in
 54 runs. The unregistered `eval.tex` remains stale in the alert case.
 In the 36 equal-check runs, median end-to-end time is 70.58 s with `rtxn`,
 76.34 s with MQ, 89.92 s with OCC and 77.14 s with CTR. These wall times
-include the producer and differ from active editor time.
+include the producer and differ from active editor time. The final editor
+hooks report 9 tests for MQ and 8 for the other methods, not identical suites.
+On [Click](results/cooper_runs.csv), all nine runs per method pass for CTR
+and `rtxn`, but `rtxn` takes **166.8 s** versus **137.6 s** for CTR
+(pooled median wall time, the same three models).
 
 *Agent Inconsistency Is a Transaction and View Problem [Vision]* reports the balanced **3-model frontier cohort**—one model per provider (`Claude Opus 5.5`, `Gemini 4 Carbon`, `GPT-6.2 Sol` × 3 runs/cell = **`171` runs / `333` CLI invocations**: `117` controlled, `36` equal-gate, `18` unbarriered; `19–30%` pooled consumer token reduction, `8–28%` consumer AI credit reduction, `2–26%` active consumer time reduction; `python3 -B scripts/frontier_summary.py`)—while retaining the complete **4-model archive** (`+ Claude Haiku 4.5` = **`228` runs / `444` sessions**) in `results/` and `logs/`:
 - **`117` frontier controlled runs (`156` across all 4 archived models)** in the table below (`0 / 9` stale sales reports under `rtxn` vs. `9 / 9` Git/MQ and `4 / 9` STORM on the 3 frontier models; `0 / 12` vs. `12 / 12` and `7 / 12` across all 4 models);
@@ -192,6 +201,29 @@ rewritten text. [All 1,600 method observations](results/section4/paper_replay.cs
 and [mapping, pins and controls](bench/README.md#common-paper-replay).
 Reproduce with `make bench-paper`.
 
+#### What changes when only retention changes?
+
+[1,200 observations](results/section4/retention.csv) reuse the 200 schedules.
+All six arms commit current outputs on all 103 producer-first schedules.
+The first two columns below refer to those schedules. The last two cover
+the other 97 schedules (32 contracts). Alerts and flags count output instances.
+
+| Gateway policy | Mean scripted calls, both agents | Alerts on current outputs / 170 | Obsolete outputs flagged / 125 | Correct notices / 358 |
+|---|---:|---:|---:|---:|
+| OCC | 26.91 | 0 | 0 | 0 |
+| OCC + pins | 26.91 | 0 | 125 | 358 |
+| CTR | 23.01 | 0 | 0 | 0 |
+| CTR + pins | 23.01 | 131 | 125 | 358 |
+| Push, no pins | 20.49 | 0 | 0 | 0 |
+| `rtxn` (push + pins) | 20.49 | 131 | 125 | 358 |
+
+**Pins account for post-publication detection.** With pins held fixed,
+push takes fewer scripted calls than CTR on 84 schedules, ties on 19 and
+uses more on none. These are not LLM tokens. **There is a cost:** both
+repair policies with pins also warn on 131 current outputs in 64 schedules.
+The version markers are correct, but some original observations still differ
+from the final inputs. [Exact scoring and negative controls](bench/README.md#push-and-retention).
+
 ### 4. Separate protocol and task checks
 
 [Frozen comparison](results/section4/consistency_v1.csv) and [separate supplement](results/section4/lifecycle_v1.csv), measured at `091c1f0`. These checks measure different properties. There is no combined score or live inference comparison against these three systems.
@@ -214,8 +246,14 @@ sequence. A block means a prevented commit, not an automatic repair.
 | Equivalent ratios accepted without repair | 0/64 | 64/64 |
 | Obsolete drafts blocked before refresh | 32/32 | 32/32 |
 | Obsolete drafts blocked after the editor ignores a refresh diff | 0/32 | 32/32 |
-| Exact stale-view set, including reversions and an unrelated control | 128/128 | 128/128 |
+| Exact dependency-based flag set, including reversions and an unrelated control | 128/128 | 128/128 |
+| Changed inputs with the initial ratio that still flag all linked views | 32/32 | 32/32 |
 | Recovery after an injected stop between Git CAS and metadata finalization | 18/18 | 18/18 |
+
+The 64 equivalent drafts compare adjacent updates. The 32 changes above
+preserve the **initial** ratio despite differing from the pinned source.
+Recomputation checks a separate unregistered output. It does not certify
+the meaning of a registered view or repair prose.
 
 In a [separate process audit](results/section4/rtxn_scale.csv), 2, 4 and 8
 writers run for 10 seconds each across three seeds. All **328 acknowledged

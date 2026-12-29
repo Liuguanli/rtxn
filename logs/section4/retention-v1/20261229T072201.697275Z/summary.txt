@@ -1,0 +1,14 @@
+suite | method | evidence | passed / checked
+---|---|---|---
+fresh-at-commit | CTR | gateway | 103 / 103
+fresh-at-commit | CTR+retain | gateway | 103 / 103
+fresh-at-commit | OCC | gateway | 103 / 103
+fresh-at-commit | OCC+retain | gateway | 103 / 103
+fresh-at-commit | Push | gateway | 103 / 103
+fresh-at-commit | rtxn | gateway | 103 / 103
+stale-view | CTR | gateway | 0 / 97
+stale-view | CTR+retain | gateway | 97 / 97
+stale-view | OCC | gateway | 0 / 97
+stale-view | OCC+retain | gateway | 97 / 97
+stale-view | Push | gateway | 0 / 97
+stale-view | rtxn | gateway | 97 / 97

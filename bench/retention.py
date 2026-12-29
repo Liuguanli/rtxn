@@ -80,6 +80,16 @@ def check_execution(rows: list[Result]) -> None:
     for r in rows:
         mode, retained = POLICIES[r.method]
         data = json.loads(r.detail)
+        if r.expected != ("fresh" if data["order"].endswith("C") else "signal"):
+            raise ValueError(f"Wrong success criterion: {r.case} {r.method}")
+        for actor, field in (("P", "sources"), ("C", "outputs")):
+            written = {
+                call[6:-1]
+                for a, call, _ in data["trace"]
+                if a == actor and call.startswith("write(")
+            }
+            if data[field] != sorted(written):
+                raise ValueError(f"Wrong {field} population: {r.case} {r.method}")
         actors = "".join(a for a, _ in data["steps"])
         if not actors.startswith(data["order"]) or len(actors) != data["calls"]:
             raise ValueError(f"Different actual execution: {r.case} {r.method}")
@@ -87,7 +97,15 @@ def check_execution(rows: list[Result]) -> None:
     for mode, arms in by_mode.items():
         if set(arms) != {True, False} or any(
             arms[True][k] != arms[False][k]
-            for k in ("steps", "trace", "calls_by_kind", "at_commit", "versions")
+            for k in (
+                "steps",
+                "trace",
+                "sources",
+                "outputs",
+                "calls_by_kind",
+                "at_commit",
+                "versions",
+            )
         ):
             raise ValueError(f"Different paired execution: {rows[0].case} {mode}")
 
@@ -99,12 +117,23 @@ def check_pairs(rows: list[Result]) -> None:
     cases = {(s, c) for s, c, _ in reference}
     if len(controls) != 600 or len(cases) != 200 or len(reference) != 600:
         raise ValueError("Missing or duplicate historical controls")
+    with Path(ROOT, "results/asyncodebench_dependencies.csv").open(encoding="utf-8") as stream:
+        sizes = {
+            f"{r['task']}/{r['dependency_id']}": (
+                int(r["producer_files"]),
+                int(r["consumer_files"]),
+            )
+            for r in csv.DictReader(stream)
+            if r["disjoint"] == "1"
+        }
     expected = {(s, c, m) for s, c in cases for m in POLICIES}
     if len(rows) != len(expected) or {(r.suite, r.case, r.method) for r in rows} != expected:
         raise ValueError("Missing, repeated or unmatched policy observation")
     for r in rows:
         original = json.loads(reference[r.suite, r.case, "rtxn"]["detail"])
         actual = json.loads(r.detail)
+        if (len(actual["sources"]), len(actual["outputs"])) != sizes[r.case.rsplit("/", 1)[0]]:
+            raise ValueError(f"Contract population differs: {r.case} {r.method}")
         if actual["order"] != original["order"]:
             raise ValueError(f"Different planned order: {r.case}")
         diagonal = reference.get((r.suite, r.case, r.method))

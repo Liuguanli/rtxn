@@ -13,6 +13,32 @@ Result:   numbers and verdict; links to logs/runs/... and the report
 Next:     follow-up or open question
 ```
 
+## 2026-12-29 18:22  Dependency handoff and separating push from retention
+
+What: `478d1fe` runs `python3.12 -B -m bench.retention --asyncodebench PATH
+--workers 6` on the pinned AsynCodeBench checkout. [Raw records and manifest](logs/section4/retention-v1/20261229T072201.697275Z/)
+and [normalized rows](results/section4/retention.csv). The [registration probe](bench/README.md#registration-and-recovery)
+uses the same driver on `4b7d89c` and `478d1fe`. The original default
+registers at the wrong head. A historical snapshot alone misses a queued
+notice. Both signals appear after the change, including after the two
+simulated publication stops.
+
+Result: [Six policies, 200 paired schedules](bench/README.md#push-and-retention).
+With pins, OCC, CTR and push each flag all 125 obsolete outputs and queue
+358 exact notices. With no pins all three miss them. Against CTR with pins,
+push uses fewer simulated calls in 84/103 producer-first schedules and ties
+on 19. Both retained repair policies warn on 131 current outputs. We report
+these warnings separately from the output-version verdict. Click also
+shows a wall-time reversal against CTR. No new model calls.
+
+After measurement, `61777c5` preserves existing holders on byte-identical
+rewrites and excludes NOTE rows when looking up an OCC retry. Follow-up
+regressions cover replacing a stale pin with a newer observation, reversion
+after that rewrite and retry ordering after holder removal. The audit checks
+the population against recorded writes and contract sizes before scoring.
+The archive remains attached to its measured revision, not relabeled as a
+later run.
+
 ## 2026-12-29 13:36  Does a clean refresh suffice for CTR or rtxn?
 
 What: [Five matched pairs](results/section4/refresh.csv) on the unchanged

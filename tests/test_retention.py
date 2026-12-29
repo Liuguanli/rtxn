@@ -28,6 +28,15 @@ class RetentionTests(unittest.TestCase):
             retention.check_execution(
                 [results[0], replace(results[1], detail=json.dumps(changed)), *results[2:]]
             )
+        with self.assertRaisesRegex(ValueError, "criterion"):
+            retention.check_execution([replace(results[0], expected="silent"), *results[1:]])
+        shortened = []
+        for row in results:
+            data = json.loads(row.detail)
+            data["outputs"] = data["outputs"][:1]
+            shortened.append(replace(row, detail=json.dumps(data)))
+        with self.assertRaisesRegex(ValueError, "population"):
+            retention.check_execution(shortened)
         for row in results:
             detail = json.loads(row.detail)
             if detail["retained"]:

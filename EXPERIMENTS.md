@@ -4,6 +4,9 @@ Start with the [current paper evidence](ARTIFACT.md#paper-evidence) for inputs,
 failure cases and verification commands. `make audit-paper` checks the archived
 records. The [README](README.md#key-results) separates the live Copilot sessions
 from the [same-schedule direct replay](bench/README.md#common-paper-replay).
+The [push × retention ablation](bench/README.md#push-and-retention) and
+[registration probe](bench/README.md#registration-and-recovery) separate
+execution cost, warnings on current outputs and detection after publication.
 
 * **Scripted agents** run the code example, stress cases and protocol replays.
   The fixed schedules are reproducible. Timed concurrency trials and crash timing
@@ -238,6 +241,10 @@ sessions; `postToolUseFailure` would cover them), and a hook sees a shell comman
 as the tracked files the command names, so this counts the calls rtxn saw, not every read.
 
 ### Equal-gate two-agent runs (`48` runs, `108` isolated sessions)
+
+“Equal” refers to the cross-file consistency checks. The 36 paper-cohort
+editor stop logs contain 9 tests for MQ and 8 for the other three methods.
+This is not a claim of identical test counts or equal total testing work.
 
 `bench.equal_gate_live` compares `mq` (combined-tree merge queue), `occ` (abort + cold
 session restart `B2`), `ctr` (commit-time diff repair), and `rtxn` (mid-turn diff repair)

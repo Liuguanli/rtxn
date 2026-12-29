@@ -14,6 +14,28 @@ from scripts import audit_section4 as audit
 
 
 class EvidenceTests(unittest.TestCase):
+    def test_merged_and_published_counts_cannot_be_swapped(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            event = {"event": "stop", "outcome": "MERGED", "tests": "8/8 tests pass"}
+            Path(tmp, "B-hook.events.jsonl").write_text(json.dumps(event), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "hook checks"):
+                audit.check_editor_gate(Path(tmp), "mq")
+
+    def test_handoff_audit_rejects_a_false_recovery_credit(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            checks = Path(tmp, "checks")
+            checks.mkdir()
+            for source in (audit.LOGS / "checks").glob("handoff-*.csv"):
+                content = source.read_text(encoding="utf-8")
+                (checks / source.name).write_text(
+                    content.replace("after_ref,1,1,1,1", "after_ref,1,0,0,0"), encoding="utf-8"
+                )
+            with (
+                patch.object(audit, "LOGS", Path(tmp)),
+                self.assertRaisesRegex(ValueError, "handoff"),
+            ):
+                audit.audit_handoff()
+
     def test_refresh_witness_cannot_be_reassigned_or_concatenated(self) -> None:
         folder = audit.LOGS / "checks/refresh-traces"
         ctr = (folder / "RefreshCtrIgnored.cfg.log").read_text(encoding="utf-8")

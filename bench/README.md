@@ -221,7 +221,7 @@ calls. The task, dependency and seed identify the same trace across methods.
 | Window fixed before running a method | Required observation | Compared methods |
 |---|---|---|
 | Producer finishes first (103) | All consumer outputs commit with the current version. A rejection alone is not success. | Git, MQ, OCC, CTR, rtxn, ROCC, MemTX with and without revocation |
-| Consumer finishes first (97) | A later replacement signals an obsolete dependent. Score once per contract, not per file. | Git, MQ, OCC, CTR, rtxn, DUNE, MemTX with and without revocation |
+| Consumer finishes first (97) | A later replacement signals at least one obsolete dependent. Score once per schedule (contract and seed), not per file. | Git, MQ, OCC, CTR, rtxn, DUNE, MemTX with and without revocation |
 
 * The five file arms reuse `xfile.py`. Git and MQ have identical dictionary
   models here: disjoint edits, no covering test. OCC, CTR and rtxn use Git
@@ -248,6 +248,76 @@ graph node and a hidden belief are comparable only as **signals**. Unmeasured
 windows have no trial rows, not zero successes. No model tokens, throughput
 or end-to-end Copilot quality are inferred from these schedules. Output goes to
 `build/consistency/paper-replay-v1/<UTC>/` in the same format as the checks below.
+
+## Push and retention
+
+`make bench-retention` runs `python3.12 -B -m bench.retention --fetch`.
+For an offline run use `--asyncodebench PATH` instead of `--fetch`, with
+the pinned checkout above. The [clean run at 478d1fe](../logs/section4/retention-v1/20261229T072201.697275Z/)
+uses six workers. Compare with [the normalized CSV](../results/section4/retention.csv).
+No live sessions or external peer implementations run in this ablation.
+
+Cross three policies (OCC restart, CTR repair at commit, prompt repair on
+push) with registration off/on. `Push` keeps the commit gate but no pins.
+`rtxn` is push with pins. Each retained arm names the same output paths
+at `begin`. The gateway observes the reads; the benchmark never constructs
+the read set from the answer key. The consumer reads all source files and
+the initial outputs. Each output in this script depends on every source.
+
+* **Pairing.** `detail.order` is the ex ante schedule. `steps` records the
+  actual actor and step category, including retries. `trace` records gateway
+  calls and results without the appended publication notification list.
+  The runner compares actual traces and costs across retention arms and
+  checks all 600 historical OCC, CTR and `rtxn` observations against Table 3b.
+* **Producer first.** Inspect all 170 output markers and the source versions
+  at consumer publication. All are current. Divide the combined calls of
+  both agents by 103 schedules: OCC 2,772/103, CTR 2,370/103 and push
+  2,110/103. Calls include the module-test step, repairs and wasted work.
+  Push versus CTR with pins: 84 fewer, 19 ties, 0 more. No token or elapsed
+  time claim follows from this script.
+* **Negative control.** Score alerts independently of marker correctness.
+  CTR with pins and `rtxn` each warn on **131/170 current outputs** in
+  **64/103 schedules**. Of 194 direct notices per policy, 112 concern a
+  source the editor does not reread after refresh and 82 concern another
+  output of the same task. The script can copy the shared marker from one
+  input, but the gateway cannot infer that the other observations no longer
+  matter. OCC rereads on restart and raises no such alert.
+* **Consumer first.** In 97 schedules over 32 contracts, compare the exact
+  `flagged` set, `direct` pull edges, stored `pins` and `queued` notices.
+  A notice records source, output, old and new blob IDs and whether the
+  cause is the final producer commit. Check against `versions` from Git.
+  All three retained arms cover 125/125 outputs and 358/358 edges with
+  no extra notices **in this window**. No unregistered arm signals an
+  output. Repeated outputs and edges are not independent trials.
+
+## Registration and recovery
+
+The [probe](handoff.py) publishes `conclusion.tex` at 1.3× from `273,210`,
+then changes `results.csv` to `273,130` (2.1×). The two late arms run after
+GC of transaction details. Each cell below gives **original input pinned /
+pull warning / matching queued notice**. A recovery must publish the original
+conclusion and leave no intent for a second recovery.
+
+| Registration | [Before](../logs/section4/checks/handoff-before.csv) | [After](../logs/section4/checks/handoff-after.csv) |
+|---|---|---|
+| Explicit, before the update | 1 / 1 / 1 | 1 / 1 / 1 |
+| Late, no snapshot supplied | 0 / 0 / 0 | 1 / 1 / 1 |
+| Late, original publication supplied | 1 / 1 / 0 | 1 / 1 / 1 |
+| Declare at begin: uninterrupted, stop after intent, stop after CAS | Not available | 1 / 1 / 1 in each case |
+
+Run the same driver against both versions from the repository root:
+
+```bash
+make bench-handoff PYTHON=python3.12 | diff -u logs/section4/checks/handoff-after.csv -
+old=$(mktemp -d)
+git archive 4b7d89cf6239355dfbbf47c19a571eff79f397bc rtxn bench scripts | tar -x -C "$old"
+PYTHONPATH="$old" python3.12 -B bench/handoff.py | diff -u logs/section4/checks/handoff-before.csv -
+```
+
+The second command sequence needs local Git history. The driver is from
+`478d1fe`, but the script path and `PYTHONPATH` select the old packages.
+The old `rtxn` tree is identical to `f5516ac`. These are specific
+interleavings, not a failure probability or a semantic repair guarantee.
 
 ## Paired consistency benchmark
 
@@ -362,7 +432,7 @@ For the nine process windows run `python3.12 -B -m bench.rtxn_scale --agents 2,4
 `results/rtxn_scale.csv`; keep that output separate from the archived
 six-setting sweep. Count only `row=run` when summing edits and `retry_later`.
 All eight writers encounter gaps over two seconds in each eight-process run,
-although none gives up after ten rejections. With all seven CSVs in one fresh
+although none gives up after ten rejections. With all eight CSVs in one fresh
 directory, `python3 -B scripts/compare_results.py results/section4 DIR`
 compares the deterministic rows by key and treats process timing and counts
 as machine-dependent.

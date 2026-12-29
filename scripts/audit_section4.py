@@ -14,7 +14,8 @@ from pathlib import Path
 from typing import Any
 from zipfile import ZipFile
 
-from bench.consistency import COAGENT, PINS
+from bench import retention
+from bench.consistency import COAGENT, PINS, Result
 from bench.paper_replay import DATASET, FILE_METHODS, MEMORY_METHODS, METRICS, REVISION
 from bench.rtxn_scale import VIOLATIONS
 from pilot.summarize import usage
@@ -33,6 +34,7 @@ SUITES = {
     "consistency-v1": ("consistency_v1.csv", 114),
     "lifecycle-v1": ("lifecycle_v1.csv", 593),
     "paper-replay-v1": ("paper_replay.csv", 1600),
+    retention.VERSION: ("retention.csv", 1200),
 }
 WORKLOADS = {
     "fig1": "Sales (worktrees)",
@@ -83,21 +85,33 @@ def check_provenance(root: Path, manifest: dict[str, Any]) -> None:
             manifest.get("steps_per_policy") == 128 and manifest.get("fault_period") == 7,
             "Different lifecycle configuration",
         )
+    elif version == retention.VERSION:
+        peers = {}
+        required.update(("rtxn/gateway.py", "rtxn/store.py", "bench/retention.py"))
+        require(
+            manifest.get("policies") == {k: list(v) for k, v in retention.POLICIES.items()},
+            f"Different retention policies: {root}",
+        )
     else:
         peers = manifest.get("peers", {})
         require(
             set(peers) == set(PINS) and manifest.get("coagent_paper_model") == COAGENT,
             f"Missing peer provenance: {root}",
         )
-    if version == "paper-replay-v1":
-        required.update(("bench/paper_replay.py", "bench/paper_peers.py", "bench/xfile.py"))
+    if version in ("paper-replay-v1", retention.VERSION):
+        required.update(("bench/paper_replay.py", "bench/xfile.py"))
         require(
             manifest.get("dataset") == {"url": DATASET, "revision": REVISION, "metrics": METRICS}
-            and manifest.get("seeds") == [1, 2, 3, 4, 5]
-            and manifest.get("dune")
-            == {"dependency_weight": 12, "confidence": 1, "warm_start": True},
+            and manifest.get("seeds") == [1, 2, 3, 4, 5],
             f"Incorrect replay inputs: {root}",
         )
+        if version == "paper-replay-v1":
+            required.add("bench/paper_peers.py")
+            require(
+                manifest.get("dune")
+                == {"dependency_weight": 12, "confidence": 1, "warm_start": True},
+                f"Incorrect DUNE settings: {root}",
+            )
     else:
         required.add("bench/peer_adapters.py")
     require(required <= sources.keys(), f"Missing measured source: {root}")
@@ -180,6 +194,22 @@ def live_score(suite: str, row: Row) -> tuple[str, str]:
     return key, success if row[key] == "1" else "failure"
 
 
+def check_editor_gate(folder: Path, method: str) -> None:
+    reports = []
+    for path in folder.glob("B*-hook.events.jsonl"):
+        for line in path.read_text(encoding="utf-8").splitlines():
+            event = json.loads(line)
+            outcome = event.get("outcome") or ""
+            if event.get("event") != "stop":
+                continue
+            if outcome == "MERGED":
+                reports.append(event["tests"])
+            elif outcome.startswith("PUBLISHED"):
+                reports.append(outcome.partition("(")[2].partition(")")[0])
+    expected = "9/9 tests pass" if method == "mq" else "8/8 tests pass"
+    require(reports == [expected], f"Unexpected editor hook checks: {folder}")
+
+
 def check_log(suite: str, row: Row, key: str) -> int:
     folder = LOGS_DIR / suite / row["model"] / row["run"]
     events = {p.name.split("-")[0] for p in folder.glob("*-events.jsonl") if p.stat().st_size}
@@ -206,6 +236,11 @@ def check_log(suite: str, row: Row, key: str) -> int:
     else:
         value = state["passed" if key == "correct" else key]
     require(int(value) == int(row[key]), f"Outcome changed: {folder}")
+    if suite == "equal_gate":
+        check_editor_gate(folder, row["cell"])
+    if suite == "cooper":
+        raw = json.loads((folder / "run.json").read_text(encoding="utf-8"))
+        require(round(raw["wall_s"], 1) == float(row["wall_s"]), f"Click time: {folder}")
     if suite in ("notes", "equal_gate"):
         metric = "c_tokens" if suite == "notes" else "b_tokens"
         work = [usage(str(folder), a) for a in expected - {"A"}]
@@ -283,6 +318,117 @@ def audit_savings() -> None:
             f"Saving mismatch: {item}",
         )
     print("Efficiency: all 32 pooled and per-model medians and savings match")
+    click = rows(RESULTS_DIR / "cooper_runs.csv")
+    click_medians = {}
+    for method in ("mq", "occ", "ctr", "reactive"):
+        sample = [
+            float(r["wall_s"])
+            for r in click
+            if r["model"] in FRONTIER_MODELS and r["cell"] == method
+        ]
+        require(len(sample) == 9, f"Incomplete Click sample: {method}")
+        click_medians[method] = statistics.median(sample)
+    print(f"Click median wall seconds: {click_medians}")
+
+
+def audit_handoff() -> None:
+    early = ("early", "none", "0")
+    late = ("late", "none", "0")
+    explicit = ("explicit", "none", "0")
+    declared = {
+        ("declared", s, str(int(s != "none"))) for s in ("none", "after_intent", "after_ref")
+    }
+    for label in ("before", "after"):
+        data = rows(LOGS / "checks" / f"handoff-{label}.csv")
+        expected = {early, late, explicit} | (declared if label == "after" else set())
+        actual = {(r["registration"], r["stop"], r["recovered"]) for r in data}
+        require(
+            actual == expected and len(data) == len(actual), f"Incomplete handoff probe: {label}"
+        )
+        for r in data:
+            correct = ("1", "1", "1")
+            if label == "before" and r["registration"] != "early":
+                correct = ("0", "0", "0") if r["registration"] == "late" else ("1", "1", "0")
+            require(
+                (r["original_pin"], r["pull"], r["notice"]) == correct,
+                f"Unexpected handoff evidence: {label} {r}",
+            )
+    print("Handoff: 3 original and 6 current traces, including both recovery points")
+
+
+def audit_ratio_flags() -> None:
+    stream = rows(RESULTS / "lifecycle_v1.csv")
+    for policy in ("rtxn", "rtxn+recompute"):
+        sample = [r for r in stream if r["method"] == policy]
+        flags = {r["case"]: r["observed"] for r in sample if r["suite"] == "views"}
+        gates = {
+            r["case"]: json.loads(r["detail"]) for r in sample if r["suite"].startswith("gate-")
+        }
+        require(len(gates) == 128 and gates.keys() == flags.keys(), f"Missing updates: {policy}")
+        initial = gates["1"]["before"]
+        a, b = map(int, initial.split(","))
+        unchanged = [
+            step
+            for step, g in gates.items()
+            for x, y in [map(int, g["after"].split(","))]
+            if g["after"] != initial and a * y == b * x
+        ]
+        require(
+            len(unchanged) == 32
+            and all(flags[s] == "abstract,conclusion,slides" for s in unchanged),
+            f"Unexpected flags for changes preserving the initial ratio: {policy}",
+        )
+    print("Both policies flag all 32 changed inputs preserving the initial ratio")
+
+
+def audit_retention() -> None:
+    raw = rows(RESULTS / "retention.csv")
+    records = [Result(**{k: v for k, v in r.items() if k != "pass"}) for r in raw]
+    retention.check_pairs(records)
+    groups: dict[str, list[Result]] = defaultdict(list)
+    for record in records:
+        groups[record.case].append(record)
+    calls: dict[str, dict[str, int]] = defaultdict(dict)
+    totals: dict[str, Counter[str]] = defaultdict(Counter)
+    for case, group in groups.items():
+        retention.check_execution(group)
+        for row in group:
+            d = json.loads(row.detail)
+            during = row.suite == "fresh-at-commit"
+            require(
+                d["retained"] == retention.POLICIES[row.method][1]
+                and d["p_before_c"] == int(during)
+                and sum(d["calls_by_kind"].values()) == d["calls"],
+                f"Invalid policy, order or call count: {case}",
+            )
+            current = all(
+                d["at_commit"][p] == ("v1" if during else "v0") for p in d["sources"] + d["outputs"]
+            )
+            outcome = ("fresh" if during else retention.signal(d)) if current else "stale-at-commit"
+            require(
+                outcome == row.observed, f"Incorrect version or edge result: {case} {row.method}"
+            )
+            counts = totals[row.method]
+            if during:
+                calls[row.method][case] = d["calls"]
+                counts["current_outputs"] += len(d["outputs"])
+                counts["warnings"] += len(d["flagged"])
+                counts["warned_schedules"] += bool(d["flagged"])
+            else:
+                counts["stale_outputs"] += len(d["outputs"])
+                counts["flagged"] += len(d["flagged"])
+                counts["edges"] += len(d["outputs"]) * len(d["sources"])
+                counts["queued"] += len(d["queued"])
+    for method, counts in totals.items():
+        require(len(calls[method]) == 103, f"Missing producer-first calls: {method}")
+        print(f"{method}: {statistics.mean(calls[method].values()):.2f} calls, {dict(counts)}")
+    delta = [calls["CTR+retain"][k] - v for k, v in calls["rtxn"].items()]
+    print(
+        "Push vs CTR with retention (fewer/tied/more):",
+        sum(v > 0 for v in delta),
+        delta.count(0),
+        sum(v < 0 for v in delta),
+    )
 
 
 def check_refresh_settings(row: Row) -> None:
@@ -510,8 +656,11 @@ def main() -> None:
     audit_live()
     audit_savings()
     audit_tlc()
+    audit_handoff()
+    audit_ratio_flags()
     audit_runs(LOGS)
     audit_table()
+    audit_retention()
     audit_windows()
     if args.replay_dir:
         audit_runs(args.replay_dir)

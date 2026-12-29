@@ -20,7 +20,13 @@ jobs:
         with:
           python-version: "3.12"
       - name: Check benchmark invariants
-        run: python -B -m unittest tests.test_consistency tests.test_lifecycle tests.test_paper_replay tests.test_checked_output tests.test_notes
+        run: python -B -m unittest tests.test_consistency tests.test_lifecycle tests.test_paper_replay tests.test_checked_output tests.test_notes tests.test_handoff tests.test_retention
+      - name: Check dependency handoff and recovery
+        shell: bash
+        run: python -B -m bench.handoff --declared | diff -u logs/section4/checks/handoff-after.csv -
+      - name: Isolate push and retention on all paper schedules
+        shell: bash
+        run: python -B -m bench.retention --fetch | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Replay the same paper schedules
         shell: bash
         run: python -B -m bench.paper_replay --fetch | tee -a "$GITHUB_STEP_SUMMARY"

@@ -12,13 +12,16 @@ git clone https://github.com/Liuguanli/rtxn && cd rtxn
 make audit-paper          # recorded outcomes, costs, TLC traces and manifests; no models or network
 make check-readme         # also verify historical tables, plots, replay and store invariants
 make bench-paper          # same 200 schedules; fetch pinned inputs, no models
+make bench-retention      # 200 schedules x three policies x pins off/on
+make bench-handoff        # registration, late catch-up and recovery probes
 make bench-consistency    # separate protocol, three-link and S2 checks
 make bench-lifecycle      # assignment and 128-update checks
 python3 -B -m scripts.audit_section4 --replay-dir build/consistency
 ```
 
-Use Git and Python 3.12 for reproduction. The three `bench-*` targets use `uv`
-unless `REPLAY_PY=python3.12` is supplied. They write separate UTC-stamped
+Use Git and Python 3.12 for reproduction. `bench-handoff` uses `PYTHON` and
+prints CSV. The other four benchmarks use `uv` unless `REPLAY_PY=python3.12`
+is supplied. They write separate UTC-stamped
 directories, never the paper tables. The final command compares every observation
 field, including schedule order, aborts and retries. It does not compare run duration.
 **Passing the audit means the records agree, not that the methods pass every task.**
@@ -28,9 +31,11 @@ includes failures. Actions artifacts expire; the paper snapshots below are in Gi
 
 | Evidence | What to inspect | How to check |
 |---|---|---|
+| §3.3: dependency handoff | [Prior](logs/section4/checks/handoff-before.csv), [revised](logs/section4/checks/handoff-after.csv), [driver](bench/handoff.py) | [Reproduce both versions](bench/README.md#registration-and-recovery). The old default loses the pin and both signals. An explicit historical pin alone restores only pull. |
 | Figure 3: store throughput and recovery | [5 s windows](results/store_ablation.csv), [140 individual crash trials](results/store_ablation_crash_trials.csv), [lookup repetitions](results/overhead_fanout_raw.csv) | `make bench-store` and `make bench-overhead` in a scratch checkout. “Clean” requires `outcome=recovered` and no logged error or invariant violation, not just a successful probe. Loss counts use 64 processes and 10,000 prior transactions. The indexed/full medians use three runs per setting. |
 | Table 3a: live Copilot | [171 decisions, including 40 failures](logs/section4/archived-live/live-outcomes.csv), [sales](logs/fig1/), [notes](logs/notes/), [Click](logs/cooper/), [equal checks](logs/equal_gate/), [no barrier](logs/unbarriered/) | Join `source, model, run` to the corresponding `results/*_runs.csv` and `logs/<suite>/<model>/<run>/`. `make frontier-summary` checks cohort balance. |
 | Table 3b: direct comparison | [1,600 method observations](results/section4/paper_replay.csv), [200 skew and phantom schedules](results/section4/interleavings.csv), [inputs and rules](bench/README.md#common-paper-replay) | `make bench-paper` and `python3.12 -B -m bench.interleavings`. The first file has 200 schedules, **not 1,600 independent cases**. The second checks both decisions per schedule. |
+| Table 3c: push and retention | [1,200 observations](results/section4/retention.csv), [manifest and original CSV](logs/section4/retention-v1/20261229T072201.697275Z/), [scoring](bench/README.md#push-and-retention) | `make bench-retention`. Compare CTR and push at fixed retention, and pins off/on within each protocol. A current marker can still trigger a warning: 131 of 170 current outputs for both retained repair policies. |
 | Table 4: bounded model checking | [20 original outcomes](results/formal_verification.csv), [21 disjoint checks](results/section4/two_files.csv), [5 matched CTR/`rtxn` pairs](results/section4/refresh.csv), [TLC traces](logs/section4/checks/) | [Disjoint writes](formal/README.md#additional-matched-checks-vision-paper-table-4) and [refresh checks](formal/README.md#matched-refresh-checks) have different assumptions. Compare states 11–15 in the [CTR](logs/section4/checks/refresh-traces/RefreshCtrIgnored.cfg.log#L251-L370) and [`rtxn`](logs/section4/checks/refresh-traces/ScopeBoundaryC2IgnoreDiff.cfg.log#L251-L370) counterexamples. The latter reruns an original configuration. |
 | Table 5: supplemental checks | [Protocol and lineage](results/section4/consistency_v1.csv), [contracts, updates and recovery](results/section4/lifecycle_v1.csv) | [Paired checks](bench/README.md#paired-consistency-benchmark) and [separate supplement](bench/README.md#lifecycle-supplement). S2 scores expected final slot values. The 128 updates share one repository per policy. |
 | Figure 5: cost | [Pooled and per-model values](logs/section4/archived-live/figure5.csv), [equal-check trials](results/equal_gate_runs.csv), [note trials](results/notes_runs.csv), [five-step scans](logs/scan_compare/), [scan outcomes](results/scan_compare_summary.csv) | `100 × (1 − median(rtxn) / median(baseline))`. Count editor `b_tokens` including restarts, or note writer `c_tokens`, and `wall_s`. Scans are separate: sum five steps per model and repetition, then take the median of nine sequences, not a median of model medians. |
@@ -44,6 +49,17 @@ includes failures. Actions artifacts expire; the paper snapshots below are in Gi
   post-completion alert are different. In [the alert case](logs/unbarriered/claude-opus-5.5/rtxn-r2/summary.json)
   the registered note is flagged, but `eval.tex` is stale. Counting only
   correct outputs gives 53/54 for `rtxn`, not 54/54.
+* **Cost and scope.** [The editor stop records](logs/equal_gate/) report
+  nine passing tests for MQ and eight for OCC, CTR and `rtxn`. They share
+  cross-file checks, not identical test suites. For [Click](results/cooper_runs.csv)
+  use `wall_s` from the same three models, nine runs per method. `make audit-paper`
+  checks each against `logs/cooper/<model>/<run>/run.json`. The 166.8 s
+  `rtxn` median is slower than the 137.6 s CTR median. The installed plugin
+  warns by default; managed publication uses a separate adapter and protected ref.
+* **Input changes are not errors in prose.** In Table 5, compare the draft
+  with the next input to obtain 64 equivalent ratios. Compare the new raw
+  input with the original pin to obtain 32 different pairs with the initial
+  ratio. Both policies still flag the registered chain on those 32 steps.
 * **Different interfaces.** MCP and hooks can expose extra tools. They do
   not turn a memory manager or graph solver into an equivalent Git file gate.
   No new paid Copilot sessions back the peer rows. ROCC is a paper model,

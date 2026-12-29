@@ -1,0 +1,117 @@
+{
+  "code": {
+    "bench/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "bench/asyncodebench_static.py": "8d6105499457489a4bb9b1a928f33e6ebf9fbaf8a5be06d427da58df3c8a1715",
+    "bench/common.py": "7afa30eb92115cd6e62549f1e49b479f7341722063ac519dedb0a254cf47d63a",
+    "bench/consistency.py": "b0d553d625f54ec167312091b4c416ae9a463820982aaa52365e6ae8c92690f7",
+    "bench/cooperbench_base.py": "e817efdac7e49a28aca50c5771715463d8e32b7e7e5f90397abd78cafcec8066",
+    "bench/cooperbench_gold.py": "ef7bdffb9d9fd76694397881878c72315ca4fd59863c91b2367dc99fd1383b31",
+    "bench/cooperbench_static.py": "5182b61d4a23a9cb552e1ce1803d68e9661dccf79bb4dbfc67b914cfdc7552e4",
+    "bench/equal_gate_live.py": "2ddeb5547e15cd498e3920ebe46033237359103bcf770236dc64e62026dd0356",
+    "bench/forge.py": "522ae1c0fff4cbbba0e102759b928ec884300ee72e0b701539e492179e63e7fd",
+    "bench/handoff.py": "7441271429967df4e68ddc9bd5188210b32b7cdbad3825643aee76e00c5517db",
+    "bench/interleavings.py": "f6d52aa0e53147445ce5d29fea32de16da50d5ac68432ba36920c726106166af",
+    "bench/lifecycle.py": "3bdde15ce5ddfc6ebde99b882a7b41c401609dda8148b8b7f82f3905cd69a7b7",
+    "bench/overhead.py": "3e6e61e61e3a14e05f356c8d09956d1ab0daed98782bc7f740f2f01fa6f75ecf",
+    "bench/paper_peers.py": "3507e779a352431761a61240af3763a8563ec0f0ca3209eb8c65ec74f45feb11",
+    "bench/paper_replay.py": "51ddcf92f5bca1575ac33e83731127fd8adfdfa11e4e3503619cee4d19007e9c",
+    "bench/peer_adapters.py": "a6cdcfb289aa1633e87235a3d28141916842476ad93986cfd99606d16b72844f",
+    "bench/projection_eval.py": "8c6514c746f40118544c7bfcb1acdeeb260686bc09a0c96e8917eb79526c9a81",
+    "bench/realbench.py": "4afca04fe19f275d1b04fc7e08c53fd2404f4b6aeca27eb8d790fa8d773e85a0",
+    "bench/realbench_agents.py": "0da547eefee6b3e3e069f2ac0e44ad6884b17aa76ba9fa681b54441207bfcd1d",
+    "bench/realbench_data.py": "114dbb0806b39989656ee9f5984cbc91449a224db26466ab4b6efb42bc27a98e",
+    "bench/realbench_summary.py": "d5e2cf285575e012bce437aa2794febb4b05722f5090c79cf2e2476f819e60f2",
+    "bench/retention.py": "0a49f901d6baa2961c5b58969c4be13ce549c4b4fff72021550084f734e3e678",
+    "bench/robust.py": "d6ee94987d0430f9c6a8fdfb873c3c2c7ac14ad81136e0251ca00f39f5561c88",
+    "bench/robust_summary.py": "92bd3b2bde213a0fbede8264d2bf5a6f8ac31f2744528050d25181cc8b20ccd3",
+    "bench/rtxn_scale.py": "e4d8c12fbd53756b8b825b006f17bade35d9d774ce241ede38f0a915ea4ff15c",
+    "bench/scale.py": "f795844073a44d8c87518cf20e2ab6788a381d666bb03b84789bb4b04e14207a",
+    "bench/scan_compare.py": "d18203941e36051971cc95a9d26d49bdba15087451b542b9c04fdae89806f3a7",
+    "bench/store_ablation.py": "3b7ea7ffd2cce1020cfe4d56005b3bb6a38864c48b3277dfadbe48804ba3f9ea",
+    "bench/storm_scale.py": "a36e4094dfb911943f46dd6234e2fa8b04b30ec950672a16a5a10fbae7c8bb1f",
+    "bench/synth.py": "e4b733c40df44cb779076286fcb179bc13f2c7d837ed8bdfd9047d806d516b84",
+    "bench/unbarriered_live.py": "54f48472dc412810b159fea7d1be4d5980535e77e9b008327c0d23d5f50ad077",
+    "bench/workload.py": "e874f85bbd0642f37a5f6009bc1828d2d8381968ebde0e8903c5d1b233a457c1",
+    "bench/xfile.py": "4290a7e46701a09ed30d8b099bfdade18228d3bce5b3117d48045bbae5b8fb36",
+    "rtxn/__init__.py": "25a143f75ee675f60d59a99b5d9907d505e1f9fa4adf59f96837bb9600a87711",
+    "rtxn/__main__.py": "e875c7fb725bfbbf63fa02ad60ef4a3bd597a020d8719fdc88b17aba3a6971f0",
+    "rtxn/agent_config.py": "e77ac8b0fe6efd05fbb11ca99ac346cc0ff2a609caa517b043bc48bc540b26b0",
+    "rtxn/cli.py": "e867ba0e0e49772e17acd73ea0d16ceb66b9f555214d514b448a281bf8e306d2",
+    "rtxn/coordinator.py": "c7c0417b6cb211ba85c25278458a7b5bbd0a4e3df3f41fd49b3e4d52878f588c",
+    "rtxn/deps.py": "a6c03613f8c200491d3f506ed6ded4cef4837c13d09d981d55af120cd69e26c8",
+    "rtxn/env.py": "4925aa6d14cdd45425d7c2ccab724a49cb890814ae3ef6982771b46d0d44a52f",
+    "rtxn/gateway.py": "b7bdccde2fc96bfd7d8bbc6fe6de1d241b8e4001cfc709d9606b2471fdb04445",
+    "rtxn/gc.py": "1be5b41614535421307417de52902bfb90fb71ff2dd7abb94680a8cf8772343e",
+    "rtxn/gitstore.py": "d476add89ad3d01c6bc206b701cf66fc897aaa46bd86bea64cc0b514e7d08d43",
+    "rtxn/hooks.py": "3eb071b33aa5f9ae041c595b367fd876671c4d10030f461f039237b5de85b280",
+    "rtxn/mcp_server.py": "4b8ce031be63f741093e62b856e9abb5fa5f9290a693dcef3089ca073d7edc41",
+    "rtxn/notes.py": "578c531c9c03adfc787bb639d267d9d75b748599a12cbc351b9a0b022c115c37",
+    "rtxn/pgstore.py": "7e5ebdfcc134295c076f0b18c6e76c90af24809efca922751ae8761469552782",
+    "rtxn/projections.py": "77f0bddfb08eaaa66953bc8f3d02d3ad648efbe3b235b243ac4ecd6a650bc016",
+    "rtxn/recover.py": "c727ca98f8fc194b7f207337db8482df1402a1ab61fc8a7cf88c4c016034cc71",
+    "rtxn/shared.py": "479747a52193dfe9476dd6ca014f287cd0a96f1add4fad80fa29f6aa1f678592",
+    "rtxn/store.py": "acf073527aee3d5b4facde8342013b6d237a91c32b7af8ec09056508e2ebfc1d",
+    "rtxn/substrate.py": "d251127159832098db0c4ba7225a582e18b9c66a4607cf618e41629f837deea3",
+    "rtxn/validator.py": "322a1e2e27cbd060d5e843a09a97be043c796a41d98a3e0d790b6076a95117e2",
+    "scripts/record.py": "6f187596953e0441d231efabe5658f9f1fdf30fab857404e2d51431409b90634"
+  },
+  "dataset": {
+    "metrics": "manifests/pilot/v0.3/metrics",
+    "revision": "2a639b049f249e79eb2031876bc06a110be9ac3a",
+    "url": "https://github.com/KaituoZhang/AsynCodeBench.git"
+  },
+  "git": {
+    "changed": [],
+    "commit": "478d1fee33f6a3af4538e09436b91eec027fc46e",
+    "dirty": false,
+    "untracked": []
+  },
+  "machine": {
+    "cores": "10",
+    "cpu": "Apple M4",
+    "git": "git version 2.54.0",
+    "os": "macOS-26.5.2-arm64-arm-64bit",
+    "python": "3.12.13",
+    "sqlite": "3.53.2"
+  },
+  "policies": {
+    "CTR": [
+      "ctr",
+      false
+    ],
+    "CTR+retain": [
+      "ctr",
+      true
+    ],
+    "OCC": [
+      "occ",
+      false
+    ],
+    "OCC+retain": [
+      "occ",
+      true
+    ],
+    "Push": [
+      "reactive",
+      false
+    ],
+    "rtxn": [
+      "reactive",
+      true
+    ]
+  },
+  "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+  ],
+  "sha256": {
+    "observations.csv": "2879d70e2f7a2786e0c02b1449e2379f3cad9588f8b2bf36a377d6e4863d8aae",
+    "summary.txt": "52290077bac4c5de4a85120884daee6df3d93d1e5208e559e77f9c0e137df73b"
+  },
+  "utc": "20261229T072201.697275Z",
+  "version": "retention-v1",
+  "workers": 6
+}

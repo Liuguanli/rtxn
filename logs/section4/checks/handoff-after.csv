@@ -1,0 +1,7 @@
+registration,stop,recovered,original_pin,pull,notice
+early,none,0,1,1,1
+late,none,0,1,1,1
+explicit,none,0,1,1,1
+declared,none,0,1,1,1
+declared,after_intent,1,1,1,1
+declared,after_ref,1,1,1,1
