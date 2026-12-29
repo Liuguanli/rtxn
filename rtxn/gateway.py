@@ -212,17 +212,7 @@ class Session:
         """
         if self.txn is not None:
             raise ProtocolError(f"{self.txn} is still open")
-        if views is None:
-            views = ()
-            if self.coordinator.mode == OCC:
-                prior = self.env.store.conn.execute(
-                    "SELECT task, state, view_paths FROM txn WHERE agent=? AND state<>'NOTE' "
-                    "ORDER BY LENGTH(id) DESC, id DESC LIMIT 1",
-                    (self.agent,),
-                ).fetchone()
-                if prior and prior["task"] == task and prior["state"] == "ABORTED":
-                    views = json.loads(prior["view_paths"] or "[]")
-        if (
+        if views is not None and (
             not isinstance(views, Sequence)
             or isinstance(views, (str, bytes))
             or any(not isinstance(p, str) or _path_problem(p, write=True) for p in views)
@@ -238,7 +228,19 @@ class Session:
             # Snapshot and registration are atomic with respect to publications: a commit
             # published after this point sees the transaction when it notifies dependents.
             main = env.repo.resolve(MAIN_REF)
-            n = c.execute("SELECT COUNT(*) FROM txn WHERE agent=?", (self.agent,)).fetchone()[0] + 1
+            prior = c.execute(
+                "SELECT id, task, state, view_paths FROM txn WHERE agent=? AND state<>'NOTE' "
+                "ORDER BY LENGTH(id) DESC, id DESC LIMIT 1",
+                (self.agent,),
+            ).fetchone()
+            n = 1
+            if prior:
+                suffix = prior["id"].removeprefix(self.agent)
+                if suffix.isdecimal():
+                    n = int(suffix) + 1
+                if (views is None and self.coordinator.mode == OCC
+                        and prior["task"] == task and prior["state"] == "ABORTED"):
+                    view_paths = prior["view_paths"]
             # <agent><n> can repeat across agents whose names end in digits (a1+11, a11+1)
             while c.execute("SELECT 1 FROM txn WHERE id=?", (f"{self.agent}{n}",)).fetchone():
                 n += 1

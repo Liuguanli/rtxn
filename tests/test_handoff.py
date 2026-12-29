@@ -140,6 +140,12 @@ class HandoffTests(unittest.TestCase):
     def test_mcp_occ_retry_after_reconnect_keeps_the_declaration(self) -> None:
         with workspace(SEED) as env:
             editor = Session(env, Coordinator(env, OCC), "C")
+            for name in ("old-note", "other-note"):
+                notes.record_note(env, name, [SOURCE], agent="C")
+            editor.begin("C")
+            editor.abort()
+            for name in ("old-note", "other-note"):
+                notes.remove_note(env, name)
             editor.begin("C", views=(VIEW,))
             editor.write(VIEW, editor.read(SOURCE))
             change_source(env)
@@ -167,6 +173,24 @@ class HandoffTests(unittest.TestCase):
             self.assertIn("-v2\n+v1", warning)
             with self.assertRaises(ValueError):
                 notes.record_note(env, VIEW, [SOURCE])
+
+    def test_rewrite_replaces_an_already_stale_pin_and_notice(self) -> None:
+        with workspace({**SEED, VIEW: "same"}) as env:
+            notes.record_note(env, VIEW, [SOURCE])
+            change_source(env)
+            editor = Session(env, Coordinator(env, REACTIVE), "C")
+            editor.begin("C")
+            editor.read(SOURCE)
+            editor.write(VIEW, "same")
+            change_source(env, "v3\n")
+            editor.refresh()
+            publish(editor)
+            old = env.store.conn.execute(
+                "SELECT old_value FROM notification WHERE txn=?", (HOLDER,)
+            ).fetchone()[0]
+            self.assertEqual(env.repo.get_blob(old), "v2\n")
+            change_source(env, SEED[SOURCE])
+            self.assertIn("-v2\n+v1", notes.render_note_warnings(notes.stale_notes(env)))
 
     def test_probe_does_not_credit_a_dropped_intent(self) -> None:
         with patch.object(Coordinator, "recover", side_effect=[["dropped"], []]):

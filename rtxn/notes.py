@@ -232,12 +232,14 @@ def _merge_holder(
             _record_note_projection(conn, env, holder, snapshot, p_path, p_query)
             proj_paths.add(p_path)
     if stale_file_seeds or stale_search_seeds:
-        pre_stale = env.tracker.stale(conn, holder, snapshot)
-        pre_stale_files = {d.target for d in pre_stale if d.kind == "file"}
-        pre_stale_searches = {d.target for d in pre_stale if d.kind == "search"}
+        # A new observation supersedes even a stale pin. Unobserved inputs stay pinned.
         for rel, (old_blob, _) in sorted((stale_file_seeds or {}).items()):
-            if not rel or rel == path or rel in pre_stale_files:
+            if not rel or rel == path:
                 continue
+            conn.execute(
+                "DELETE FROM notification WHERE txn=? AND kind='file' AND target=? AND old_value<>?",
+                (holder, rel, old_blob),
+            )
             conn.execute("DELETE FROM read_set WHERE txn=? AND path=?", (holder, rel))
             conn.execute("DELETE FROM projection_read WHERE txn=? AND path=?", (holder, rel))
             conn.execute(
@@ -245,8 +247,12 @@ def _merge_holder(
                 (holder, rel, old_blob),
             )
         for pat, (old_res, _) in sorted((stale_search_seeds or {}).items()):
-            if not pat or pat in pre_stale_searches:
+            if not pat:
                 continue
+            conn.execute(
+                "DELETE FROM notification WHERE txn=? AND kind='search' AND target=? AND old_value<>?",
+                (holder, pat, old_res),
+            )
             conn.execute("DELETE FROM predicate_read WHERE txn=? AND pattern=?", (holder, pat))
             conn.execute(
                 "INSERT INTO predicate_read(txn, pattern, result) VALUES (?, ?, ?)",
