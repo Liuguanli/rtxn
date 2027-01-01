@@ -1,6 +1,7 @@
 # Benchmarks
 
-For the Vision paper, start with the [common replay](#common-paper-replay).
+For the Vision paper, start with the [two-model rerun](#two-model-rerun)
+and [common replay](#common-paper-replay).
 The [paired checks](#paired-consistency-benchmark) and
 [lifecycle supplement](#lifecycle-supplement) test narrower properties. The table below retains
 the section numbers of the original experiment archive. Run from the
@@ -201,13 +202,13 @@ Timings depend on the machine; tool-call counts and rounds do not.
 
 ## Metadata store supplement
 
-[Video](https://raw.githubusercontent.com/Liuguanli/rtxn/main/figures/store-review/comparison.mp4) ·
+[Video](https://raw.githubusercontent.com/Liuguanli/rtxn/v0.3.8/figures/store-review/comparison.mp4) ·
 [Charts (PDF)](../figures/store-review/comparison.pdf) ·
 [Medians and ranges](../figures/store-review/summary.csv) ·
 [Windows](../logs/store-review-v1/windows.csv) · [Crash trials](../logs/store-review-v1/crashes.csv) ·
 [Manifest](../logs/store-review-v1/manifest.json) · [Events and snapshots](../logs/store-review-v1/observations.zip)
 
-[![Median commits per second and min–max ranges for three stores at both history sizes](../figures/store-review/poster.png)](https://raw.githubusercontent.com/Liuguanli/rtxn/main/figures/store-review/comparison.mp4)
+[![Median commits per second and min–max ranges for three stores at both history sizes](../figures/store-review/poster.png)](https://raw.githubusercontent.com/Liuguanli/rtxn/v0.3.8/figures/store-review/comparison.mp4)
 
 This is a new experiment, **not a replacement for [Figure 3](../figures/paper/figure-3.pdf)**.
 The video also shows one [archived](../results/store_ablation.csv) five-second
@@ -302,7 +303,10 @@ environment with `python -B -m bench.store_ablation --quick --backends neo4j`.
 The [paired evidence](../logs/paired/) is separate from the original
 three-model results. `python3.12 -B -m bench.paired_summary` checks the
 population, terminal decisions, retry receipts, usage, publication order,
-TLC status and source fingerprints. It regenerates the result tables in
+TLC status and source fingerprints. It checks that final reports cover all
+required tasks and that elapsed time covers the recorded hooks and holds.
+Those timestamps give a lower bound, not a reconstruction of CLI startup
+and shutdown time. It regenerates the result tables in
 memory, including means and 95% intervals from all 24,624 **model-free**
 CooperBench records. No credentials, database, benchmark download or
 inference are needed for that command.
@@ -323,13 +327,19 @@ by B first and a note notification on the later source update. Output and
 alert counts are separate. The Click validator applies the original two
 patches, with 68 and 76 tests, to isolated copies of the candidate.
 
-**Figure 4.** The comparison uses the four private publication gates, not
-per-branch CI or shared-directory CI. The cross-file assertions are common;
-the number of other tests varies. `writer_tokens` sums input and output
+**Figure 4.** Select `suite=checks` and `method` in `mq`, `occ`, `ctr`,
+`rtxn` from [the 24 relevant trials](../logs/paired/live/trials.jsonl).
+Group by method and model. The dots are [medians](../logs/paired/live/cells.csv)
+and the lines span the three observations in each group. Divide editor
+tokens by 1,000 and use `wall_s` in seconds. The four private gates share
+cross-file assertions, not identical test counts. Git tests isolated branches
+and STORM tests a shared checkout, so neither appears in this plot.
+`writer_tokens` sums input and output
 tokens of B and any B2 restart (C on Note). `session_wall_s` measures the
 agent sessions including holds, stop hooks and retries, not the independent
 final scorer. Plain Git integrates **after** those sessions, so its times
-are not compared to the gates. Savings are `100 × (1 − median(rtxn) /
+are not compared to the gates. [Savings](../logs/paired/live/savings.csv)
+in the text are `100 × (1 − median(rtxn) /
 median(baseline))`; negative values mean higher cost. The pooled median uses
 six observations, not two model medians.
 
@@ -360,7 +370,11 @@ TLA+ specifications. Each log starts with its configuration. `disjoint`
 tests each property separately. `repair` requires repair only on a refresh;
 `covered` tests every gated method with a covering check. `ignored` removes
 both protections and records both counterexamples. The three-agent checks
-also enable crashes. Distinct states count search work, not errors.
+also enable crashes. Distinct states count search work, not errors. The
+[measured driver](https://github.com/Liuguanli/rtxn/blob/2b57f3f71225bb5082001b9dd35bf23cef28b0ac/formal/paired.py)
+predates the stricter exit check. The offline audit verifies its original
+fingerprint and requires exit 12 and the named invariant for every
+counterexample. A passing run requires exit 0 and the TLC completion marker.
 
 **Rerun.** Use a clean, standalone clone, Python 3.12, Git, Java 17 and
 the pinned [benchmark checkouts](../eval/setup.sh). `BASELINES` contains

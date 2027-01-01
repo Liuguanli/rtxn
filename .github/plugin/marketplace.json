@@ -5,13 +5,13 @@
   },
   "metadata": {
     "description": "Transactional consistency, passive rollback/conflict alerts, session pause/resume, and metadata GC for GitHub Copilot CLI",
-    "version": "0.2.0"
+    "version": "0.3.8"
   },
   "plugins": [
     {
       "name": "rtxn",
       "description": "Bolt-on transactional read/write tracking, passive rollback/conflict alerts, session pause/resume, and metadata GC for GitHub Copilot CLI.",
-      "version": "0.2.0",
+      "version": "0.3.8",
       "source": "."
     }
   ]

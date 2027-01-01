@@ -1,31 +1,40 @@
 # Artifact guide
 
 This repository holds code, results and recorded sessions for *Agent
-Inconsistency Is a Transaction and View Problem [Vision]*. Use **`main`** for
-the paper below. The historical tag `v0.3.7` predates the matched TLC checks,
-multi-hop warnings, output rules and direct peer replay.
+Inconsistency Is a Transaction and View Problem [Vision]*. The paper links
+to **`vldb2027`**. To reproduce the release independently of later branch
+changes, use the **`v0.3.8`** tag:
+
+```bash
+git clone --branch v0.3.8 https://github.com/Liuguanli/rtxn.git
+cd rtxn
+python3.12 -B -m bench.paired_summary
+```
 
 ## Two-model rerun
 
 **Sections 4.2–4.3.** [Trial-level evidence](logs/paired/live/trials.jsonl) ·
 [Table 3a](logs/paired/live/cells.csv) · [Table 3b–c and derived values](logs/paired/direct/) ·
-[Table 4](logs/paired/formal/checks.csv) · [Figure 4](logs/paired/live/savings.csv) ·
+[Table 4](logs/paired/formal/checks.csv) · [Figure 4 medians](logs/paired/live/cells.csv) and [ranges](logs/paired/live/trials.jsonl) ·
 [Figure 5](logs/paired/live/cooper.csv) · [Reproduction](bench/README.md#two-model-rerun).
 
-Run `python3.12 -B -m bench.paired_summary` in a full checkout to rescore the
-recorded trials offline. The new live cohort uses Claude Opus 5.5 and GPT-6.2
-Sol, three repetitions each. The 192 trials yield 149 correct outputs, one
+The command above checks the recorded trials offline without calling a model.
+The [revision index](logs/paired/revisions.csv) identifies the code that ran
+each trial. The release adds runtime and audit fixes, not new model runs.
+The live cohort uses Claude Opus 5.5 and GPT-6.2 Sol, three repetitions each.
+The 192 trials yield 149 correct outputs, one
 required alert and 42 failures. They do **not** pool the three-model archive
 below. The alert (`free/rtxn/gpt-6.2-sol/r2`, 35 other rtxn outputs correct)
 concerns `AGENTS.md`, not a repaired `eval.tex`. The unguarded C2 counterexamples
 remain available for [CTR](logs/paired/formal/ignored-ctr-CommitConsistency.log)
 and [rtxn](logs/paired/formal/ignored-rtxn-CommitConsistency.log).
 
-On Paper, the new pooled median is 103,046.5 editor tokens for rtxn,
-5.3–16.8% below the other private gates. Opus consumes 4.1% more tokens
-than CTR and both models take longer than CTR. See the [per-model values](logs/paired/live/savings.csv)
-and [scans](logs/paired/live/scan.csv). The earlier 18.7–30.3% range belongs
-to the original three-model cohort.
+Figure 4 shows absolute editor tokens (thousands) and wall time (seconds)
+for Paper with cross-file checks, not [percentage savings](logs/paired/live/savings.csv).
+The pooled median for `rtxn` is 103,046.5 editor tokens, 5.3–16.8% below
+the other private gates. On Click, the median is 464,426, 7.6–26.1% higher.
+On Paper, CTR has the lowest median time on both models. The separate
+[detection scans](logs/paired/live/scan.csv) are not editing trials.
 
 ## Paper evidence
 
@@ -38,7 +47,7 @@ earlier seven-figure version.
 [5. Cost](figures/paper/figure-5.pdf) · [6. Concurrency](figures/paper/figure-6.pdf) ·
 [7. Outlook](figures/paper/figure-7.pdf). [Export script](scripts/export_paper_figures.py) and [checksums](figures/paper/manifest.json).
 
-**Storage supplement, separate from Figure 3:** [Watch the video](https://raw.githubusercontent.com/Liuguanli/rtxn/main/figures/store-review/comparison.mp4) ·
+**Storage supplement, separate from Figure 3:** [Watch the video](https://raw.githubusercontent.com/Liuguanli/rtxn/v0.3.8/figures/store-review/comparison.mp4) ·
 [View the charts (PDF)](figures/store-review/comparison.pdf) · [Recheck PostgreSQL, SQLite and Neo4j](bench/README.md#metadata-store-supplement).
 
 ```bash

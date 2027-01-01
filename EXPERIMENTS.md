@@ -1,8 +1,8 @@
 # Experiments
 
-Start with the [current paper evidence](ARTIFACT.md#paper-evidence) for inputs,
-failure cases and verification commands. `make audit-paper` checks the archived
-records. The [README](README.md#key-results) separates the live Copilot sessions
+Start with the [current paper evidence](ARTIFACT.md#two-model-rerun) for the
+192 live trials, failure cases and verification commands. `make audit-paper`
+checks the historical records below. The [README](README.md#key-results) separates the live Copilot sessions
 from the [same-schedule direct replay](bench/README.md#common-paper-replay).
 The [push × retention ablation](bench/README.md#push-and-retention) and
 [registration probe](bench/README.md#registration-and-recovery) separate

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "rtxn"
-version = "0.2.0"
+version = "0.3.8"
 description = "Bolt-on transactional and view control plane for AI coding agents over Git + SQLite/PostgreSQL"
 readme = "README.md"
 requires-python = ">=3.9"

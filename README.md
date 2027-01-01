@@ -64,8 +64,9 @@ when the complete result is reproducible. [C1/C2 counterexamples](formal/README.
 
 ## Key results
 
-[*Agent Inconsistency Is a Transaction and View Problem* (Vision)](ARTIFACT.md#two-model-rerun)
+[*Agent Inconsistency Is a Transaction and View Problem* (Vision)](ARTIFACT.md)
 separates live Copilot runs from scripted protocol comparisons.
+The paper branch is `vldb2027`. The release tag is `v0.3.8`.
 
 **Scripted replay** · [200 AsynCodeBench schedules](bench/README.md#push-and-retention), no model calls.
 
@@ -103,7 +104,7 @@ specific to this setup.
 
 Run `python3.12 -B -m bench.paired_summary` offline. [Raw evidence](logs/paired/) · [CoAgent, MemTX and DUNE](bench/README.md#common-paper-replay) · [All experiments](EXPERIMENTS.md) · [CI](https://github.com/Liuguanli/rtxn/actions/workflows/ci.yml) · [Scheduled replays](https://github.com/Liuguanli/rtxn/actions/workflows/consistency.yml)
 
-[PostgreSQL vs SQLite vs Neo4j (video)](https://raw.githubusercontent.com/Liuguanli/rtxn/main/figures/store-review/comparison.mp4) · [Storage data and replay](bench/README.md#metadata-store-supplement)
+[PostgreSQL vs SQLite vs Neo4j (video)](https://raw.githubusercontent.com/Liuguanli/rtxn/v0.3.8/figures/store-review/comparison.mp4) · [Storage data and replay](bench/README.md#metadata-store-supplement)
 
 **Historical version, not pooled above:** [171 trials across three models](logs/section4/archived-live/live-outcomes.csv) · [Earlier Figures 1–7 (PDF)](figures/paper/figures-1-7.pdf)
 
