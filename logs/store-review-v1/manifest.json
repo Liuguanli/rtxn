@@ -1,0 +1,96 @@
+{
+  "started_utc": "2027-01-01T03:52:27.672505+00:00",
+  "git": {
+    "commit": "66e02592a7ea268979375c92031990d738a909ec",
+    "dirty": false,
+    "changed": [],
+    "untracked": []
+  },
+  "code": {
+    "bench/common.py": "f61a5c5fce38c85358a93a9fd232fefde81478264cef367f0587e2c017b50629",
+    "bench/store_ablation.py": "48ce06df8b82c74706718656c17603664131b269b0a068cdf40b9a5b7fc2a347",
+    "bench/neo4j_store.py": "0b8519121223fa4b538354e597edeb9d027b5597619f88dc7e900edb7b1f2f94",
+    "bench/store_review.py": "85dbb10915c270c73f74dd8a38c3c7420e92bfb80f632b5918071c206491a500",
+    "rtxn/pgstore.py": "7e5ebdfcc134295c076f0b18c6e76c90af24809efca922751ae8761469552782",
+    "scripts/record.py": "6f187596953e0441d231efabe5658f9f1fdf30fab857404e2d51431409b90634"
+  },
+  "machine": {
+    "cpu": "Apple M4",
+    "cores": "10",
+    "os": "macOS-26.5.2-arm64-arm-64bit",
+    "python": "3.12.13",
+    "git": "git version 2.54.0",
+    "sqlite": "3.53.2"
+  },
+  "engines": {
+    "sqlite": "SQLite 3.53.2",
+    "pg": "PostgreSQL 18.6 with psycopg 3.2.13",
+    "neo4j": "Neo4j community 5.26.35 with neo4j 6.4.1"
+  },
+  "seeds": [
+    "0",
+    "1",
+    "2"
+  ],
+  "warmup_seconds": 2.0,
+  "plan": {
+    "backends": [
+      "sqlite",
+      "pg",
+      "neo4j"
+    ],
+    "agents": [
+      1,
+      4,
+      16,
+      64
+    ],
+    "history": [
+      0,
+      10000
+    ],
+    "seconds": 5.0,
+    "trials": 20,
+    "crash_agents": 8,
+    "crash_seconds": 2.0,
+    "stuck_seconds": 5.0,
+    "workload": {
+      "paths": 1000,
+      "reads": 8,
+      "writes": 2,
+      "think_ms": 2.0,
+      "hot": 20,
+      "hot_share": 0.2
+    },
+    "seed": "0"
+  },
+  "settings": {
+    "pg": {
+      "fsync": "on",
+      "full_page_writes": "on",
+      "max_connections": "200",
+      "shared_buffers": "128MB",
+      "synchronous_commit": "on"
+    },
+    "neo4j": {
+      "db.lock.acquisition.timeout": "5s",
+      "db.tx_log.rotation.retention_policy": "256M size",
+      "db.tx_log.rotation.size": "64.00MiB",
+      "server.memory.heap.initial_size": "512.00MiB",
+      "server.memory.heap.max_size": "1.00GiB",
+      "server.memory.pagecache.size": "256.00MiB"
+    },
+    "sqlite": {
+      "journal_mode": "wal",
+      "synchronous": 2,
+      "busy_timeout": 5000
+    }
+  },
+  "sha256": {
+    "warmup.csv": "a35158bef742f0562c67217224b350a620705f4e6f24d2dfe82e5a8cda847e02",
+    "windows.csv": "31a89bd7c18879c26ca8bbd97b4ff6166581a33c1f871236e3f360611e15ab56",
+    "crashes.csv": "9169bc09ceaa1009b0d0f1d214c24e86c18a6d1f42dc457ea146dd0ac5e33769",
+    "observations.zip": "39b9b77248ec56a07f7cf76c7b8f6b5db045ad4b543a3315d88fa4a4c172a6ee"
+  },
+  "finished_utc": "2027-01-01T04:04:14.857590+00:00"
+}
