@@ -1,0 +1,30 @@
+SPECIFICATION Spec
+CONSTANTS
+    Agents = {A1, A2}
+    Files = {FA, FB}
+    NoAgent = NoAgent
+    MaxCommits = 2
+    Mode = "rtxn"
+    TestCoversStaleDep = FALSE
+    AllowUncooperativeC2 = FALSE
+    EnableCrash = FALSE
+
+INVARIANTS
+    TypeOK
+    CommitConsistency
+
+TLC2 Version 2.19 of 08 August 2024 (rev: 5a47802)
+Semantic processing of module Naturals
+Semantic processing of module Sequences
+Semantic processing of module FiniteSets
+Semantic processing of module TLC
+Semantic processing of module AgentConcurrency
+Computing initial states...
+Finished computing initial states: 1 distinct state generated.
+Model checking completed. No error has been found.
+  Estimates of the probability that TLC did not check all reachable states
+  because two distinct states had the same fingerprint:
+  calculated (optimistic):  val = 1.7E-10
+  based on the actual fingerprints:  val = 4.8E-10
+113963 states generated, 46339 distinct states found, 0 states left on queue.
+The depth of the complete state graph search is 22.

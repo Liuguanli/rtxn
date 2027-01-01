@@ -1,0 +1,15 @@
+{
+  "git": {
+    "commit": "634c99cf205e7eb33146f7099fe8380d990485e6",
+    "dirty": false,
+    "changed": [],
+    "untracked": []
+  },
+  "jar": "936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88",
+  "source": {
+    "TwoFiles.tla": "b236069a2cff0f9bf7b87ee6ae78d0b1b1edba759754a59d0d2b58d49e60ecea",
+    "AgentConcurrency.tla": "568f6992602b7818f68db88414b1d047c1499be8235c22690b9940565549a213",
+    "check.py": "5743450f4e2e4668df8b6b32ca530c9dba09e2abaa38d797e1c1dca829a04fa0",
+    "paired.py": "89747b54c2cd03ef08e52ba2e7e1ba79ac5c744f221f0b935d363b76212c6fa7"
+  }
+}
