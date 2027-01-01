@@ -224,8 +224,15 @@ def launch(
         ]
     )
     env = cooper_tasks.agent_env(cwd) if t.suite == "click" else dict(os.environ)
+    home = root / f"home-{tag}"
+    home.mkdir()
+    # Hooks read the benchmark modules and coordinate through this trial's private store.
+    paths = {"readonlyPaths": [gate.ROOT], "readwritePaths": [str(root)]}
+    (home / "settings.json").write_text(
+        json.dumps({"sandbox": {"userPolicy": {"filesystem": paths}}}), encoding="utf-8"
+    )
     env.update(
-        COPILOT_HOME=str(root / f"home-{tag}"),
+        COPILOT_HOME=str(home),
         RTXN_HOME=str(root / f"state-{tag}"),
         RTXN_AGENT=a.name,
         RTXN_TASK=a.task,
@@ -273,10 +280,14 @@ def usage(root: Path, tag: str, model: str) -> Row:
     metrics = data["modelMetrics"]
     if set(metrics) != {model} or data["aiCreditsStatus"] != "complete":
         raise RuntimeError(f"wrong model or incomplete accounting: {tag}")
+    events = records(root / f"{tag}-events.jsonl")
+    if any(
+        e["type"] == "session.error" and e["data"].get("errorType") == "hook"
+        for e in events
+    ):
+        raise RuntimeError(f"hook execution failed: {tag}")
     tools = [
-        e["data"]["toolName"]
-        for e in records(root / f"{tag}-events.jsonl")
-        if e["type"] == "tool.execution_start"
+        e["data"]["toolName"] for e in events if e["type"] == "tool.execution_start"
     ]
     return {
         "model": model,
@@ -287,6 +298,23 @@ def usage(root: Path, tag: str, model: str) -> Row:
         "requests": metrics[model]["requests"]["count"],
         "totalNanoAiu": data["totalNanoAiu"],
     }
+
+
+def require_trace(t: Trial, data: Row) -> None:
+    for a in agents(t):
+        if not any(
+            e["event"] == "stop" and e.get("outcome") for e in data["hooks"][a.name]
+        ):
+            raise ValueError(f"{t.path}: no recorded stop decision for {a.name}")
+    if t.barrier:
+        holds = data["barrier"]
+        if (
+            len(holds) != 1
+            or holds[0]["agent"] != "B"
+            or holds[0]["held"].get("timeout")
+            or holds[0]["held"]["waited_s"] <= 0
+        ):
+            raise ValueError(f"{t.path}: missing or broken draft barrier")
 
 
 def sessions(t: Trial, root: Path, dirs: dict[str, str]) -> Row:
@@ -473,6 +501,7 @@ def finish(t: Trial, root: Path, dirs: dict[str, str], order: list[str]) -> Row:
 def run(t: Trial, output: Path) -> None:
     destination = output / t.path
     if destination.exists():
+        require_trace(t, json.loads(destination.read_bytes()))
         return
     destination.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="rxpair-") as tmp:
@@ -480,6 +509,7 @@ def run(t: Trial, output: Path) -> None:
         try:
             dirs = prepare(t, str(root))
             data = sessions(t, root, dirs)
+            require_trace(t, data)
             verdict = finish(t, root, dirs, data["finish"])
         finally:
             for daemons in (fig1._DAEMONS, cooper._DAEMONS):

@@ -10,6 +10,14 @@ from bench import paired_live as live
 
 
 class PairedLiveTests(unittest.TestCase):
+    def test_missing_hooks_are_not_a_negative_method_result(self) -> None:
+        trial = live.Trial("sales", "occ", live.MODELS[0], 1)
+        with self.assertRaisesRegex(ValueError, "stop"):
+            live.require_trace(trial, {"hooks": {"A": [], "B": []}})
+        stops = {a: [{"event": "stop", "outcome": "PASSED"}] for a in "AB"}
+        with self.assertRaisesRegex(ValueError, "barrier"):
+            live.require_trace(trial, {"hooks": stops, "barrier": []})
+
     def test_balanced_matrix_excludes_incompatible_workspaces(self) -> None:
         cells = Counter((c.suite, c.method, c.model) for c in live.plan())
         self.assertEqual(set(cells.values()), {3})
