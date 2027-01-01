@@ -118,6 +118,7 @@ def measure(java: str, jar: str, case: Case, out: Path) -> dict[str, str | int]:
         "invariant": case.invariant,
         "agents": 3 if "A3" in case.config else 2,
         "workers": workers,
+        "exit": result.returncode,
         "verdict": status,
         "states": states,
         "log": log.name,
