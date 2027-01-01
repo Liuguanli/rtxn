@@ -10,6 +10,15 @@ from bench import paired_live as live
 
 
 class PairedLiveTests(unittest.TestCase):
+    def test_unavailable_storm_editor_is_not_a_trial(self) -> None:
+        trial = live.Trial("note", "storm", live.MODELS[0], 1)
+        trace = {
+            "hooks": {"C": [{"event": "stop", "outcome": "PASSED"}]},
+            "sessions": {"C": {"storm": "failed"}},
+        }
+        with self.assertRaisesRegex(ValueError, "STORM"):
+            live.require_trace(trial, trace)
+
     def test_sandboxed_agents_have_independent_git_indexes(self) -> None:
         for method in ("occ", "mq", "git"):
             with self.subTest(method=method), tempfile.TemporaryDirectory() as tmp:

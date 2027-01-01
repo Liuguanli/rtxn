@@ -18,7 +18,7 @@ from typing import Any
 
 from bench import equal_gate_live as gate
 from bench import unbarriered_live as free
-from pilot import cooper, cooper_tasks, fig1, notes
+from pilot import cooper, cooper_tasks, fig1, notes, storm_live
 from pilot.barrier_hook import OBSERVED, RELEASED, mark
 from pilot.native import _exclude, _write
 from pilot.native_tasks import Agent
@@ -252,6 +252,8 @@ def launch(
     home.mkdir()
     # Hooks read the benchmark modules and coordinate through this trial's private store.
     paths = {"readonlyPaths": [gate.ROOT], "readwritePaths": [str(root)]}
+    if t.method == "storm":
+        paths["readonlyPaths"].extend([storm_live.STORM_SYNC, storm_live.OH_EDITOR])
     (home / "settings.json").write_text(
         json.dumps({"sandbox": {"userPolicy": {"filesystem": paths}}}), encoding="utf-8"
     )
@@ -315,8 +317,16 @@ def usage(root: Path, tag: str, model: str) -> Row:
     tools = [
         e["data"]["toolName"] for e in events if e["type"] == "tool.execution_start"
     ]
+    storm = [
+        server.get("status")
+        for e in events
+        if e["type"] == "session.mcp_servers_loaded"
+        for server in e["data"]["servers"]
+        if server.get("name") == "storm"
+    ]
     return {
         "model": model,
+        "storm": storm[-1] if storm else None,
         "usage": metrics[model]["usage"],
         "calls": tools,
         "credit_status": data["aiCreditsStatus"],
@@ -327,6 +337,10 @@ def usage(root: Path, tag: str, model: str) -> Row:
 
 
 def require_trace(t: Trial, data: Row) -> None:
+    if t.method == "storm" and any(
+        s.get("storm") != "connected" for s in data["sessions"].values()
+    ):
+        raise ValueError(f"{t.path}: STORM editor did not connect")
     for a in agents(t):
         if not any(
             e["event"] == "stop" and e.get("outcome") for e in data["hooks"][a.name]
