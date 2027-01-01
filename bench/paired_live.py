@@ -97,8 +97,7 @@ def shared_checkout(t: Trial, work: str, checks: str) -> dict[str, str]:
     if t.suite == "shared":
         fig1._repo_at_s0(ws)
     elif t.suite == "note":
-        notes.prepare_git(work)
-        ws = os.path.join(work, "repo")
+        ws = notes.seed_git(work)
     else:
         git(["init", "-q", "-b", "main", ws])
         for path, text in free._seed_files().items():
@@ -137,13 +136,73 @@ def shared_checkout(t: Trial, work: str, checks: str) -> dict[str, str]:
     return {name: ws for name in names}
 
 
+def branches(t: Trial, work: str) -> dict[str, str]:
+    repo = os.path.join(work, "repo")
+    checks = os.path.join(work, "checks")
+    if t.suite == "note":
+        notes.seed_git(work)
+        checks = notes.CHECKS
+    elif t.suite == "sales":
+        fig1._repo_at_s0(repo)
+        checks = fig1.CHECKS
+    else:
+        git(["init", "-q", "-b", "main", repo])
+        if t.suite == "click":
+            files, checks = cooper_tasks.seed(), cooper_tasks.ACCEPTANCE
+        else:
+            files = free._seed_files()
+            (gate._write_equal_checks if t.barrier else free._write_checks_dir)(checks)
+        for path, text in files.items():
+            _write(os.path.join(repo, path), text)
+        git(["add", "-A"], cwd=repo)
+        git(["commit", "-qm", "seed"], cwd=repo)
+    role = "mq" if t.method == "mq" else "ci"
+    dirs = {}
+    for a in agents(t):
+        cwd = os.path.join(work, a.name)
+        git(["clone", "-q", "--shared", repo, cwd])
+        git(["switch", "-qc", f"agent-{a.name}"], cwd=cwd)
+        _exclude(os.path.join(cwd, ".git"))
+        cmd = free._py(
+            [
+                f"pilot.{role}_hook",
+                "--repo",
+                repo if role == "mq" else cwd,
+                "--worktree",
+                cwd,
+                "--agent",
+                a.name,
+                "--task",
+                a.task,
+                "--acceptance",
+                checks,
+                "--state",
+                os.path.join(work, role),
+            ]
+        )
+        if role == "mq":
+            cmd.append("--standalone")
+        hooks = {"agentStop": [free._entry(cmd, timeout=cooper.HOOK_TIMEOUT_S)]}
+        if t.barrier and a.name == "B":
+            marks = os.path.join(work, "barrier")
+            if t.suite == "sales":
+                hooks = fig1.hook_file([], cmd, marks, cwd, t.timeout)["hooks"]
+            else:
+                hooks["postToolUse"] = [
+                    gate._barrier_post_entry(marks, cwd, t.timeout, None)
+                ]
+        fig1._install(cwd, {"version": 1, "hooks": hooks})
+        dirs[a.name] = cwd
+    return dirs
+
+
 def prepare(t: Trial, work: str) -> dict[str, str]:
     b, mode = t.method, gate._rtxn_mode(t.method)
     marks = os.path.join(work, "barrier") if t.barrier else None
+    if b in ("git", "mq") and t.suite != "shared":
+        return branches(t, work)
     if t.suite == "sales":
-        if b in ("git", "mq"):
-            return fig1.prepare_worktrees(work, b, t.timeout)
-        return fig1.prepare_rtxn(work, t.timeout, mode)
+        return fig1.prepare_rtxn(work, t.timeout, mode, standalone=True)
     if t.suite == "shared":
         if b == "rtxn":
             return fig1.prepare_shared(work, t.timeout)
@@ -151,55 +210,20 @@ def prepare(t: Trial, work: str) -> dict[str, str]:
     if t.suite == "note":
         if b == "storm":
             return shared_checkout(t, work, notes.CHECKS)
-        if b not in ("git", "mq"):
-            return {"C": notes.prepare_rtxn(work, mode)}
-        cwd = notes.prepare_git(work)
-        if b == "mq":
-            cmd = free._py(
-                [
-                    "pilot.mq_hook",
-                    "--repo",
-                    os.path.join(work, "repo"),
-                    "--worktree",
-                    cwd,
-                    "--agent",
-                    "C",
-                    "--task",
-                    "eval",
-                    "--acceptance",
-                    notes.CHECKS,
-                    "--state",
-                    os.path.join(work, "mq"),
-                ]
-            )
-            _write(
-                os.path.join(cwd, notes.HOOK_FILE),
-                json.dumps({"version": 1, "hooks": {"agentStop": [free._entry(cmd)]}}),
-            )
-        return {"C": cwd}
+        return {"C": notes.prepare_rtxn(work, mode, standalone=True)}
     if t.suite == "click":
         if b == "storm":
             return cooper.prepare_storm(work)
-        if b in ("git", "mq"):
-            return cooper.prepare_baseline(work, b)
-        return cooper.prepare_rtxn(cooper.Run("click", mode, t.rep), work)
+        return cooper.prepare_rtxn(
+            cooper.Run("click", mode, t.rep), work, standalone=True
+        )
     checks = os.path.join(work, "checks")
     (gate._write_equal_checks if t.barrier else free._write_checks_dir)(checks)
     if b == "storm":
         return shared_checkout(t, work, checks)
-    if b == "mq":
-        return gate._prepare_mq_cell(work, checks, marks, t.timeout)[1]
-    if b == "git":
-        dirs = free._prepare_git_cell(work, checks)[1]
-        if marks:
-            hook = Path(dirs["B"], free.HOOK_FILE)
-            config = json.loads(hook.read_bytes())
-            config["hooks"]["postToolUse"] = [
-                gate._barrier_post_entry(marks, dirs["B"], t.timeout, None)
-            ]
-            _write(str(hook), json.dumps(config))
-        return dirs
-    return gate._prepare_rtxn_mode_cell(b, work, checks, marks, t.timeout)[1]
+    return gate._prepare_rtxn_mode_cell(
+        b, work, checks, marks, t.timeout, standalone=True
+    )[1]
 
 
 def launch(
@@ -269,7 +293,9 @@ def hooks(root: Path, name: str) -> list[Row]:
     for folder in ("ci", "mq", "env/hooks", "shared/hooks"):
         for event in records(root / folder / f"{name}.events.jsonl"):
             if event.get("error"):
-                raise RuntimeError(f"{name} hook error in {folder}")
+                raise RuntimeError(
+                    f"{name} hook error in {folder}: {event['error'][-500:]}"
+                )
             if event.get("event") in ("stop", "start") or event.get("refresh"):
                 result.append({k: event[k] for k in keys if k in event})
     return result
@@ -450,6 +476,12 @@ def paper_result(t: Trial, root: Path, dirs: dict[str, str], order: list[str]) -
 
 def finish(t: Trial, root: Path, dirs: dict[str, str], order: list[str]) -> Row:
     work, b = str(root), t.method
+    if b == "git" and t.suite != "shared":
+        for name, cwd in dirs.items():
+            git(
+                ["fetch", "-q", "--no-tags", cwd, f"HEAD:refs/heads/agent-{name}"],
+                cwd=str(root / "repo"),
+            )
     if t.suite in ("checks", "free"):
         return paper_result(t, root, dirs, order)
     if t.suite == "click":

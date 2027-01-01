@@ -40,6 +40,8 @@ def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--repo", required=True, help="the repository the worktree belongs to")
     parser.add_argument("--worktree", required=True)
+    parser.add_argument("--standalone", action="store_true",
+                        help="private local clone sharing the main repository's objects")
     parser.add_argument("--agent", required=True)
     parser.add_argument("--task", required=True)
     parser.add_argument("--acceptance", required=True)
@@ -77,8 +79,9 @@ def process(opts: argparse.Namespace, entry: Dict[str, Any]) -> Optional[str]:
     landed_path = os.path.join(opts.state, "landed.json")
     with file_lock(os.path.join(opts.state, "queue.lock")):
         _commit(ws, f"agent {opts.agent}: {opts.task}")
-        main = git(["rev-parse", "main"], cwd=ws).stdout.strip()
-        merge = git(["merge", "--no-edit", "-q", "main"], cwd=ws, check=False)
+        main = git(["rev-parse", "main"], cwd=opts.repo).stdout.strip()
+        merge = git(["merge", "--no-edit", "-q", main if opts.standalone else "main"],
+                    cwd=ws, check=False)
         if merge.returncode != 0:
             files = git(["diff", "--name-only", "--diff-filter=U"], cwd=ws).stdout.split()
             if not files:  # e.g. an unfinished merge the agent left behind
@@ -86,6 +89,8 @@ def process(opts: argparse.Namespace, entry: Dict[str, Any]) -> Optional[str]:
             entry.update(outcome="CONFLICT", files=files, main=main)
             return CONFLICT.format(files=", ".join(files))
         candidate = git(["rev-parse", "HEAD"], cwd=ws).stdout.strip()
+        if opts.standalone:
+            git(["fetch", "-q", "--no-tags", ws, "HEAD"], cwd=opts.repo)
         landed: List[str] = _load(landed_path, [])
         tasks = [opts.task] + [t for t in landed if t != opts.task]
         validator = Validator(opts.acceptance, os.path.join(opts.state, "validator"))

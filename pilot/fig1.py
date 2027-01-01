@@ -58,7 +58,7 @@ from rtxn.validator import Validator
 
 from . import cooper
 from .barrier_hook import OBSERVED, RELEASED, mark, read_mark
-from .native import _exclude, _write
+from .native import _exclude, _write, begin_task
 from .native_tasks import ACCEPTANCE, AGENTS, ROOT, SEED, WATCHED, Agent
 from .run import TABLES, _copy, _dump, _session_events, cli_version, redact, stop
 
@@ -187,7 +187,8 @@ def start_storm(work: str, ws: str, agents: list[str]) -> None:
             "env": {"PYTHONPATH": ROOT}, "tools": ["*"], "timeout": 600000}}}, indent=1))
 
 
-def prepare_rtxn(work: str, hold: float, mode: str = REACTIVE) -> dict[str, str]:
+def prepare_rtxn(work: str, hold: float, mode: str = REACTIVE, *,
+                 standalone: bool = False) -> dict[str, str]:
     """An rtxn environment at S0 (checks: visible tests only) and one worktree per agent."""
     root, marks = os.path.join(work, "env"), os.path.join(work, "barrier")
     os.makedirs(root)
@@ -197,7 +198,7 @@ def prepare_rtxn(work: str, hold: float, mode: str = REACTIVE) -> dict[str, str]
         _exclude(os.path.join(env.staging, ".git"))
         for agent in AGENTS:
             session = Session(env, Coordinator(env, mode), agent.name)
-            session.begin(agent.task)
+            begin_task(session, agent.task, standalone)
 
             def command(event: str, agent: Agent = agent) -> List[str]:
                 limit = ["--max-blocks", "0"] if mode == "occ" and agent.name == "B" else []

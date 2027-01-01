@@ -10,6 +10,14 @@ from bench import paired_live as live
 
 
 class PairedLiveTests(unittest.TestCase):
+    def test_sandboxed_agents_have_independent_git_indexes(self) -> None:
+        for method in ("occ", "mq", "git"):
+            with self.subTest(method=method), tempfile.TemporaryDirectory() as tmp:
+                trial = live.Trial("sales", method, live.MODELS[0], 1)
+                dirs = live.prepare(trial, tmp)
+                for cwd in dirs.values():
+                    self.assertTrue((Path(cwd) / ".git").is_dir())
+
     def test_missing_hooks_are_not_a_negative_method_result(self) -> None:
         trial = live.Trial("sales", "occ", live.MODELS[0], 1)
         with self.assertRaisesRegex(ValueError, "stop"):

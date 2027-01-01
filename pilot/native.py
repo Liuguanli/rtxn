@@ -80,6 +80,17 @@ def _exclude(git_common_dir: str) -> None:
         handle.write("".join(f"{pattern}\n" for pattern in EXCLUDES))
 
 
+def begin_task(session: Session, task: str, standalone: bool) -> None:
+    """A sandboxed client needs its own Git index, including on refresh."""
+    if not standalone:
+        session.begin(task)
+        return
+    cwd = os.path.join(session.env.ws_root, session.agent)
+    git(["clone", "-q", "--shared", session.env.repo.git_dir, cwd])
+    _exclude(os.path.join(cwd, ".git"))
+    session.begin(task, workspace=cwd)
+
+
 def _write(path: str, content: str) -> None:
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w", encoding="utf-8", newline="") as handle:

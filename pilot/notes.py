@@ -46,7 +46,7 @@ from rtxn.gitstore import MAIN_REF, Repo, git
 from rtxn.validator import Validator
 
 from . import cooper
-from .native import _exclude, _write
+from .native import _exclude, _write, begin_task
 from .native_tasks import ROOT, Agent
 from .run import TABLES, _copy, _dump, _session_events, cli_version, redact, stop
 
@@ -172,7 +172,7 @@ def _entry(argv: List[str], timeout: float = STOP_TIMEOUT_S) -> Dict[str, Any]:
             "timeoutSec": int(timeout)}
 
 
-def prepare_git(work: str) -> str:
+def seed_git(work: str) -> str:
     """Plain Git repository evolved S0 -> S1 (AGENTS.md) -> S2 (fixed results.csv)."""
     repo = os.path.join(work, "repo")
     git(["init", "-q", "-b", "main", repo])
@@ -190,7 +190,11 @@ def prepare_git(work: str) -> str:
     git(["add", "src/btree.py", "results/point_lookup.csv"], cwd=repo)
     git(["commit", "-q", "-m", "S2: A fixes B-tree baseline and reruns benchmark"], cwd=repo)
     _exclude(os.path.join(repo, ".git"))
+    return repo
 
+
+def prepare_git(work: str) -> str:
+    repo = seed_git(work)
     cwd = os.path.join(work, WRITER.name)
     git(["worktree", "add", "-q", "-b", f"agent-{WRITER.name}", cwd, "main"], cwd=repo)
     stop_cmd = _py(["pilot.ci_hook", "--repo", repo, "--worktree", cwd, "--agent", WRITER.name,
@@ -201,7 +205,7 @@ def prepare_git(work: str) -> str:
     return cwd
 
 
-def prepare_rtxn(work: str, mode: str = REACTIVE) -> str:
+def prepare_rtxn(work: str, mode: str = REACTIVE, *, standalone: bool = False) -> str:
     """rtxn environment evolved S0 -> S1 -> S2 + GC, then C's worktree with note hooks."""
     root = os.path.join(work, "env")
     os.makedirs(root)
@@ -233,7 +237,7 @@ def prepare_rtxn(work: str, mode: str = REACTIVE) -> str:
         gc.collect(env)
 
         c = Session(env, coord, WRITER.name)
-        c.begin(WRITER.task)
+        begin_task(c, WRITER.task, standalone)
 
         def cmd(event: str) -> List[str]:
             return _py(["rtxn.hooks", event, "--root", root, "--agent", WRITER.name,
