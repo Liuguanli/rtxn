@@ -23,7 +23,7 @@ import tempfile
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
-from .gitstore import Repo
+from .gitstore import Repo, git
 from .substrate import (
     IGNORED_DIRS,
     STATE_ROOT_ARTIFACTS,
@@ -307,15 +307,18 @@ class Validator:
 
 
 def _apply(src: str, patch: str) -> bool:
-    """Apply a hidden test patch as CooperBench's runner does (``src`` is its own repo)."""
-    subprocess.run(["git", "init", "-q"], cwd=src, check=True, capture_output=True)
-    for extra in (["--ignore-whitespace", "--ignore-space-change"], ["--3way"]):
-        proc = subprocess.run(
-            ["git", "apply", *extra, patch], cwd=src, capture_output=True, text=True
-        )
-        if proc.returncode == 0:
-            return True
-    return False
+    """Apply the trusted patch to the isolated tree. Only the three-way fallback needs Git metadata."""
+    plain = git(
+        ["apply", "--no-index", "--ignore-whitespace", "--ignore-space-change", patch],
+        cwd=src, check=False,
+        extra_env={"GIT_CEILING_DIRECTORIES": os.path.dirname(os.path.realpath(src))},
+    )
+    if plain.returncode == 0:
+        return True
+    initialized = git(["init", "-q"], cwd=src, check=False)
+    if initialized.returncode:
+        raise RuntimeError(f"patch error: {plain.stderr[:240]}; initialization: {initialized.stderr[:240]}")
+    return git(["apply", "--3way", patch], cwd=src, check=False).returncode == 0
 
 
 def _pytest(suite: Suite, src: str) -> ValidationReport:

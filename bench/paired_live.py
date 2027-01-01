@@ -254,6 +254,10 @@ def launch(
     paths = {"readonlyPaths": [gate.ROOT], "readwritePaths": [str(root)]}
     if t.method == "storm":
         paths["readonlyPaths"].extend([storm_live.STORM_SYNC, storm_live.OH_EDITOR])
+    if t.suite == "click":
+        paths["readonlyPaths"].append(
+            str(Path(cooper_tasks.python()).resolve().parents[1])
+        )
     (home / "settings.json").write_text(
         json.dumps({"sandbox": {"userPolicy": {"filesystem": paths}}}), encoding="utf-8"
     )
@@ -341,11 +345,20 @@ def require_trace(t: Trial, data: Row) -> None:
         s.get("storm") != "connected" for s in data["sessions"].values()
     ):
         raise ValueError(f"{t.path}: STORM editor did not connect")
-    for a in agents(t):
-        if not any(
-            e["event"] == "stop" and e.get("outcome") for e in data["hooks"][a.name]
+    for name in ("C",) if t.suite == "note" else ("A", "B"):
+        stops = [
+            e for e in data["hooks"][name] if e["event"] == "stop" and e.get("outcome")
+        ]
+        if not stops:
+            raise ValueError(f"{t.path}: no recorded stop decision for {name}")
+        if t.suite == "click" and not any(
+            "tests pass" in e.get("tests", "")
+            or "tests pass" in e["outcome"]
+            or "tests fail: FAILED " in e.get("tests", "")
+            or "tests fail: FAILED " in e["outcome"]
+            for e in stops
         ):
-            raise ValueError(f"{t.path}: no recorded stop decision for {a.name}")
+            raise ValueError(f"{t.path}: no Click pytest evidence for {name}")
     if t.barrier:
         holds = data["barrier"]
         if (

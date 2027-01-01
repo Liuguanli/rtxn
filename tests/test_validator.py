@@ -10,7 +10,7 @@ import unittest
 from typing import Dict
 
 from rtxn.gitstore import Repo, git
-from rtxn.validator import Validator
+from rtxn.validator import Validator, _apply
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PYTHON = os.path.join(ROOT, "build", "cooper", "venv", "bin", "python")  # pilot.cooper_tasks
@@ -22,6 +22,24 @@ GOOD = "def double(x):\n    return 2 * x\n\n\ndef triple(x):\n    return 3 * x\n
 def _has_pytest() -> bool:
     return os.path.exists(PYTHON) and subprocess.run(
         [PYTHON, "-c", "import pytest"], capture_output=True).returncode == 0
+
+
+class HiddenPatch(unittest.TestCase):
+    def test_clean_patch_does_not_need_nested_git_metadata(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            src = os.path.join(tmp, "candidate")
+            os.mkdir(src)
+            target = os.path.join(src, "test_pkg.py")
+            with open(target, "w", encoding="utf-8") as stream:
+                stream.write(TEST)
+            patch = os.path.join(tmp, "tests.patch")
+            with open(patch, "w", encoding="utf-8") as stream:
+                stream.writelines(difflib.unified_diff(TEST.splitlines(True), HIDDEN.splitlines(True),
+                                                       "a/test_pkg.py", "b/test_pkg.py"))
+            self.assertTrue(_apply(src, patch))
+            with open(target, encoding="utf-8") as stream:
+                self.assertEqual(stream.read(), HIDDEN)
+            self.assertFalse(os.path.exists(os.path.join(src, ".git")))
 
 
 @unittest.skipUnless(_has_pytest(), "needs build/cooper/venv: "
