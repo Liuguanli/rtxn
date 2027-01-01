@@ -6,7 +6,7 @@
 
 **Track which file versions AI agents use, even after their tasks end.**
 
-[Quick start](#quick-start) · [Integration](#how-to-use) · [Results](#key-results) · [Paper artifact](ARTIFACT.md#paper-evidence) · [MIT](LICENSE)
+[Quick start](#quick-start) · [Integration](#how-to-use) · [Results](#key-results) · [Paper artifact](ARTIFACT.md#two-model-rerun) · [MIT](LICENSE)
 
 </div>
 
@@ -54,7 +54,9 @@ PostgreSQL stores the version links.
 
 Declare persistent outputs at task start, for example
 `editor.begin("report", views=("conclusion.tex",))`. [Publication transfers the recorded dependencies](rtxn/README.md#following-a-change-through-registered-views)
-to the output before the next managed writer can publish.
+to the output before the next managed writer can publish. If the task also
+rewrites an input, the link can point to the published version rather than
+the one first read.
 
 **Limits:** hooks can miss shell reads. A refresh updates recorded versions,
 not earlier reasoning. Use a [trusted output check](rtxn/README.md#checking-one-deterministic-output)
@@ -62,30 +64,48 @@ when the complete result is reproducible. [C1/C2 counterexamples](formal/README.
 
 ## Key results
 
-[*Agent Inconsistency Is a Transaction and View Problem* (Vision)](ARTIFACT.md#paper-evidence)
+[*Agent Inconsistency Is a Transaction and View Problem* (Vision)](ARTIFACT.md#two-model-rerun)
 separates live Copilot runs from scripted protocol comparisons.
-
-[Figures 1–7 (PDF)](figures/paper/figures-1-7.pdf) · [PostgreSQL vs SQLite vs Neo4j (video)](https://raw.githubusercontent.com/Liuguanli/rtxn/main/figures/store-review/comparison.mp4) · [Storage data and replay](bench/README.md#metadata-store-supplement)
-
-**Live Copilot CLI** · [171 runs across three models](logs/section4/archived-live/live-outcomes.csv).
-Of 54 `rtxn` runs, 53 produce correct outputs. One raises the required note
-alert but leaves an unregistered file stale.
-
-| Median per method (9 runs each) | Merge queue | OCC | Commit-time repair (CTR) | rtxn |
-|---|---:|---:|---:|---:|
-| [Paper revision](results/equal_gate_runs.csv), editor tokens | 117,704 | 100,881 | 105,423 | **82,016** |
-| Paper revision, wall time (s) | 76.34 | 89.92 | 77.14 | **70.58** |
-| [Click](results/cooper_runs.csv), wall time (s) | 154.3 | 143.3 | **137.6** | 166.8 |
-
-The 36 paper revisions share cross-file checks. Including restarts, `rtxn`
-uses **18.7–30.3% fewer editor tokens**. On Click, CTR finishes faster.
 
 **Scripted replay** · [200 AsynCodeBench schedules](bench/README.md#push-and-retention), no model calls.
 
-- **Producer commits first (103).** With tracking held fixed, `rtxn` uses fewer simulated calls than CTR on 84 schedules and ties on 19. Both warn on 131 of 170 outputs with current version markers.
 - **Reader commits first (97).** With persistent tracking, OCC, CTR and `rtxn` each flag 125/125 stale outputs and queue 358/358 notices. Without tracking, none do.
+- **Producer commits first (103).** With tracking held fixed, `rtxn` uses fewer simulated calls than CTR on 84 schedules and ties on 19. Both warn on 131 of 170 outputs with current version markers.
 
-Run `make audit-paper` offline. [Raw evidence](logs/section4/) · [CoAgent, MemTX and DUNE](bench/README.md#common-paper-replay) · [All experiments](EXPERIMENTS.md) · [CI](https://github.com/Liuguanli/rtxn/actions/workflows/ci.yml) · [Scheduled replays](https://github.com/Liuguanli/rtxn/actions/workflows/consistency.yml)
+**Live Copilot CLI** · [192 trials](logs/paired/live/trials.jsonl) across
+[32 configurations](bench/README.md#two-model-rerun), three runs each with
+Claude Opus 5.5 and GPT-6.2 Sol. Across all methods, 149 trials produce
+correct outputs, one raises a required alert, and 42 fail. Of 36 `rtxn`
+trials, 35 produce correct outputs. The other flags `AGENTS.md` as required
+but leaves `eval.tex` stale.
+
+| [Pooled medians](logs/paired/live/cells.csv) (6 trials per cell) | Merge queue | OCC | Commit-time repair (CTR) | rtxn |
+|---|---:|---:|---:|---:|
+| Paper with cross-file checks, editor tokens | 123,910.5 | 119,863 | 108,797.5 | **103,046.5** |
+| Paper with cross-file checks, wall time (s) | 65.26 | 77.73 | **62.65** | 64.49 |
+| Click, editor tokens | 431,469.5 | 416,517.5 | **368,333** | 464,426 |
+| Click, wall time (s) | **123.43** | 139.25 | 124.83 | 124.21 |
+
+With `rtxn`, the median editor token count is **5.3–16.8% lower** on Paper
+and **7.6–26.1% higher** on Click than with the other three private gates.
+[Results differ by model](logs/paired/live/savings.csv):
+on Paper, Opus uses 4.1% more tokens with `rtxn` than with CTR.
+Tokens cover agent B and its retries, not both agents. Wall time includes
+hooks, retries and waits, but not post-session merges or final scoring.
+
+A barrier pauses the editor after its first draft while the producer runs
+in 84 trials (48 Sales and 36 Paper with cross-file checks). In the latter
+setting, Git tests the editor branch before merging. The [check](bench/equal_gate_live.py)
+requires the speedup from the branch CSV (210/100 = 2.1×) but rejects 2.1×
+as stale. The [editor task](bench/unbarriered_live.py) rules out changing
+the CSV. No permitted edit can pass that check. The 0/6 after merging is
+specific to this setup.
+
+Run `python3.12 -B -m bench.paired_summary` offline. [Raw evidence](logs/paired/) · [CoAgent, MemTX and DUNE](bench/README.md#common-paper-replay) · [All experiments](EXPERIMENTS.md) · [CI](https://github.com/Liuguanli/rtxn/actions/workflows/ci.yml) · [Scheduled replays](https://github.com/Liuguanli/rtxn/actions/workflows/consistency.yml)
+
+[PostgreSQL vs SQLite vs Neo4j (video)](https://raw.githubusercontent.com/Liuguanli/rtxn/main/figures/store-review/comparison.mp4) · [Storage data and replay](bench/README.md#metadata-store-supplement)
+
+**Historical version, not pooled above:** [171 trials across three models](logs/section4/archived-live/live-outcomes.csv) · [Earlier Figures 1–7 (PDF)](figures/paper/figures-1-7.pdf)
 
 <details>
 <summary><b>Research outlook: keeping remote tasks, documents and memory current</b></summary>
