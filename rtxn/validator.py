@@ -307,15 +307,18 @@ class Validator:
 
 
 def _apply(src: str, patch: str) -> bool:
-    """Apply a hidden test patch as CooperBench's runner does (``src`` is its own repo)."""
+    """Apply the trusted patch to the isolated tree. Only the three-way fallback needs Git metadata."""
+    plain = subprocess.run(
+        ["git", "apply", "--no-index", "--ignore-whitespace", "--ignore-space-change", patch],
+        cwd=src, capture_output=True, text=True, check=False,
+        env=dict(os.environ, GIT_CEILING_DIRECTORIES=os.path.dirname(os.path.realpath(src))),
+    )
+    if plain.returncode == 0:
+        return True
     subprocess.run(["git", "init", "-q"], cwd=src, check=True, capture_output=True)
-    for extra in (["--ignore-whitespace", "--ignore-space-change"], ["--3way"]):
-        proc = subprocess.run(
-            ["git", "apply", *extra, patch], cwd=src, capture_output=True, text=True
-        )
-        if proc.returncode == 0:
-            return True
-    return False
+    return subprocess.run(
+        ["git", "apply", "--3way", patch], cwd=src, capture_output=True, text=True, check=False
+    ).returncode == 0
 
 
 def _pytest(suite: Suite, src: str) -> ValidationReport:
