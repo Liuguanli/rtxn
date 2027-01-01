@@ -58,7 +58,7 @@ from rtxn.gitstore import MAIN_REF, Repo, git
 from rtxn.validator import Validator
 
 from . import cooper_tasks as tasks
-from .native import HOOK_FILE, TOOLS, _exclude, _write
+from .native import HOOK_FILE, TOOLS, _exclude, _write, begin_task
 from .run import TABLES, _copy, _dump, _session_events, cli_version, redact, stop
 
 logger = logging.getLogger("pilot.cooper")
@@ -153,7 +153,7 @@ def rtxn_hooks(mode: str, agent: tasks.Agent, root: str) -> Dict[str, Any]:
                                     "agentStop": [command("stop")]}}
 
 
-def prepare_rtxn(run: Run, work: str) -> Dict[str, str]:
+def prepare_rtxn(run: Run, work: str, *, standalone: bool = False) -> dict[str, str]:
     root = os.path.join(work, "env")
     os.makedirs(root)
     env = bootstrap(root, tasks.seed(), tasks.ACCEPTANCE)
@@ -162,7 +162,7 @@ def prepare_rtxn(run: Run, work: str) -> Dict[str, str]:
         _exclude(os.path.join(env.staging, ".git"))
         for agent in tasks.agents():
             session = Session(env, Coordinator(env, run.cell), agent.name)
-            session.begin(agent.task)
+            begin_task(session, agent.task, standalone)
             _write(os.path.join(session.workspace, HOOK_FILE),
                    json.dumps(rtxn_hooks(run.cell, agent, root), indent=1))
             cwds[agent.name] = session.workspace
