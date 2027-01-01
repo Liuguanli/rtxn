@@ -19,6 +19,7 @@ from scripts.record import git_state
 HERE = Path(check.FORMAL_DIR)
 METHODS = ("files", "git", "mq", "claim", "storm", "occ", "ctr", "rtxn")
 SPECS = ("TwoFiles.tla", "AgentConcurrency.tla")
+TLC_SAFETY_VIOLATION = 12
 
 
 @dataclass(frozen=True)
@@ -31,6 +32,14 @@ class Case:
     @property
     def name(self) -> str:
         return f"{self.group}-{self.method}-{self.invariant}"
+
+    @property
+    def agents(self) -> int:
+        return 3 if "A3" in self.config else 2
+
+    @property
+    def workers(self) -> str:
+        return "2" if self.agents == 3 else "1"
 
 
 def cases() -> Iterator[Case]:
@@ -65,14 +74,14 @@ def verdict(text: str, code: int, invariant: str) -> str:
     passed = text.count("Model checking completed. No error has been found.")
     if not code and not errors and passed == 1:
         return "PASS"
-    if code and errors == [invariant] and not passed:
+    if code == TLC_SAFETY_VIOLATION and errors == [invariant] and not passed:
         return "COUNTEREXAMPLE"
     raise ValueError(f"Unscored TLC termination ({code}): {text[-600:]}")
 
 
 def measure(java: str, jar: str, case: Case, out: Path) -> dict[str, str | int]:
     spec = SPECS[0] if case.group == "disjoint" else SPECS[1]
-    workers = "2" if "A3" in case.config else "1"
+    workers = case.workers
     with tempfile.TemporaryDirectory(prefix="rx-tlc-") as tmp:
         for source in SPECS:
             shutil.copyfile(HERE / source, Path(tmp, source))
@@ -116,7 +125,7 @@ def measure(java: str, jar: str, case: Case, out: Path) -> dict[str, str | int]:
         "group": case.group,
         "method": case.method,
         "invariant": case.invariant,
-        "agents": 3 if "A3" in case.config else 2,
+        "agents": case.agents,
         "workers": workers,
         "exit": result.returncode,
         "verdict": status,

@@ -89,6 +89,48 @@ class PairedSummaryTests(unittest.TestCase):
             )
         )
 
+    def test_sales_output_requires_complete_final_checks(self) -> None:
+        rows = live.records(summary.BASE / "live/trials.jsonl")
+        summary.check_live(rows)
+        row = next(
+            r for r in rows if r["suite"] == "sales" and r["outcome"] == "output"
+        )
+        scores = row["tests"]
+        for incomplete in (
+            {"reload": scores["reload"]},
+            {**scores, "analysis": "1/1 tests pass"},
+        ):
+            row["tests"] = incomplete
+            with self.subTest(tests=incomplete), self.assertRaises(ValueError):
+                summary.check_live(rows)
+
+    def test_session_wall_time_must_include_the_hold(self) -> None:
+        rows = live.records(summary.BASE / "live/trials.jsonl")
+        summary.check_live(rows)
+        row = next(r for r in rows if r["suite"] == "checks" and r["method"] == "rtxn")
+        waited = row["barrier"][0]["held"]["waited_s"]
+        for seconds in (waited / 2, round(row["wall_s"] - waited, 3)):
+            self.assertGreater(seconds, 0)
+            row["wall_s"] = seconds
+            with self.subTest(wall_s=seconds), self.assertRaises(ValueError):
+                summary.check_live(rows)
+
+    def test_pass_report_cannot_override_stale_sales_output(self) -> None:
+        rows = live.records(summary.BASE / "live/trials.jsonl")
+        row = next(
+            r for r in rows if r["suite"] == "sales" and r["outcome"] == "failure"
+        )
+        row["tests"]["analysis"] = "3/3 tests pass"
+        row["outcome"] = "output"
+        with self.assertRaisesRegex(ValueError, "Sales output"):
+            summary.check_live(rows)
+
+    def test_note_accepts_plain_text_speedup(self) -> None:
+        rows = live.records(summary.BASE / "live/trials.jsonl")
+        row = next(r for r in rows if r["suite"] == "note")
+        row["files"]["paper/eval.tex"] = "100 us versus 130 us, a 1.3x speedup."
+        summary.check_live(rows)
+
     def test_rejection_alone_does_not_finish_retry(self) -> None:
         trial = live.Trial("sales", "occ", live.MODELS[0], 1)
         data = {

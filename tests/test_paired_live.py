@@ -7,6 +7,15 @@ from collections import Counter
 from pathlib import Path
 
 from bench import paired_live as live
+from bench import paired_summary as summary
+
+
+def _valid_trace(suite: str, method: str) -> tuple[live.Trial, live.Row]:
+    rows = live.records(summary.BASE / "live/trials.jsonl")
+    row = next(r for r in rows if r["suite"] == suite and r["method"] == method)
+    trial = live.Trial(suite, method, row["model"], row["rep"])
+    live.require_trace(trial, row)
+    return trial, row
 
 
 class PairedLiveTests(unittest.TestCase):
@@ -34,6 +43,22 @@ class PairedLiveTests(unittest.TestCase):
         stops = {a: [{"event": "stop", "outcome": "PASSED"}] for a in "AB"}
         with self.assertRaisesRegex(ValueError, "barrier"):
             live.require_trace(trial, {"hooks": stops, "barrier": []})
+
+    def test_mq_rejection_requires_a_later_merge(self) -> None:
+        trial, trace = _valid_trace("checks", "mq")
+        stops = trace["hooks"]["B"]
+        self.assertEqual([e["outcome"] for e in stops], ["REJECTED", "MERGED"])
+        stops.pop()
+        with self.assertRaises(ValueError):
+            live.require_trace(trial, trace)
+
+    def test_failed_inner_hook_invalidates_the_barrier(self) -> None:
+        trial, trace = _valid_trace("sales", "rtxn")
+        hold = trace["barrier"][0]
+        self.assertEqual(hold["inner_exit"], 0)
+        hold["inner_exit"] = 1
+        with self.assertRaises(ValueError):
+            live.require_trace(trial, trace)
 
     def test_balanced_matrix_excludes_incompatible_workspaces(self) -> None:
         cells = Counter((c.suite, c.method, c.model) for c in live.plan())

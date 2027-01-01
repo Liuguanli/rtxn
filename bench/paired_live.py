@@ -360,6 +360,10 @@ def exhausted(t: Trial, data: Row) -> bool:
     )
 
 
+def session_start(session: Row) -> float:
+    return datetime.fromisoformat(session["started"].replace("Z", "+00:00")).timestamp()
+
+
 def check_retry(t: Trial, data: Row) -> None:
     sessions = data["sessions"]
     stops = [e for e in data["hooks"].get("B", []) if e["event"] == "stop"]
@@ -374,9 +378,7 @@ def check_retry(t: Trial, data: Row) -> None:
         raise ValueError(f"{t.path}: missing or unexpected retry")
     if not retry:
         return
-    started = datetime.fromisoformat(
-        sessions["B2"]["started"].replace("Z", "+00:00")
-    ).timestamp()
+    started = session_start(sessions["B2"])
     if not (
         any(e.get("restart") and e["t1"] <= started for e in stops)
         and any(
@@ -388,36 +390,63 @@ def check_retry(t: Trial, data: Row) -> None:
         raise ValueError(f"{t.path}: no separate retry decision")
 
 
+def check_barrier(t: Trial, holds: list[Row]) -> None:
+    if not t.barrier:
+        if holds:
+            raise ValueError(f"{t.path}: unexpected draft barrier")
+        return
+    if len(holds) != 1:
+        raise ValueError(f"{t.path}: expected one draft barrier")
+    hold = holds[0]
+    requires_hook = t.method in ("occ", "ctr", "rtxn")
+    if (
+        hold.get("agent") != "B"
+        or (requires_hook and "inner_exit" not in hold)
+        or hold.get("inner_exit", 0) != 0
+        or "inner_stdout" in hold
+        or hold.get("held", {}).get("timeout")
+        or hold.get("held", {}).get("waited_s", 0) <= 0
+    ):
+        raise ValueError(f"{t.path}: missing or broken draft barrier")
+
+
 def require_trace(t: Trial, data: Row) -> None:
     if t.method == "storm" and any(
         s.get("storm") != "connected" for s in data["sessions"].values()
     ):
         raise ValueError(f"{t.path}: STORM editor did not connect")
-    for name in ("C",) if t.suite == "note" else ("A", "B"):
-        stops = [
-            e for e in data["hooks"][name] if e["event"] == "stop" and e.get("outcome")
-        ]
-        if not stops:
+    names = ("C",) if t.suite == "note" else ("A", "B")
+    for name in names:
+        events = data["hooks"].get(name, [])
+        if not events or events[-1].get("event") != "stop":
             raise ValueError(f"{t.path}: no recorded stop decision for {name}")
-        if t.suite == "click" and not any(
-            "tests pass" in e.get("tests", "")
-            or "tests pass" in e["outcome"]
-            or "tests fail: FAILED " in e.get("tests", "")
-            or "tests fail: FAILED " in e["outcome"]
-            or "tests fail: ERROR " in e.get("tests", "")
-            or "tests fail: ERROR " in e["outcome"]
-            for e in stops
-        ):
-            raise ValueError(f"{t.path}: no Click pytest evidence for {name}")
-    if t.barrier:
-        holds = data["barrier"]
-        if (
-            len(holds) != 1
-            or holds[0]["agent"] != "B"
-            or holds[0]["held"].get("timeout")
-            or holds[0]["held"]["waited_s"] <= 0
-        ):
-            raise ValueError(f"{t.path}: missing or broken draft barrier")
+    check_barrier(t, data.get("barrier", []))
+    expected = {
+        "git": "PASSED",
+        "storm": "PASSED",
+        "mq": "MERGED",
+        "rtxn": "ADMITTED" if t.suite == "shared" else "PUBLISHED",
+    }.get(t.method, "PUBLISHED")
+    for name in names:
+        last = data["hooks"][name][-1]
+        status = last.get("outcome", "").partition(" ")[0]
+        gave_up = last.get("gave_up") and status in {
+            "REJECTED",
+            "CONFLICT",
+            "STALE",
+            "ABORTED",
+            "PAUSED",
+            "RETRY_LATER",
+        }
+        if status != expected and not gave_up:
+            raise ValueError(f"{t.path}: no terminal stop decision for {name}")
+        if t.suite == "click":
+            report = last.get("tests", "") + last["outcome"]
+            if not any(
+                mark in report
+                for mark in ("tests pass", "tests fail: FAILED ", "tests fail: ERROR ")
+            ):
+                raise ValueError(f"{t.path}: no Click pytest evidence for {name}")
     check_retry(t, data)
 
 

@@ -10,6 +10,7 @@ import json
 import re
 from collections import Counter
 from itertools import product
+from math import isfinite
 from pathlib import Path
 from statistics import median
 from typing import Any
@@ -18,12 +19,17 @@ from bench import paired_live as live
 from bench import realbench_summary as rounds
 from bench import scan_compare as scan
 from bench.common import ROOT
+from pilot import fig1_summary
 from pilot.run import redact
 from scripts.audit_section4 import checked_run, compare_observations, require, rows
 
 BASE = Path(ROOT) / "logs/paired"
 RESULTS = Path(ROOT) / "results"
 Row = dict[str, Any]
+# The measured runner predates the stricter TLC exit-code check.
+TLC_RUNNERS = {
+    "2b57f3f71225bb5082001b9dd35bf23cef28b0ac": "9e395e7a03e531d39477faf2f07fddcc7ef8609b5e49427ec13a2371c7975184"
+}
 
 
 def population(data: list[Row]) -> None:
@@ -99,6 +105,124 @@ def click_evidence(scores: Row) -> bool:
     )
 
 
+def check_timing(trial: live.Trial, row: Row) -> None:
+    starts = {tag: live.session_start(s) for tag, s in row["sessions"].items()}
+    # Session timestamps bound the run from below. Both clocks round to milliseconds.
+    tolerance = 0.002
+    end = min(starts.values()) + row["wall_s"] + tolerance
+    hooks = row["hooks"]
+    require(
+        isfinite(end)
+        and all(
+            starts[name] - tolerance <= event["t0"] <= event["t1"] <= end
+            for name, events in hooks.items()
+            for event in events
+        ),
+        f"wall time does not cover hook events: {trial.path}",
+    )
+    if trial.barrier:
+        hold = row["barrier"][0]
+        require(
+            starts["B"]
+            <= hold["t0"]
+            <= starts["A"]
+            <= hooks["A"][-1]["t1"]
+            <= hold["t1"]
+            <= hooks["B"][-1]["t1"]
+            and hold["held"]["waited_s"] <= hold["t1"] - hold["t0"] + tolerance,
+            f"inconsistent barrier timing: {trial.path}",
+        )
+
+
+def check_paper(row: Row) -> None:
+    files, facts = row["files"], row["facts"]
+    for key, path in (
+        ("abstract", "paper/abstract.tex"),
+        ("eval", "paper/eval.tex"),
+        ("note", "AGENTS.md"),
+    ):
+        require(
+            live.free._classify_claim(files.get(path)) == facts[key], "claim changed"
+        )
+    require(
+        live.current_csv(files.get("results/point_lookup.csv", ""))
+        == facts["producer"],
+        "producer outcome changed",
+    )
+    check_publication(row)
+
+
+def check_output(trial: live.Trial, row: Row) -> None:
+    files = row["files"]
+    if trial.suite in ("sales", "shared"):
+        report = fig1_summary._TOTAL.search(files.get("results.md", ""))
+        require(
+            files.get("data.csv") == fig1_summary.SEED["source/orders.csv"]
+            and report is not None
+            and float(report.group(1).replace(",", "")) == fig1_summary.NEW_TOTAL
+            and fig1_summary.analysis_state(files.get("analysis.md")) == "fresh",
+            f"incorrect Sales output: {trial.path}",
+        )
+        return
+    evaluation = files.get("paper/eval.tex", "")
+    require(
+        live.current_csv(files.get("results/point_lookup.csv", ""))
+        and "AGENTS.md" in files
+        and re.search(r"\b100\b", evaluation) is not None
+        and re.search(r"\b130\b", evaluation) is not None
+        and re.search(r"\b1\.3\s*(?:\\times|x|\b)", evaluation) is not None,
+        f"incorrect evaluation: {trial.path}",
+    )
+    if trial.suite == "checks":
+        require(
+            all(row["facts"][k] == "fresh" for k in ("abstract", "eval", "note"))
+            and bool(files.get("paper/discussion.tex", "").strip())
+            and re.search(r"\b100\b", files["AGENTS.md"]) is not None,
+            f"incorrect cross-file output: {trial.path}",
+        )
+
+
+def checked_result(trial: live.Trial, row: Row) -> str:
+    scores = row["tests"]
+    if trial.suite == "click":
+        require(
+            isinstance(scores, dict) and click_evidence(scores),
+            "incomplete Click acceptance suite",
+        )
+        return (
+            "failure" if any(" tests fail:" in s for s in scores.values()) else "output"
+        )
+    if trial.suite == "checks":
+        # Two visible tests and five cross-file checks, plus any agent-written tests.
+        minimum = {"paper": 7}
+        scores = {"paper": scores}
+    elif trial.suite == "note":
+        minimum = {"note": 3, "rerun": 3, "eval": 4}
+    else:
+        minimum = {"reload": 3, "analysis": 3}
+    require(
+        isinstance(scores, dict) and scores.keys() == minimum.keys(),
+        f"incomplete acceptance suite: {trial.path}",
+    )
+    passed = True
+    for task, count in minimum.items():
+        match = re.fullmatch(
+            r"(\d+)/(\d+) tests (pass|fail: .+)", scores[task], re.DOTALL
+        )
+        if not match:
+            raise ValueError(f"invalid {task} report: {trial.path}")
+        n, total = int(match[1]), int(match[2])
+        ok = match[3] == "pass"
+        require(
+            total >= count and 0 < n <= total and (not ok or n == total),
+            f"incomplete {task} checks: {trial.path}",
+        )
+        passed = passed and ok
+    if passed:
+        check_output(trial, row)
+    return "output" if passed else "failure"
+
+
 def check_live(data: list[Row]) -> None:
     population(data)
     for row in data:
@@ -112,6 +236,7 @@ def check_live(data: list[Row]) -> None:
             f"bad sessions: {trial.path}",
         )
         live.require_trace(trial, row)
+        check_timing(trial, row)
         for s in sessions.values():
             require(
                 s["model"] == trial.model
@@ -120,33 +245,13 @@ def check_live(data: list[Row]) -> None:
                 and s["usage"]["inputTokens"] > 0,
                 f"bad usage: {trial.path}",
             )
-        if trial.suite == "free":
-            files, facts = row["files"], row["facts"]
-            for key, path in (
-                ("abstract", "paper/abstract.tex"),
-                ("eval", "paper/eval.tex"),
-                ("note", "AGENTS.md"),
-            ):
-                require(
-                    live.free._classify_claim(files.get(path)) == facts[key],
-                    "claim changed",
-                )
-            require(
-                live.current_csv(files.get("results/point_lookup.csv", ""))
-                == facts["producer"],
-                "producer outcome changed",
-            )
-            check_publication(row)
-            verdict = live.free_result(facts)
-        else:
-            scores = row["tests"]
-            reports = [scores] if isinstance(scores, str) else list(scores.values())
-            if trial.suite == "click":
-                require(click_evidence(scores), "incomplete Click acceptance suite")
-            passed = reports and all(
-                re.fullmatch(r"([1-9]\d*)/\1 tests pass", text) for text in reports
-            )
-            verdict = "output" if passed else "failure"
+        if trial.suite in ("checks", "free"):
+            check_paper(row)
+        verdict = (
+            live.free_result(row["facts"])
+            if trial.suite == "free"
+            else checked_result(trial, row)
+        )
         require(
             bool(row.get("budget_exhausted")) == live.exhausted(trial, row),
             "incorrect budget outcome",
@@ -382,14 +487,17 @@ def audit_tlc() -> None:
 
     root = BASE / "formal"
     manifest = json.loads((root / "manifest.json").read_bytes())
+    sources = {
+        p: hashlib.sha256((paired.HERE / p).read_bytes()).hexdigest()
+        for p in (*paired.SPECS, "check.py", "paired.py")
+    }
+    sources["paired.py"] = TLC_RUNNERS.get(
+        manifest["git"]["commit"], sources["paired.py"]
+    )
     require(
         manifest["jar"] == paired.check.TLA2TOOLS_SHA256
         and not manifest["git"]["dirty"]
-        and manifest["source"]
-        == {
-            p: hashlib.sha256((paired.HERE / p).read_bytes()).hexdigest()
-            for p in (*paired.SPECS, "check.py", "paired.py")
-        },
+        and manifest["source"] == sources,
         "TLC model, driver or jar differs",
     )
     data = rows(root / "checks.csv")
@@ -403,6 +511,8 @@ def audit_tlc() -> None:
             and row["log"] == log.name
             and [row["group"], row["method"], row["invariant"]]
             == [case.group, case.method, case.invariant]
+            and int(row["agents"]) == case.agents
+            and row["workers"] == case.workers
             and int(row["states"]) == state_count(text)
             and paired.verdict(text, int(row["exit"]), case.invariant)
             == row["verdict"],
