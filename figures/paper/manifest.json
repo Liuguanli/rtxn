@@ -1,0 +1,14 @@
+{
+  "proof_sha256": "83ddd815417f23239bf47bcf25bf00355e97db11c163b1ff0c2391ee07800bdf",
+  "pymupdf": "1.26.5",
+  "sha256": {
+    "figure-1.pdf": "bf304ded4bc05dd197d306a024c8cdeee181b92b1955738167967bd59466cb34",
+    "figure-2.pdf": "900e09136c78c06e4d6cdaa9dbeea1d4ab2a7b37bb1ba7fb6d261214e283b7e1",
+    "figure-3.pdf": "a8b76a980036d0450c21b56c92bb6a67470d8d9d1c990a8aac197f6c301cf1cd",
+    "figure-4.pdf": "01b6f6046806cc0a98454c7c25e17bd815153056602772e17d4e11a08f2e7782",
+    "figure-5.pdf": "bebbc1edc2a24fe5d4ed6e183313ef8ec3a898220fe88d71c741767ce108c41e",
+    "figure-6.pdf": "19954a4e3152a62d7d8116fdda012bd973e163e905c895b676a49a699a31ea76",
+    "figure-7.pdf": "0fea69aa564981047fea5c0ade9f32a5c5ab82030b3b5200fe9b64e5205bebda",
+    "figures-1-7.pdf": "90d2da0172d8ad53a075f26139c5a51bd74a80e80ef5da523b3486d8646117ff"
+  }
+}
