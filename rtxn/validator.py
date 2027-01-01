@@ -23,7 +23,7 @@ import tempfile
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
-from .gitstore import Repo
+from .gitstore import Repo, git
 from .substrate import (
     IGNORED_DIRS,
     STATE_ROOT_ARTIFACTS,
@@ -308,17 +308,17 @@ class Validator:
 
 def _apply(src: str, patch: str) -> bool:
     """Apply the trusted patch to the isolated tree. Only the three-way fallback needs Git metadata."""
-    plain = subprocess.run(
-        ["git", "apply", "--no-index", "--ignore-whitespace", "--ignore-space-change", patch],
-        cwd=src, capture_output=True, text=True, check=False,
-        env=dict(os.environ, GIT_CEILING_DIRECTORIES=os.path.dirname(os.path.realpath(src))),
+    plain = git(
+        ["apply", "--no-index", "--ignore-whitespace", "--ignore-space-change", patch],
+        cwd=src, check=False,
+        extra_env={"GIT_CEILING_DIRECTORIES": os.path.dirname(os.path.realpath(src))},
     )
     if plain.returncode == 0:
         return True
-    subprocess.run(["git", "init", "-q"], cwd=src, check=True, capture_output=True)
-    return subprocess.run(
-        ["git", "apply", "--3way", patch], cwd=src, capture_output=True, text=True, check=False
-    ).returncode == 0
+    initialized = git(["init", "-q"], cwd=src, check=False)
+    if initialized.returncode:
+        raise RuntimeError(f"patch error: {plain.stderr[:240]}; initialization: {initialized.stderr[:240]}")
+    return git(["apply", "--3way", patch], cwd=src, check=False).returncode == 0
 
 
 def _pytest(suite: Suite, src: str) -> ValidationReport:
