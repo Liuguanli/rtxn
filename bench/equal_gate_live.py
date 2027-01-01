@@ -234,7 +234,7 @@ def _barrier_post_entry(
 
 
 def _prepare_mq_cell(
-    work: str, checks_dir: str, marks: str, hold_s: float
+    work: str, checks_dir: str, marks: str | None, hold_s: float
 ) -> Tuple[str, Dict[str, str]]:
     repo_dir = os.path.join(work, "repo")
     git(["init", "-q", "-b", "main", repo_dir])
@@ -277,7 +277,7 @@ def _prepare_mq_cell(
             ]
         )
         hooks_map: Dict[str, Any] = {"agentStop": [_entry(stop_cmd, timeout=300)]}
-        if ag_name == "B":
+        if ag_name == "B" and marks is not None:
             hooks_map["postToolUse"] = [_barrier_post_entry(marks, cwd, hold_s, None)]
         _write(
             os.path.join(cwd, HOOK_FILE),
@@ -345,7 +345,7 @@ def _write_rtxn_hook_file(
 
 
 def _prepare_rtxn_mode_cell(
-    cell: str, work: str, checks_dir: str, marks: str, hold_s: float
+    cell: str, work: str, checks_dir: str, marks: str | None, hold_s: float
 ) -> Tuple[str, Dict[str, str]]:
     env_root = os.path.join(work, "env")
     os.makedirs(env_root, exist_ok=True)

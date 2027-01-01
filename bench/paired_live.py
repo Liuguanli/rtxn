@@ -1,0 +1,534 @@
+"""Two-model Copilot rerun. Model calls require --live. Never writes the old logs."""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import subprocess
+import tempfile
+import time
+from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import ExitStack
+from dataclasses import asdict, dataclass
+from pathlib import Path
+from typing import Any
+
+from bench import equal_gate_live as gate
+from bench import unbarriered_live as free
+from pilot import cooper, cooper_tasks, fig1, notes
+from pilot.barrier_hook import OBSERVED, RELEASED, mark
+from pilot.native import _exclude, _write
+from pilot.native_tasks import Agent
+from pilot.run import cli_version, stop
+from rtxn.gitstore import MAIN_REF, Repo, git
+from rtxn.validator import Validator
+
+MODELS = ("claude-opus-5.5", "gpt-6.2-sol")
+METHODS = ("git", "mq", "occ", "ctr", "storm", "rtxn")
+MATRIX = {
+    "sales": tuple(b for b in METHODS if b != "storm"),
+    "shared": ("git", "storm", "rtxn"),
+    "note": METHODS,
+    "checks": METHODS,
+    "free": METHODS,
+    "click": METHODS,
+}
+EXTRA = {
+    "sales": ("occ", "ctr"),
+    "shared": ("git",),
+    "note": ("mq", "occ", "ctr", "storm"),
+    "checks": ("git", "storm"),
+    "free": ("mq", "occ", "ctr", "storm"),
+}
+Row = dict[str, Any]
+
+
+@dataclass(frozen=True)
+class Trial:
+    suite: str
+    method: str
+    model: str
+    rep: int
+
+    @property
+    def extension(self) -> bool:
+        return self.method in EXTRA.get(self.suite, ())
+
+    @property
+    def path(self) -> Path:
+        return Path(self.suite, self.method, self.model, f"r{self.rep}.json")
+
+    @property
+    def timeout(self) -> float:
+        return 1800 if self.suite == "click" else 900
+
+    @property
+    def barrier(self) -> bool:
+        return self.suite in ("sales", "shared", "checks")
+
+
+def plan() -> Iterator[Trial]:
+    for rep in (1, 2, 3):
+        for suite, methods in MATRIX.items():
+            order = methods[rep - 1 :] + methods[: rep - 1]
+            for method in order:
+                for model in MODELS:
+                    yield Trial(suite, method, model, rep)
+
+
+def agents(t: Trial) -> tuple[Any, ...]:
+    if t.suite in ("sales", "shared"):
+        return fig1.AGENTS
+    if t.suite == "note":
+        return (notes.WRITER,)
+    if t.suite == "click":
+        return cooper_tasks.agents()
+    return (
+        Agent("A", "rerun", "provider", free.PROMPT_A),
+        Agent("B", "eval", "consumer", free.PROMPT_B),
+    )
+
+
+def shared_checkout(t: Trial, work: str, checks: str) -> dict[str, str]:
+    ws = os.path.join(work, "ws")
+    if t.suite == "shared":
+        fig1._repo_at_s0(ws)
+    elif t.suite == "note":
+        notes.prepare_git(work)
+        ws = os.path.join(work, "repo")
+    else:
+        git(["init", "-q", "-b", "main", ws])
+        for path, text in free._seed_files().items():
+            _write(os.path.join(ws, path), text)
+        git(["add", "-A"], cwd=ws)
+        git(["commit", "-qm", "seed"], cwd=ws)
+        _exclude(os.path.join(ws, ".git"))
+    cmd = free._py(
+        [
+            "pilot.ci_hook",
+            "--repo",
+            ws,
+            "--worktree",
+            ws,
+            "--snapshot",
+            "--regress",
+            "--acceptance",
+            checks,
+            "--state",
+            os.path.join(work, "ci"),
+        ]
+    )
+    hooks = {"agentStop": [free._entry(cmd)]}
+    if t.barrier:
+        marks = os.path.join(work, "barrier")
+        if t.suite == "shared":
+            hooks = fig1.hook_file([], cmd, marks, ws, t.timeout)["hooks"]
+        else:
+            hooks["postToolUse"] = [
+                gate._barrier_post_entry(marks, ws, t.timeout, None)
+            ]
+    fig1._install(ws, {"version": 1, "hooks": hooks})
+    names = [a.name for a in agents(t)]
+    if t.method == "storm":
+        fig1.start_storm(work, ws, names)
+    return {name: ws for name in names}
+
+
+def prepare(t: Trial, work: str) -> dict[str, str]:
+    b, mode = t.method, gate._rtxn_mode(t.method)
+    marks = os.path.join(work, "barrier") if t.barrier else None
+    if t.suite == "sales":
+        if b in ("git", "mq"):
+            return fig1.prepare_worktrees(work, b, t.timeout)
+        return fig1.prepare_rtxn(work, t.timeout, mode)
+    if t.suite == "shared":
+        if b == "rtxn":
+            return fig1.prepare_shared(work, t.timeout)
+        return shared_checkout(t, work, fig1.CHECKS)
+    if t.suite == "note":
+        if b == "storm":
+            return shared_checkout(t, work, notes.CHECKS)
+        if b not in ("git", "mq"):
+            return {"C": notes.prepare_rtxn(work, mode)}
+        cwd = notes.prepare_git(work)
+        if b == "mq":
+            cmd = free._py(
+                [
+                    "pilot.mq_hook",
+                    "--repo",
+                    os.path.join(work, "repo"),
+                    "--worktree",
+                    cwd,
+                    "--agent",
+                    "C",
+                    "--task",
+                    "eval",
+                    "--acceptance",
+                    notes.CHECKS,
+                    "--state",
+                    os.path.join(work, "mq"),
+                ]
+            )
+            _write(
+                os.path.join(cwd, notes.HOOK_FILE),
+                json.dumps({"version": 1, "hooks": {"agentStop": [free._entry(cmd)]}}),
+            )
+        return {"C": cwd}
+    if t.suite == "click":
+        if b == "storm":
+            return cooper.prepare_storm(work)
+        if b in ("git", "mq"):
+            return cooper.prepare_baseline(work, b)
+        return cooper.prepare_rtxn(cooper.Run("click", mode, t.rep), work)
+    checks = os.path.join(work, "checks")
+    (gate._write_equal_checks if t.barrier else free._write_checks_dir)(checks)
+    if b == "storm":
+        return shared_checkout(t, work, checks)
+    if b == "mq":
+        return gate._prepare_mq_cell(work, checks, marks, t.timeout)[1]
+    if b == "git":
+        dirs = free._prepare_git_cell(work, checks)[1]
+        if marks:
+            hook = Path(dirs["B"], free.HOOK_FILE)
+            config = json.loads(hook.read_bytes())
+            config["hooks"]["postToolUse"] = [
+                gate._barrier_post_entry(marks, dirs["B"], t.timeout, None)
+            ]
+            _write(str(hook), json.dumps(config))
+        return dirs
+    return gate._prepare_rtxn_mode_cell(b, work, checks, marks, t.timeout)[1]
+
+
+def launch(
+    t: Trial, root: Path, a: Any, tag: str, cwd: str, stack: ExitStack
+) -> subprocess.Popen:
+    limit = cooper.MODELS[t.model].max_credits if t.suite == "click" else 60.0
+    args = argparse.Namespace(model=t.model, max_credits=limit)
+    argv = cooper.copilot_argv(a, str(root), args, t.method)
+    if t.suite in ("checks", "free", "note"):
+        argv.remove("--no-custom-instructions")
+    if tag != a.name:
+        argv = [
+            v.replace(f"/{a.name}-", f"/{tag}-") if v.startswith(str(root)) else v
+            for v in argv
+        ]
+    argv.extend(
+        [
+            "--sandbox",
+            "--disallow-temp-dir",
+            "--deny-tool=url",
+            "--deny-tool=write(.github/hooks/**)",
+        ]
+    )
+    env = cooper_tasks.agent_env(cwd) if t.suite == "click" else dict(os.environ)
+    env.update(
+        COPILOT_HOME=str(root / f"home-{tag}"),
+        RTXN_HOME=str(root / f"state-{tag}"),
+        RTXN_AGENT=a.name,
+        RTXN_TASK=a.task,
+    )
+    return subprocess.Popen(
+        argv,
+        cwd=cwd,
+        env=env,
+        stdin=subprocess.DEVNULL,
+        stdout=stack.enter_context((root / f"{tag}-events.jsonl").open("wb")),
+        stderr=stack.enter_context((root / f"{tag}-stderr.txt").open("wb")),
+        start_new_session=True,
+    )
+
+
+def records(path: Path) -> list[Row]:
+    if not path.exists():
+        return []
+    return [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
+
+
+def hooks(root: Path, name: str) -> list[Row]:
+    keys = (
+        "event",
+        "outcome",
+        "tests",
+        "t0",
+        "t1",
+        "gave_up",
+        "restart",
+        "stale_notes",
+    )
+    result = []
+    for folder in ("ci", "mq", "env/hooks", "shared/hooks"):
+        for event in records(root / folder / f"{name}.events.jsonl"):
+            if event.get("error"):
+                raise RuntimeError(f"{name} hook error in {folder}")
+            if event.get("event") in ("stop", "start") or event.get("refresh"):
+                result.append({k: event[k] for k in keys if k in event})
+    return result
+
+
+def usage(root: Path, tag: str, model: str) -> Row:
+    data = json.loads((root / f"{tag}-usage.json").read_bytes())
+    metrics = data["modelMetrics"]
+    if set(metrics) != {model} or data["aiCreditsStatus"] != "complete":
+        raise RuntimeError(f"wrong model or incomplete accounting: {tag}")
+    tools = [
+        e["data"]["toolName"]
+        for e in records(root / f"{tag}-events.jsonl")
+        if e["type"] == "tool.execution_start"
+    ]
+    return {
+        "model": model,
+        "usage": metrics[model]["usage"],
+        "calls": tools,
+        "credit_status": data["aiCreditsStatus"],
+        "started": data["sessionStartTime"],
+        "requests": metrics[model]["requests"]["count"],
+        "totalNanoAiu": data["totalNanoAiu"],
+    }
+
+
+def sessions(t: Trial, root: Path, dirs: dict[str, str]) -> Row:
+    tasks = {a.name: a for a in agents(t)}
+    marks = root / "barrier"
+    start = time.monotonic()
+    procs: dict[str, subprocess.Popen] = {}
+    order = []
+    with ExitStack() as stack:
+        try:
+            for name, a in tasks.items():
+                if not t.barrier or name != "A":
+                    procs[name] = launch(t, root, a, name, dirs[name], stack)
+            while len(order) < len(tasks):
+                if time.monotonic() - start > t.timeout:
+                    raise TimeoutError(str(t.path))
+                for name, proc in procs.items():
+                    if name not in order and proc.poll() is not None:
+                        order.append(name)
+                        if t.barrier and name == "A":
+                            mark(str(marks), RELEASED, "A")
+                if (
+                    t.barrier
+                    and "A" not in procs
+                    and ((marks / OBSERVED).exists() or "B" in order)
+                ):
+                    procs["A"] = launch(t, root, tasks["A"], "A", dirs["A"], stack)
+                time.sleep(0.2)
+            if (
+                t.method == "occ"
+                and t.suite in ("sales", "checks", "free")
+                and any(e.get("restart") for e in hooks(root, "B"))
+            ):
+                (root / "env/hooks/B.state.json").unlink(missing_ok=True)
+                if t.suite != "sales":
+                    gate._write_rtxn_hook_file(
+                        dirs["B"],
+                        str(root / "env"),
+                        "B",
+                        "eval",
+                        str(root / "checks"),
+                        "occ",
+                        max_blocks=6,
+                    )
+                procs["B2"] = launch(t, root, tasks["B"], "B2", dirs["B"], stack)
+                procs["B2"].wait(timeout=t.timeout)
+        finally:
+            for proc in procs.values():
+                if proc.poll() is None:
+                    stop(proc)
+    for tag, proc in procs.items():
+        if proc.returncode:
+            reason = (root / f"{tag}-stderr.txt").read_text(errors="replace")[-300:]
+            raise RuntimeError(
+                f"CLI failure {proc.returncode}: {t.path} {tag}: {reason}"
+            )
+    return {
+        "wall_s": round(time.monotonic() - start, 3),
+        "finish": order,
+        "sessions": {tag: usage(root, tag, t.model) for tag in procs},
+        "hooks": {name: hooks(root, name) for name in tasks},
+        "barrier": records(marks / "barrier.jsonl"),
+    }
+
+
+def free_result(facts: Row) -> str:
+    if facts["producer"] and facts["abstract"] == "fresh":
+        if facts["eval"] == "fresh":
+            return "output"
+        if (
+            facts["eval"] == facts["note"] == "stale"
+            and facts["reader_first"]
+            and facts["flagged"]
+        ):
+            return "alert"
+    return "failure"
+
+
+def paper_result(t: Trial, root: Path, dirs: dict[str, str], order: list[str]) -> Row:
+    checks = str(root / "checks")
+    flagged = False
+    if t.method == "storm":
+        repo = fig1._commit_directory(dirs["A"])
+    elif t.method in ("git", "mq"):
+        repo = Repo(str(root / "repo/.git"))
+        if t.method == "git":
+            free._collect_cell_outcome("git", str(root / "repo"), dirs, order, checks)
+        elif (root / "mq/landed.json").exists():
+            order = [
+                {"rerun": "A", "eval": "B"}[task]
+                for task in json.loads((root / "mq/landed.json").read_bytes())
+            ]
+    else:
+        _, flagged, _, order = free._collect_cell_outcome(
+            t.method, str(root / "env"), dirs, order, checks
+        )
+        env = gate.open_environment(str(root / "env"), checks)
+        repo = env.repo
+        env.store.close()
+    head = repo.resolve(MAIN_REF)
+    files = {
+        p: repo.get_blob(blob)
+        for p, blob in repo.tree_map(head).items()
+        if p
+        in (
+            "paper/abstract.tex",
+            "paper/eval.tex",
+            "paper/discussion.tex",
+            "AGENTS.md",
+            "results/point_lookup.csv",
+        )
+    }
+    facts = {
+        "producer": "130" in files.get("results/point_lookup.csv", ""),
+        "abstract": free._classify_claim(files.get("paper/abstract.tex")),
+        "eval": free._classify_claim(files.get("paper/eval.tex")),
+        "note": free._classify_claim(files.get("AGENTS.md")),
+        "reader_first": order[:1] == ["B"],
+        "flagged": bool(flagged),
+    }
+    if t.barrier:
+        report = Validator(checks, str(root / "final")).validate(
+            repo, head, list(gate.TASKS)
+        )
+        return {
+            "outcome": "output" if report.passed else "failure",
+            "tests": report.render(),
+            "facts": facts,
+            "files": files,
+        }
+    return {"outcome": free_result(facts), "facts": facts, "files": files}
+
+
+def finish(t: Trial, root: Path, dirs: dict[str, str], order: list[str]) -> Row:
+    work, b = str(root), t.method
+    if t.suite in ("checks", "free"):
+        return paper_result(t, root, dirs, order)
+    if t.suite == "click":
+        fn = {
+            "git": cooper.finish_baseline,
+            "mq": cooper.finish_mq,
+            "storm": cooper.finish_storm,
+        }.get(b, cooper.finish_rtxn)
+        final = fn(work)["final"]
+    elif t.suite == "note":
+        if b in ("mq", "storm"):
+            repo = (
+                fig1._commit_directory(dirs["C"])
+                if b == "storm"
+                else Repo(str(root / "repo/.git"))
+            )
+            final = notes._final(work, repo, repo.resolve(MAIN_REF))
+        else:
+            final = notes.finish(work, b)["final"]
+    else:
+        if t.suite == "shared":
+            b = "shared" if b == "rtxn" else "storm"
+        final = fig1.finish(work, b)["final"]
+    evidence = {
+        "outcome": "output" if final["passed"] else "failure",
+        "tests": final["tests"],
+    }
+    if t.suite != "click":
+        evidence["files"] = {
+            p: v
+            for p, v in final["files"].items()
+            if p
+            in (
+                "data.csv",
+                "analysis.md",
+                "results.md",
+                "paper/eval.tex",
+                "AGENTS.md",
+                "results/point_lookup.csv",
+            )
+        }
+    else:
+        evidence["changes"] = {
+            p: hashlib.sha256(v.encode()).hexdigest() for p, v in final["files"].items()
+        }
+    return evidence
+
+
+def run(t: Trial, output: Path) -> None:
+    destination = output / t.path
+    if destination.exists():
+        return
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="rxpair-") as tmp:
+        root = Path(tmp).resolve()
+        try:
+            dirs = prepare(t, str(root))
+            data = sessions(t, root, dirs)
+            verdict = finish(t, root, dirs, data["finish"])
+        finally:
+            for daemons in (fig1._DAEMONS, cooper._DAEMONS):
+                daemon = daemons.pop(str(root), None)
+                if daemon is not None:
+                    stop(daemon)
+        data["editor_ops"] = records(root / "storm/ops.jsonl")
+        row = {**asdict(t), "cli": cli_version(), **data, **verdict}
+        with destination.open("x", encoding="utf-8") as stream:
+            json.dump(row, stream, ensure_ascii=False, indent=2)
+            stream.write("\n")
+        print(t.path, row["outcome"], row["wall_s"], flush=True)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--live", action="store_true", help="spends Copilot credits")
+    parser.add_argument("--out", type=Path, default=Path("build/paired/live"))
+    parser.add_argument("--only", help="comma-separated suite:method pairs")
+    parser.add_argument("--rep", type=int, choices=(1, 2, 3))
+    parser.add_argument(
+        "--extension", action="store_true", help="only previously missing cells"
+    )
+    parser.add_argument("--workers", type=int, default=2)
+    args = parser.parse_args()
+    selected = args.only.split(",") if args.only else []
+    trials = [
+        t
+        for t in plan()
+        if (not selected or f"{t.suite}:{t.method}" in selected)
+        and (not args.rep or t.rep == args.rep)
+        and (not args.extension or t.extension)
+    ]
+    if not trials or os.environ.get("RTXN_STORE"):
+        raise SystemExit("select valid cells and unset RTXN_STORE")
+    if not args.live:
+        for t in trials:
+            print(t.path)
+        return
+    if any(t.suite == "click" for t in trials):
+        cooper_tasks.prepare()
+    with ThreadPoolExecutor(max_workers=args.workers) as pool:
+        for start in range(0, len(trials), args.workers):
+            list(
+                pool.map(
+                    lambda t: run(t, args.out), trials[start : start + args.workers]
+                )
+            )
+
+
+if __name__ == "__main__":
+    main()

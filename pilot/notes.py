@@ -201,14 +201,14 @@ def prepare_git(work: str) -> str:
     return cwd
 
 
-def prepare_rtxn(work: str) -> str:
+def prepare_rtxn(work: str, mode: str = REACTIVE) -> str:
     """rtxn environment evolved S0 -> S1 -> S2 + GC, then C's worktree with note hooks."""
     root = os.path.join(work, "env")
     os.makedirs(root)
     env = bootstrap(root, SEED, CHECKS)
     try:
         _exclude(os.path.join(env.staging, ".git"))
-        coord = Coordinator(env, REACTIVE)
+        coord = Coordinator(env, mode)
 
         b = Session(env, coord, "B")
         b.begin("note")
@@ -237,7 +237,7 @@ def prepare_rtxn(work: str) -> str:
 
         def cmd(event: str) -> List[str]:
             return _py(["rtxn.hooks", event, "--root", root, "--agent", WRITER.name,
-                        "--task", WRITER.task, "--acceptance", CHECKS, "--mode", REACTIVE,
+                        "--task", WRITER.task, "--acceptance", CHECKS, "--mode", mode,
                         "--product", "copilot"])
 
         hooks_cfg = {

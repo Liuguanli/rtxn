@@ -155,12 +155,18 @@ def prepare_worktrees(work: str, cell: str, hold: float) -> Dict[str, str]:
 
 def prepare_storm(work: str, hold: float) -> Dict[str, str]:
     """One directory at S0, STORM's Manager on it, CI, and each agent's MCP configuration."""
-    ws, logs = os.path.join(work, "ws"), os.path.join(work, "storm")
-    os.makedirs(logs)
+    ws = os.path.join(work, "ws")
     _repo_at_s0(ws)
     stop_cmd = _py(["pilot.ci_hook", "--repo", ws, "--worktree", ws, "--snapshot", "--regress",
                     "--acceptance", CHECKS, "--state", os.path.join(work, "ci")])
     _install(ws, hook_file([], stop_cmd, os.path.join(work, "barrier"), ws, hold))
+    start_storm(work, ws, [agent.name for agent in AGENTS])
+    return {agent.name: ws for agent in AGENTS}
+
+
+def start_storm(work: str, ws: str, agents: list[str]) -> None:
+    logs = os.path.join(work, "storm")
+    os.makedirs(logs)
     sock = os.path.join(logs, "s.sock")
     with open(os.path.join(logs, "serve.log"), "wb") as out:
         daemon = subprocess.Popen(
@@ -173,16 +179,15 @@ def prepare_storm(work: str, hold: float) -> Dict[str, str]:
         if daemon.poll() is not None or time.time() > deadline:
             raise RuntimeError(f"STORM's Manager did not start; see {logs}/serve.log")
         time.sleep(0.2)
-    for agent in AGENTS:
-        _write(os.path.join(work, f"{agent.name}-mcp.json"), json.dumps({"mcpServers": {"storm": {
+    for name in agents:
+        _write(os.path.join(work, f"{name}-mcp.json"), json.dumps({"mcpServers": {"storm": {
             "type": "local", "command": sys.executable,
-            "args": ["-B", "-m", "pilot.storm_live", "mcp", "--agent", cooper.storm_id(agent.name),
+            "args": ["-B", "-m", "pilot.storm_live", "mcp", "--agent", cooper.storm_id(name),
                      "--socket", sock, "--workspace", ws],
             "env": {"PYTHONPATH": ROOT}, "tools": ["*"], "timeout": 600000}}}, indent=1))
-    return {agent.name: ws for agent in AGENTS}
 
 
-def prepare_rtxn(work: str, hold: float) -> Dict[str, str]:
+def prepare_rtxn(work: str, hold: float, mode: str = REACTIVE) -> dict[str, str]:
     """An rtxn environment at S0 (checks: visible tests only) and one worktree per agent."""
     root, marks = os.path.join(work, "env"), os.path.join(work, "barrier")
     os.makedirs(root)
@@ -191,13 +196,14 @@ def prepare_rtxn(work: str, hold: float) -> Dict[str, str]:
     try:
         _exclude(os.path.join(env.staging, ".git"))
         for agent in AGENTS:
-            session = Session(env, Coordinator(env, REACTIVE), agent.name)
+            session = Session(env, Coordinator(env, mode), agent.name)
             session.begin(agent.task)
 
             def command(event: str, agent: Agent = agent) -> List[str]:
+                limit = ["--max-blocks", "0"] if mode == "occ" and agent.name == "B" else []
                 return _py(["rtxn.hooks", event, "--root", root, "--agent", agent.name,
-                            "--task", agent.task, "--acceptance", CHECKS, "--mode", REACTIVE,
-                            "--product", "copilot"])
+                            "--task", agent.task, "--acceptance", CHECKS, "--mode", mode,
+                            "--product", "copilot", *limit])
             _install(session.workspace,
                      hook_file(command("post"), command("stop"), marks, session.workspace, hold))
             cwds[agent.name] = session.workspace
