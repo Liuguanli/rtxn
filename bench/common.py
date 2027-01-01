@@ -17,6 +17,14 @@ RESULTS = os.path.join(ROOT, "results")
 T = TypeVar("T")
 
 
+class StoreError(Exception):
+    """A store call failed; the agent logs it and starts a new transaction."""
+
+
+class Busy(StoreError):
+    """The store's lock was not granted within the busy timeout."""
+
+
 def timed(fn: Callable[[], T]) -> Tuple[T, float]:
     """Run ``fn`` once; return its result and the elapsed wall time in seconds."""
     start = time.perf_counter()

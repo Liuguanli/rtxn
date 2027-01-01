@@ -17,6 +17,8 @@ writes ``results/store_ablation.csv`` (one row per backend, agents N and
 prefilled history H), ``results/store_ablation_crash.csv`` (one row per
 backend) and ``results/store_ablation_crash_trials.csv`` (one row per trial).
 ``--pg URL`` adds the ``pg`` backend (psycopg 3 is imported lazily).
+Use ``--quick --backends neo4j`` for the optional graph adapter and
+``python -m bench.store_review`` for its separate repeated measurements.
 
 Protocol (identical for every backend).  State: per-path current version
 and last-writer seq; transactions (agent, ACTIVE/DONE/ABORTED, snapshot =
@@ -44,6 +46,8 @@ Backends:
 * ``pg``: the same schema on PostgreSQL; every call is one transaction that
   first takes a transaction-scoped advisory lock, as ``rtxn.pgstore``
   (lock_timeout 5 s).
+* ``neo4j`` (opt-in only): native version, read, publication and notification
+  edges; a write lock on a per-run head serializes each call.
 * ``json-nolock``: one JSON file holding the whole state; every call is a
   read-modify-write with no lock (a naive script); a read that fails to
   parse is retried 20 times, 1 ms apart (``torn_reads``).
@@ -137,14 +141,15 @@ if os.name == "nt":
 else:
     import fcntl
 
-from bench.common import machine, scratch, write_csv
+from bench.common import Busy, StoreError, machine, scratch, write_csv
 
-SQLITE, PG = "sqlite", "pg"
+SQLITE, PG, NEO4J = "sqlite", "pg", "neo4j"
 NOLOCK, LOCKFILE, FLOCK, ATOMIC = "json-nolock", "json-lockfile", "json-flock", "json-atomic"
 PER_AGENT = "per-agent"
 JSON_BACKENDS = (NOLOCK, LOCKFILE, FLOCK, ATOMIC)
 FILE_BACKENDS = JSON_BACKENDS + (PER_AGENT,)
 BACKENDS = (SQLITE, PG) + FILE_BACKENDS
+OPTIONAL = (NEO4J,)
 POINTS = ("checked", "bumped", "half", "final")
 
 AGENTS = (1, 4, 16, 64)
@@ -161,19 +166,12 @@ START_DELAY_S = 0.2
 READY_S = 300.0
 GRACE_S = 30.0
 INF = float("inf")
+KILL_CODE = -signal.SIGKILL if hasattr(signal, "SIGKILL") else 9
 
 Doc = Dict[str, Any]
 Hook = Callable[[str], None]
 Commit = Optional[Tuple[int, List[List[int]]]]
 Logs = Dict[str, List[Dict[str, Any]]]
-
-
-class StoreError(Exception):
-    """A store call failed; the agent logs it and starts a new transaction."""
-
-
-class Busy(StoreError):
-    """The store's lock was not granted within the busy timeout."""
 
 
 class Corrupt(StoreError):
@@ -817,6 +815,9 @@ def open_client(backend: str, location: str, agent: str, hook: Hook, workload: W
         return SqliteClient(location, agent, hook)
     if backend == PG:
         return PgClient(location, agent, hook)
+    if backend == NEO4J:
+        from bench.neo4j_store import GraphClient
+        return GraphClient(location, agent, hook)
     if backend == PER_AGENT:
         return AgentClient(location, agent, hook, workload.paths)
     return JsonClient(backend, location, agent, hook)
@@ -827,6 +828,9 @@ def create_store(backend: str, location: str, doc: Doc, pg_url: str) -> str:
         return create_sqlite(location, doc)
     if backend == PG:
         return create_pg(pg_url, doc)
+    if backend == NEO4J:
+        from bench.neo4j_store import create_graph
+        return create_graph(doc["seq"], doc_rows(doc))
     if backend == PER_AGENT:
         return create_agent_files(location, doc)
     os.makedirs(location, exist_ok=True)
@@ -846,6 +850,9 @@ def load_store(backend: str, location: str, paths: int) -> Optional[Doc]:
                 conn.close()
         if backend == PG:
             return load_pg(location)
+        if backend == NEO4J:
+            from bench.neo4j_store import load_graph
+            return load_graph(location, paths)
         if backend == PER_AGENT:
             return load_agents(location, paths)
         return load_json(location)
@@ -863,6 +870,8 @@ def load_pg(url: str) -> Optional[Doc]:
 
 
 def store_kb(backend: str, location: str) -> float:
+    if backend == NEO4J:
+        return float("nan")  # The database files are shared by all run namespaces.
     if backend == PG:
         with _psycopg().connect(location, autocommit=True) as conn:
             size = conn.execute("SELECT COALESCE(SUM(pg_total_relation_size(c.oid)), 0) FROM pg_class c "
@@ -880,6 +889,9 @@ def drop_store(backend: str, location: str) -> None:
     if backend == PG:
         from rtxn.pgstore import drop_schema
         drop_schema(location)
+    elif backend == NEO4J:
+        from bench.neo4j_store import drop_graph
+        drop_graph(location)
     else:
         shutil.rmtree(location, ignore_errors=True)
 
@@ -890,6 +902,9 @@ def engine(backend: str, location: str) -> str:
     if backend == PG:
         from rtxn.pgstore import server_version
         return server_version(location)
+    if backend == NEO4J:
+        from bench.neo4j_store import server_version
+        return server_version()
     return "files"
 
 
@@ -945,7 +960,11 @@ def agent_main(spec: AgentSpec, start: Any, go: Any, out: Any) -> None:
         time.sleep(max(0.0, start.value - time.time()))
         client.deadline = start.value + spec.seconds
         crash.at = start.value + spec.crash_after
-        run_txns(client, spec, log, crash)
+        try:
+            run_txns(client, spec, log, crash)
+        finally:
+            if spec.backend == NEO4J:
+                client.close()
         out.put(("done", spec.agent, str(client.torn)))
     except BaseException:
         out.put(("error", spec.agent, traceback.format_exc()))
@@ -1003,6 +1022,8 @@ class Run:
     killed: int = 0
     hung: int = 0
     torn: int = 0
+    exits: Dict[str, Optional[int]] = field(default_factory=dict)
+    kill_code: int = KILL_CODE
 
 
 def run_agents(specs: Sequence[AgentSpec], seconds: float) -> Run:
@@ -1021,8 +1042,8 @@ def run_agents(specs: Sequence[AgentSpec], seconds: float) -> Run:
         run.torn = _drain(out, procs, run.start + seconds + GRACE_S)
     finally:
         run.hung = _stop(procs)
-    kill_code = -signal.SIGKILL if hasattr(signal, "SIGKILL") else 9
-    run.killed = sum(1 for proc in procs if proc.exitcode == kill_code)
+    run.exits = {spec.agent: proc.exitcode for spec, proc in zip(specs, procs)}
+    run.killed = sum(code == run.kill_code for code in run.exits.values())
     return run
 
 
@@ -1322,7 +1343,7 @@ class Plan:
     stuck_seconds: float
     workload: Workload
     seed: str
-    pg: str = ""
+    pg: str = field(default="", repr=False)
 
 
 def run_once(plan: Plan, backend: str, root: str, doc: Doc, agents: int, seconds: float,
@@ -1380,18 +1401,42 @@ def concurrency(plan: Plan, root: str) -> List[Dict[str, Any]]:
     return rows
 
 
+@dataclass(frozen=True)
+class Probe:
+    start_ns: int = 0
+    ack_ns: int = 0
+    seq: int = 0
+    error: str = ""
+
+    def outcome(self, stuck_s: float) -> str:
+        if self.error:
+            return "probe_failed"
+        if self.seq > 0 and 0 < self.start_ns <= self.ack_ns <= self.start_ns + int(stuck_s * 1e9):
+            return "recovered"
+        return "stuck"
+
+
 def probe_main(backend: str, location: str, workload: Workload, stuck_s: float, out: Any) -> None:
     try:
         out.put(("state", load_store(backend, location, workload.paths)))
         out.put(("outcome", probe_commit(backend, location, workload, stuck_s)))
-    except BaseException:
-        out.put(("outcome", "probe_failed: " + traceback.format_exc()[-300:]))
+    except BaseException as error:
+        out.put(("outcome", Probe(error=type(error).__name__)))
 
 
-def probe_commit(backend: str, location: str, workload: Workload, stuck_s: float) -> str:
-    """'recovered' if a fresh client gets an ACK within stuck_s, else 'stuck' or 'probe_failed'."""
-    rng = random.Random("probe")
+def probe_commit(backend: str, location: str, workload: Workload, stuck_s: float) -> Probe:
+    """Time the first new transaction through receipt of its ACK, after connection."""
     client = open_client(backend, location, "probe", no_hook, workload)
+    try:
+        return _probe_client(client, workload, stuck_s)
+    finally:
+        if backend == NEO4J:
+            client.close()
+
+
+def _probe_client(client: Any, workload: Workload, stuck_s: float) -> Probe:
+    rng = random.Random("probe")
+    start = time.monotonic_ns()
     client.deadline = time.time() + stuck_s
     k = 0
     while time.time() < client.deadline:
@@ -1400,23 +1445,24 @@ def probe_commit(backend: str, location: str, workload: Workload, stuck_s: float
             client.begin(txn)
             for path in workload.draw(rng, workload.reads):
                 client.read(txn, path)
-            if client.commit(txn, workload.draw(rng, workload.writes)) is not None:
-                return "recovered"
+            ack = client.commit(txn, workload.draw(rng, workload.writes))
+            if ack is not None:
+                return Probe(start, time.monotonic_ns(), ack[0])
         except (Stopped, Busy):
-            return "stuck"
+            return Probe(start)
         except StoreError as error:
-            return f"probe_failed: {error}"[:200]
-    return "stuck"
+            return Probe(start, error=type(error).__name__)
+    return Probe(start)
 
 
-def probe(backend: str, location: str, workload: Workload, stuck_s: float) -> Tuple[Optional[Doc], str]:
+def probe(backend: str, location: str, workload: Workload, stuck_s: float) -> Tuple[Optional[Doc], Probe]:
     """Load the store and try to commit, in a fresh process with a watchdog."""
     ctx = mp.get_context("spawn")
     out = ctx.Queue()
     proc = ctx.Process(target=probe_main, args=(backend, location, workload, stuck_s, out), daemon=True)
     proc.start()
     state: Optional[Doc] = None
-    outcome = "stuck"
+    outcome = Probe()
     limit = time.time() + stuck_s + GRACE_S
     try:
         while time.time() < limit:
@@ -1427,7 +1473,7 @@ def probe(backend: str, location: str, workload: Workload, stuck_s: float) -> Tu
                 outcome = value
                 break
     except queue.Empty:
-        outcome = "stuck"
+        outcome = Probe()
     proc.join(timeout=2.0)
     if proc.is_alive():
         proc.terminate()
@@ -1453,9 +1499,16 @@ def crash_trial(plan: Plan, backend: str, root: str, trial: int,
         state, outcome = probe(backend, location, plan.workload, plan.stuck_seconds)
     finally:
         drop_store(backend, location)
-    victim = logs.get(f"a{crash[0]}", [])
-    hit = run.killed > 0 and any(rec["e"] == "crash" for rec in victim)
-    row = {"backend": backend, "trial": trial, "point": crash[1], "victim": f"a{crash[0]}",
+    return crash_result(backend, trial, crash, run, logs, state, outcome.outcome(plan.stuck_seconds))
+
+
+def crash_result(backend: str, trial: int, crash: Tuple[int, str, float], run: Run,
+                 logs: Logs, state: Optional[Doc], outcome: str) -> Dict[str, Any]:
+    victim = f"a{crash[0]}"
+    hit = run.exits.get(victim) == run.kill_code and any(
+        rec["e"] == "crash" and rec["point"] == crash[1] and rec["t"] >= int((run.start + crash[2]) * 1e9)
+        for rec in logs.get(victim, []))
+    row = {"backend": backend, "trial": trial, "point": crash[1], "victim": victim,
            "crash_after_s": crash[2], "hit": int(hit), "outcome": outcome.split(":")[0],
            "hung": run.hung}
     row.update(verify(logs, state))
@@ -1488,11 +1541,7 @@ def crashes(plan: Plan, root: str) -> Tuple[List[Dict[str, Any]], List[Dict[str,
     for backend in plan.backends:
         trials = [crash_trial(plan, backend, root, i, crash) for i, crash in enumerate(schedule)]
         rows.extend(trials)
-        version = f"SQLite {sqlite3.sqlite_version}" if backend == SQLITE else ""
-        if backend == PG:
-            from rtxn.pgstore import server_version
-            version = server_version(plan.pg)
-        summary.append(crash_summary(backend, trials, version or "files"))
+        summary.append(crash_summary(backend, trials, engine(backend, plan.pg)))
         print(f"  crash {backend:>13} " + " ".join(f"{k}={summary[-1][k]}" for k in
               ("corrupt", "partial", "lost_acked", "stuck", "recovered", "probe_failed")),
               file=sys.stderr, flush=True)
@@ -1548,7 +1597,7 @@ def make_plan(args: argparse.Namespace) -> Plan:
     quick = args.quick
     backends = tuple(args.backends.split(",")) if args.backends else (
         ((SQLITE, PG) if args.pg else (SQLITE,)) + FILE_BACKENDS)
-    unknown = [b for b in backends if b not in BACKENDS]
+    unknown = [b for b in backends if b not in BACKENDS + OPTIONAL]
     if unknown or (PG in backends and not args.pg):
         raise SystemExit(f"unknown backends {unknown} (pg needs --pg URL)" if unknown else "pg needs --pg URL")
     workload = Workload(args.paths, args.reads, args.writes, args.think_ms, args.hot, args.hot_share)
@@ -1568,7 +1617,7 @@ def parse(argv: Optional[Sequence[str]]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--quick", action="store_true", help="smoke run (< 60 s); writes no files")
     parser.add_argument("--pg", default="", help="PostgreSQL URL; adds the pg backend")
-    parser.add_argument("--backends", default="", help=f"comma-separated subset of {','.join(BACKENDS)}")
+    parser.add_argument("--backends", default="", help=f"comma-separated subset of {','.join(BACKENDS)}; neo4j with --quick")
     parser.add_argument("--agents", default="", help="comma-separated agent counts (default 1,4,16,64)")
     parser.add_argument("--history", default="", help="comma-separated prefilled txns (default 0,10000)")
     parser.add_argument("--seconds", type=float, default=None, help=f"per configuration (default {SECONDS})")
@@ -1591,6 +1640,8 @@ def parse(argv: Optional[Sequence[str]]) -> argparse.Namespace:
 def main(argv: Optional[Sequence[str]] = None) -> int:
     args = parse(argv)
     plan = make_plan(args)
+    if NEO4J in plan.backends and not args.quick:
+        raise SystemExit("use --quick or python -m bench.store_review for separate Neo4j output")
     info = machine()
     began = time.time()
     _la = os.getloadavg() if hasattr(os, "getloadavg") else "n/a"
