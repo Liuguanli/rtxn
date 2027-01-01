@@ -1,0 +1,17 @@
+excluded,suite,method,model,rep,raw_outcome,hook_decisions,editor_operations,sessions,credits
+no-hooks,checks,storm,claude-opus-5.5,1,failure,0,0,2,19.31904
+no-hooks,checks,storm,gpt-6.2-sol,1,failure,0,0,2,7.73519
+no-hooks,note,mq,claude-opus-5.5,1,failure,0,0,1,6.62972
+no-hooks,note,mq,gpt-6.2-sol,1,failure,0,0,1,2.34418
+no-hooks,sales,occ,claude-opus-5.5,1,failure,0,0,2,12.81954
+no-hooks,sales,occ,gpt-6.2-sol,1,failure,0,0,2,4.82837
+no-editor,checks,storm,claude-opus-5.5,1,output,2,0,2,25.99436
+no-editor,checks,storm,claude-opus-5.5,2,output,3,0,2,27.07548
+no-editor,checks,storm,gpt-6.2-sol,1,output,2,0,2,9.26083
+no-editor,checks,storm,gpt-6.2-sol,2,output,2,0,2,9.32044
+no-editor,free,storm,claude-opus-5.5,1,output,2,0,2,24.70854
+no-editor,free,storm,gpt-6.2-sol,1,output,2,0,2,10.24292
+no-editor,note,storm,claude-opus-5.5,1,output,1,0,1,9.08328
+no-editor,note,storm,claude-opus-5.5,2,output,1,0,1,7.72118
+no-editor,note,storm,gpt-6.2-sol,1,output,1,0,1,2.46346
+no-editor,note,storm,gpt-6.2-sol,2,output,1,0,1,2.29003

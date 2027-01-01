@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import argparse
+import csv
 import hashlib
+import io
 import json
 import os
 import subprocess
@@ -13,6 +15,7 @@ from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack
 from dataclasses import asdict, dataclass
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -230,6 +233,9 @@ def launch(
     t: Trial, root: Path, a: Any, tag: str, cwd: str, stack: ExitStack
 ) -> subprocess.Popen:
     limit = cooper.MODELS[t.model].max_credits if t.suite == "click" else 60.0
+    if tag == "B2":
+        spent = json.loads((root / "B-usage.json").read_bytes())["totalNanoAiu"]
+        limit = int((limit * 1e9 - spent) / 1e9)
     args = argparse.Namespace(model=t.model, max_credits=limit)
     argv = cooper.copilot_argv(a, str(root), args, t.method)
     if t.suite in ("checks", "free", "note"):
@@ -340,6 +346,48 @@ def usage(root: Path, tag: str, model: str) -> Row:
     }
 
 
+def exhausted(t: Trial, data: Row) -> bool:
+    if t.method != "occ" or t.suite not in ("sales", "checks", "free"):
+        return False
+    if not any(e.get("restart") for e in data["hooks"]["B"]):
+        return False
+    charges = data["sessions"]
+    if "B2" not in charges:
+        return charges["B"]["totalNanoAiu"] > 30e9
+    return (
+        data["wall_s"] > t.timeout
+        or sum(charges[a]["totalNanoAiu"] for a in ("B", "B2")) > 60e9
+    )
+
+
+def check_retry(t: Trial, data: Row) -> None:
+    sessions = data["sessions"]
+    stops = [e for e in data["hooks"].get("B", []) if e["event"] == "stop"]
+    retry = (
+        t.method == "occ"
+        and t.suite in ("sales", "checks", "free")
+        and any(e.get("restart") for e in stops)
+    )
+    if retry and "B2" not in sessions and exhausted(t, data):
+        return
+    if retry != ("B2" in sessions):
+        raise ValueError(f"{t.path}: missing or unexpected retry")
+    if not retry:
+        return
+    started = datetime.fromisoformat(
+        sessions["B2"]["started"].replace("Z", "+00:00")
+    ).timestamp()
+    if not (
+        any(e.get("restart") and e["t1"] <= started for e in stops)
+        and any(
+            (e.get("outcome", "").startswith("PUBLISHED") or e.get("gave_up"))
+            and e["t1"] >= started
+            for e in stops
+        )
+    ):
+        raise ValueError(f"{t.path}: no separate retry decision")
+
+
 def require_trace(t: Trial, data: Row) -> None:
     if t.method == "storm" and any(
         s.get("storm") != "connected" for s in data["sessions"].values()
@@ -356,6 +404,8 @@ def require_trace(t: Trial, data: Row) -> None:
             or "tests pass" in e["outcome"]
             or "tests fail: FAILED " in e.get("tests", "")
             or "tests fail: FAILED " in e["outcome"]
+            or "tests fail: ERROR " in e.get("tests", "")
+            or "tests fail: ERROR " in e["outcome"]
             for e in stops
         ):
             raise ValueError(f"{t.path}: no Click pytest evidence for {name}")
@@ -368,6 +418,7 @@ def require_trace(t: Trial, data: Row) -> None:
             or holds[0]["held"]["waited_s"] <= 0
         ):
             raise ValueError(f"{t.path}: missing or broken draft barrier")
+    check_retry(t, data)
 
 
 def sessions(t: Trial, root: Path, dirs: dict[str, str]) -> Row:
@@ -400,6 +451,8 @@ def sessions(t: Trial, root: Path, dirs: dict[str, str]) -> Row:
                 t.method == "occ"
                 and t.suite in ("sales", "checks", "free")
                 and any(e.get("restart") for e in hooks(root, "B"))
+                and json.loads((root / "B-usage.json").read_bytes())["totalNanoAiu"]
+                <= 30e9
             ):
                 (root / "env/hooks/B.state.json").unlink(missing_ok=True)
                 if t.suite != "sales":
@@ -413,7 +466,7 @@ def sessions(t: Trial, root: Path, dirs: dict[str, str]) -> Row:
                         max_blocks=6,
                     )
                 procs["B2"] = launch(t, root, tasks["B"], "B2", dirs["B"], stack)
-                procs["B2"].wait(timeout=t.timeout)
+                procs["B2"].wait(timeout=max(0, t.timeout - (time.monotonic() - start)))
         finally:
             for proc in procs.values():
                 if proc.poll() is None:
@@ -431,6 +484,15 @@ def sessions(t: Trial, root: Path, dirs: dict[str, str]) -> Row:
         "hooks": {name: hooks(root, name) for name in tasks},
         "barrier": records(marks / "barrier.jsonl"),
     }
+
+
+def current_csv(text: str) -> bool:
+    table = list(csv.reader(io.StringIO(text)))
+    return (
+        len(table) == 3
+        and table[0] == ["index", "us_per_query"]
+        and sorted(table[1:]) == [["btree", "130"], ["ours", "100"]]
+    )
 
 
 def free_result(facts: Row) -> str:
@@ -455,14 +517,15 @@ def paper_result(t: Trial, root: Path, dirs: dict[str, str], order: list[str]) -
         repo = Repo(str(root / "repo/.git"))
         if t.method == "git":
             free._collect_cell_outcome("git", str(root / "repo"), dirs, order, checks)
-        elif (root / "mq/landed.json").exists():
+        else:
+            landed = root / "mq/landed.json"
             order = [
                 {"rerun": "A", "eval": "B"}[task]
-                for task in json.loads((root / "mq/landed.json").read_bytes())
+                for task in (json.loads(landed.read_bytes()) if landed.exists() else [])
             ]
     else:
         _, flagged, _, order = free._collect_cell_outcome(
-            t.method, str(root / "env"), dirs, order, checks
+            t.method, str(root / "env"), dirs, [], checks
         )
         env = gate.open_environment(str(root / "env"), checks)
         repo = env.repo
@@ -481,7 +544,7 @@ def paper_result(t: Trial, root: Path, dirs: dict[str, str], order: list[str]) -
         )
     }
     facts = {
-        "producer": "130" in files.get("results/point_lookup.csv", ""),
+        "producer": current_csv(files.get("results/point_lookup.csv", "")),
         "abstract": free._classify_claim(files.get("paper/abstract.tex")),
         "eval": free._classify_claim(files.get("paper/eval.tex")),
         "note": free._classify_claim(files.get("AGENTS.md")),
@@ -570,6 +633,8 @@ def run(t: Trial, output: Path) -> None:
             data = sessions(t, root, dirs)
             require_trace(t, data)
             verdict = finish(t, root, dirs, data["finish"])
+            if exhausted(t, data):
+                verdict.update(outcome="failure", budget_exhausted=True)
         finally:
             for daemons in (fig1._DAEMONS, cooper._DAEMONS):
                 daemon = daemons.pop(str(root), None)

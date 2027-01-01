@@ -1,0 +1,13 @@
+suite,baseline,model,writer_tokens_saved_pct,session_wall_s_saved_pct
+checks,mq,claude-opus-5.5,9.1,-0.9
+checks,mq,gpt-6.2-sol,28.0,6.4
+checks,mq,pooled,16.8,1.2
+checks,occ,claude-opus-5.5,-0.1,11.3
+checks,occ,gpt-6.2-sol,27.0,24.5
+checks,occ,pooled,14.0,17.0
+checks,ctr,claude-opus-5.5,-4.1,-4.3
+checks,ctr,gpt-6.2-sol,19.4,-0.8
+checks,ctr,pooled,5.3,-2.9
+note,git,claude-opus-5.5,-0.5,
+note,git,gpt-6.2-sol,16.2,
+note,git,pooled,8.9,

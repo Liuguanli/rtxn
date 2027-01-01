@@ -5,7 +5,32 @@ Inconsistency Is a Transaction and View Problem [Vision]*. Use **`main`** for
 the paper below. The historical tag `v0.3.7` predates the matched TLC checks,
 multi-hop warnings, output rules and direct peer replay.
 
+## Two-model rerun
+
+**Sections 4.2–4.3.** [Trial-level evidence](logs/paired/live/trials.jsonl) ·
+[Table 3a](logs/paired/live/cells.csv) · [Table 3b–c and derived values](logs/paired/direct/) ·
+[Table 4](logs/paired/formal/checks.csv) · [Figure 4](logs/paired/live/savings.csv) ·
+[Figure 5](logs/paired/live/cooper.csv) · [Reproduction](bench/README.md#two-model-rerun).
+
+Run `python3.12 -B -m bench.paired_summary` in a full checkout to rescore the
+recorded trials offline. The new live cohort uses Claude Opus 5.5 and GPT-6.2
+Sol, three repetitions each. The 192 trials yield 149 correct outputs, one
+required alert and 42 failures. They do **not** pool the three-model archive
+below. The alert (`free/rtxn/gpt-6.2-sol/r2`, 35 other rtxn outputs correct)
+concerns `AGENTS.md`, not a repaired `eval.tex`. The unguarded C2 counterexamples
+remain available for [CTR](logs/paired/formal/ignored-ctr-CommitConsistency.log)
+and [rtxn](logs/paired/formal/ignored-rtxn-CommitConsistency.log).
+
+On Paper, the new pooled median is 103,046.5 editor tokens for rtxn,
+5.3–16.8% below the other private gates. Opus consumes 4.1% more tokens
+than CTR and both models take longer than CTR. See the [per-model values](logs/paired/live/savings.csv)
+and [scans](logs/paired/live/scan.csv). The earlier 18.7–30.3% range belongs
+to the original three-model cohort.
+
 ## Paper evidence
+
+The following figure numbers and three-model measurements refer to the
+earlier seven-figure version.
 
 **[Figures 1–7, bookmarked PDF](figures/paper/figures-1-7.pdf)** · Individual PDFs with the original captions:
 [1. Example](figures/paper/figure-1.pdf) · [2. Protocol](figures/paper/figure-2.pdf) ·

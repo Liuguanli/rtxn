@@ -1,0 +1,10 @@
+method_id,method_label,family,reps,step_ms_median,total_5step_ms,total_5step_s,total_5step_tokens,total_5step_credits,total_5step_premium_req,caught_runs,caught_step4_runs,pre_change_false_alarms,pre_change_checks,outcome
+claim,Claim Plane,baseline,5,0.01979200169444084,0.3194980090484023,0.0003194980090484023,0,0.0,0.0,0,0,0,15,missed (stale)
+coagent,CoAgent,baseline,5,0.03187498077750206,0.17325009685009718,0.00017325009685009718,0,0.0,0.0,0,0,0,15,missed (stale)
+ctr,CTR (commit repair),baseline,5,20.71158296894282,379.2512499494478,0.3792512499494478,0,0.0,0.0,5,0,0,15,commit-late
+git,Git worktrees,baseline,5,6.628667004406452,144.4897090550512,0.1444897090550512,0,0.0,0.0,0,0,0,15,missed (stale)
+mq,Merge queue,baseline,5,6.45916594658047,174.04583294410259,0.17404583294410259,0,0.0,0.0,0,0,0,15,missed (stale)
+occ,MVCC + OCC,baseline,5,18.14291696064174,80.13137406669557,0.08013137406669557,0,0.0,0.0,5,0,0,15,commit-abort
+storm,STORM,baseline,5,0.3423750167712569,1.7849589930847287,0.0017849589930847287,0,0.0,0.0,0,0,0,15,missed (stale)
+rtxn-pg,rtxn (PostgreSQL),rtxn,5,26.67720802128315,474.83812388964,0.47483812388964,0,0.0,0.0,5,5,0,15,in-flight (step 4)
+rtxn-sqlite,rtxn (SQLite),rtxn,5,24.454916012473404,373.2134561287239,0.3732134561287239,0,0.0,0.0,5,5,0,15,in-flight (step 4)

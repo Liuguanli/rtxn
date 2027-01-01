@@ -297,6 +297,116 @@ Choose a new output directory for every run. The benchmark never overwrites the
 original seven-store CSVs. To smoke-test only the graph adapter, use the same
 environment with `python -B -m bench.store_ablation --quick --backends neo4j`.
 
+## Two-model rerun
+
+The [paired evidence](../logs/paired/) is separate from the original
+three-model results. `python3.12 -B -m bench.paired_summary` checks the
+population, terminal decisions, retry receipts, usage, publication order,
+TLC status and source fingerprints. It regenerates the result tables in
+memory, including means and 95% intervals from all 24,624 **model-free**
+CooperBench records. No credentials, database, benchmark download or
+inference are needed for that command.
+
+**Table 3a.** Two models × three repetitions × 32 configurations. The 13
+additional configurations are Sales/OCC and CTR, shared Sales/Git, Note/MQ,
+OCC, CTR and STORM, cross-file Paper/Git and STORM, and unbarriered Paper/MQ,
+OCC, CTR and STORM. A plain shared Git checkout has no merge step. The queue,
+OCC and CTR use private candidates; the STORM manager operates on a shared
+directory. These four incompatible Sales cells are not failures.
+
+The [runner](paired_live.py) uses the original prompts, event barriers and
+acceptance checks. Each private checkout has a local Git index. A failed hook
+or disconnected STORM service is an infrastructure error, not a trial verdict.
+An editor can choose shell tools even with STORM connected. `editor_ops`
+records actual use. A successful post-completion signal requires publication
+by B first and a note notification on the later source update. Output and
+alert counts are separate. The Click validator applies the original two
+patches, with 68 and 76 tests, to isolated copies of the candidate.
+
+**Figure 4.** The comparison uses the four private publication gates, not
+per-branch CI or shared-directory CI. The cross-file assertions are common;
+the number of other tests varies. `writer_tokens` sums input and output
+tokens of B and any B2 restart (C on Note). `session_wall_s` measures the
+agent sessions including holds, stop hooks and retries, not the independent
+final scorer. Plain Git integrates **after** those sessions, so its times
+are not compared to the gates. Savings are `100 × (1 − median(rtxn) /
+median(baseline))`; negative values mean higher cost. The pooled median uses
+six observations, not two model medians.
+
+**Provenance.** Copilot CLI 1.0.124 runs 366 agent sessions for 192 trials,
+including 18 B2 restarts, plus 30 read-only calls for six five-step scans.
+The [revision index](../logs/paired/revisions.csv) maps each trial to its driver.
+The retained records include model usage, tools, stop decisions, barrier
+events and final checks. They exclude private prompts and local usernames.
+[Six runs without working hooks and ten without a connected STORM editor](../logs/paired/preflight.csv)
+are setup diagnostics, regardless of outcome. Other startup errors and
+interrupted attempts do not have complete trial records. The final matrix
+retains every completed, instrumented trial, including 42 failures.
+
+**Table 3b–c.** [Original comparison](#common-paper-replay) and
+[ablation](#push-and-retention) rules still apply. The additional
+[litmus driver](paired_litmus.py) tests the two commit decisions and visible
+state in each order. The local ROCC model tracks returned paths and reopens
+a pending attempt; it has neither predicate registration nor retired
+mailboxes. A missing post-commit notification is now observed across the
+97 reader-first schedules. The native MemTX manager sees file contents
+as slots and cross-file inputs as derivation edges. In 18 skew cases,
+revocation aborts the second write but also retracts a prior value. A block
+that changes the visible state fails the same oracle. The DUNE solver
+provides invalidation, not a transactional commit interface.
+
+**Table 4.** [42 checks](../logs/paired/formal/checks.csv) use the unchanged
+TLA+ specifications. Each log starts with its configuration. `disjoint`
+tests each property separately. `repair` requires repair only on a refresh;
+`covered` tests every gated method with a covering check. `ignored` removes
+both protections and records both counterexamples. The three-agent checks
+also enable crashes. Distinct states count search work, not errors.
+
+**Rerun.** Use a clean, standalone clone, Python 3.12, Git, Java 17 and
+the pinned [benchmark checkouts](../eval/setup.sh). `BASELINES` contains
+`memtx/` and `dune/` at the revisions in `bench/consistency.py`.
+`ASYNC` points to the AsynCodeBench checkout. The live runners use the
+STORM and Click prerequisites in [pilot](../pilot/README.md). Set `PG_URL`
+to a disposable local PostgreSQL database for the separate scan workload.
+
+```bash
+python3.12 -B -m formal.paired --out build/paired/formal
+python3.12 -B -m bench.interleavings > build/paired/interleavings.csv
+python3.12 -B -m bench.paper_replay --baselines "$BASELINES" --asyncodebench "$ASYNC" --workers 3
+python3.12 -B -m bench.retention --asyncodebench "$ASYNC" --workers 3
+python3.12 -B -m bench.lifecycle --baselines "$BASELINES"
+python3.12 -B -m bench.paired_litmus --baselines "$BASELINES" --asyncodebench "$ASYNC" --out build/paired/peer-litmus.json
+python3.12 -B -m bench.paired_live     # print all trial IDs without spending credits
+```
+
+The following commands **spend Copilot credits**. Completed trials, including
+failed outcomes, are not repeated. Use a new build directory for a new cohort.
+The final command packs the new live measurements alongside the *archived*
+model-free inputs; it does not overwrite the public logs.
+
+```bash
+export STORM_PY=python3.12
+python3.12 -B -m bench.paired_live --live --extension --workers 4
+python3.12 -B -m bench.paired_live --live --workers 4
+uv run --no-project --python 3.12 --with 'psycopg[binary]==3.2.13' python -B - <<'PY'
+from bench import paired_live, scan_compare as scan
+from dataclasses import asdict
+from pathlib import Path
+import json, os, tempfile
+
+base = Path("build/paired").resolve()
+scan.LOGS_DIR = str(base / "scan")
+scan.MODELS = tuple(m for m in scan.MODELS if m[0] in paired_live.MODELS)
+with tempfile.TemporaryDirectory() as home:
+    os.environ["COPILOT_HOME"] = home
+    scan.run_live_llm_scans(workers=2)
+rows = scan.run_programmatic_baselines(pg_url=os.environ["PG_URL"])
+with (base / "program-scans.json").open("x") as stream:
+    json.dump([asdict(r) for r in rows], stream)
+PY
+python3.12 -B -m bench.paired_summary --pack build/paired --out build/paired/report
+```
+
 ## Common paper replay
 
 `make bench-paper` (or `python3.12 -B -m bench.paper_replay --fetch`) runs
