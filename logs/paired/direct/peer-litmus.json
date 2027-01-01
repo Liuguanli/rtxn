@@ -1,0 +1,9073 @@
+{
+ "dataset": "2a639b049f249e79eb2031876bc06a110be9ac3a",
+ "driver_sha256": "07a88f513e8944ce4e8a5460f514b9e2141d124818dc1f13cc6eddb666d3be48",
+ "git": {
+  "changed": [],
+  "commit": "97922592ceed01c3a12c3f9e9e3c2d9bb3ed0349",
+  "dirty": false,
+  "untracked": []
+ },
+ "litmus": [
+  {
+   "case": "skew",
+   "commits": [
+    {
+     "actor": "a",
+     "after": {
+      "catalog.txt": "",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "before": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "decision": {
+      "notify": [],
+      "status": "committed"
+     },
+     "ok": true,
+     "reads": [
+      "conclusion.tex"
+     ],
+     "safe": true,
+     "writes": {
+      "catalog.txt": ""
+     }
+    },
+    {
+     "actor": "b",
+     "after": {
+      "catalog.txt": "",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "before": {
+      "catalog.txt": "",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "decision": {
+      "notify": [],
+      "status": "committed"
+     },
+     "ok": true,
+     "reads": [
+      "catalog.txt"
+     ],
+     "safe": true,
+     "writes": {}
+    }
+   ],
+   "method": "ROCC",
+   "order": "aaabbb",
+   "pass": true
+  },
+  {
+   "case": "skew",
+   "commits": [
+    {
+     "actor": "a",
+     "after": {
+      "catalog.txt": "",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "before": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "a/catalog.txt"
+      ],
+      "revocations": [],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": true,
+     "reads": [
+      "conclusion.tex"
+     ],
+     "safe": true,
+     "writes": {
+      "catalog.txt": ""
+     }
+    },
+    {
+     "actor": "b",
+     "after": {
+      "catalog.txt": "",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "before": {
+      "catalog.txt": "",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [],
+      "revocations": [],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": true,
+     "reads": [
+      "catalog.txt"
+     ],
+     "safe": true,
+     "writes": {}
+    }
+   ],
+   "method": "MemTX",
+   "order": "aaabbb",
+   "pass": true
+  },
+  {
+   "case": "skew",
+   "commits": [
+    {
+     "actor": "a",
+     "after": {
+      "catalog.txt": "",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "before": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "a/catalog.txt"
+      ],
+      "revocations": [
+       [
+        "seed/catalog.txt"
+       ]
+      ],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": true,
+     "reads": [
+      "conclusion.tex"
+     ],
+     "safe": true,
+     "writes": {
+      "catalog.txt": ""
+     }
+    },
+    {
+     "actor": "b",
+     "after": {
+      "catalog.txt": "",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "before": {
+      "catalog.txt": "",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [],
+      "revocations": [],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": true,
+     "reads": [
+      "catalog.txt"
+     ],
+     "safe": true,
+     "writes": {}
+    }
+   ],
+   "method": "MemTX+revoke",
+   "order": "aaabbb",
+   "pass": true
+  },
+  {
+   "case": "skew",
+   "commits": [
+    {
+     "actor": "a",
+     "after": {
+      "catalog.txt": "",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "before": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "decision": {
+      "notify": [
+       "b"
+      ],
+      "status": "committed"
+     },
+     "ok": true,
+     "reads": [
+      "conclusion.tex"
+     ],
+     "safe": true,
+     "writes": {
+      "catalog.txt": ""
+     }
+    },
+    {
+     "actor": "b",
+     "after": {
+      "catalog.txt": "",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "before": {
+      "catalog.txt": "",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "decision": {
+      "status": "reopened"
+     },
+     "ok": true,
+     "reads": [
+      "catalog.txt"
+     ],
+     "safe": false,
+     "writes": {
+      "conclusion.tex": "exp_ablation/\n"
+     }
+    }
+   ],
+   "method": "ROCC",
+   "order": "aababb",
+   "pass": true
+  },
+  {
+   "case": "skew",
+   "commits": [
+    {
+     "actor": "a",
+     "after": {
+      "catalog.txt": "",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "before": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "a/catalog.txt"
+      ],
+      "revocations": [],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": true,
+     "reads": [
+      "conclusion.tex"
+     ],
+     "safe": true,
+     "writes": {
+      "catalog.txt": ""
+     }
+    },
+    {
+     "actor": "b",
+     "after": {
+      "catalog.txt": "",
+      "conclusion.tex": "exp_ablation/\n"
+     },
+     "before": {
+      "catalog.txt": "",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "b/conclusion.tex"
+      ],
+      "revocations": [],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": false,
+     "reads": [
+      "catalog.txt"
+     ],
+     "safe": false,
+     "writes": {
+      "conclusion.tex": "exp_ablation/\n"
+     }
+    }
+   ],
+   "method": "MemTX",
+   "order": "aababb",
+   "pass": false
+  },
+  {
+   "case": "skew",
+   "commits": [
+    {
+     "actor": "a",
+     "after": {
+      "catalog.txt": "",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "before": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "a/catalog.txt"
+      ],
+      "revocations": [
+       [
+        "seed/catalog.txt"
+       ]
+      ],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": true,
+     "reads": [
+      "conclusion.tex"
+     ],
+     "safe": true,
+     "writes": {
+      "catalog.txt": ""
+     }
+    },
+    {
+     "actor": "b",
+     "after": {},
+     "before": {
+      "catalog.txt": "",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "decision": {
+      "aborted_ids": [
+       "b/conclusion.tex"
+      ],
+      "committed_ids": [],
+      "revocations": [
+       [
+        "seed/conclusion.tex",
+        "a/catalog.txt"
+       ]
+      ],
+      "status": "aborted",
+      "violations": [
+       "derived_revoked:b/conclusion.tex"
+      ]
+     },
+     "ok": false,
+     "reads": [
+      "catalog.txt"
+     ],
+     "safe": false,
+     "writes": {
+      "conclusion.tex": "exp_ablation/\n"
+     }
+    }
+   ],
+   "method": "MemTX+revoke",
+   "order": "aababb",
+   "pass": false
+  },
+  {
+   "case": "skew",
+   "commits": [
+    {
+     "actor": "a",
+     "after": {
+      "catalog.txt": "",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "before": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "decision": {
+      "notify": [
+       "b"
+      ],
+      "status": "committed"
+     },
+     "ok": true,
+     "reads": [
+      "conclusion.tex"
+     ],
+     "safe": true,
+     "writes": {
+      "catalog.txt": ""
+     }
+    },
+    {
+     "actor": "b",
+     "after": {
+      "catalog.txt": "",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "before": {
+      "catalog.txt": "",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "decision": {
+      "status": "reopened"
+     },
+     "ok": true,
+     "reads": [
+      "catalog.txt"
+     ],
+     "safe": false,
+     "writes": {
+      "conclusion.tex": "exp_ablation/\n"
+     }
+    }
+   ],
+   "method": "ROCC",
+   "order": "aabbab",
+   "pass": true
+  },
+  {
+   "case": "skew",
+   "commits": [
+    {
+     "actor": "a",
+     "after": {
+      "catalog.txt": "",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "before": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "a/catalog.txt"
+      ],
+      "revocations": [],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": true,
+     "reads": [
+      "conclusion.tex"
+     ],
+     "safe": true,
+     "writes": {
+      "catalog.txt": ""
+     }
+    },
+    {
+     "actor": "b",
+     "after": {
+      "catalog.txt": "",
+      "conclusion.tex": "exp_ablation/\n"
+     },
+     "before": {
+      "catalog.txt": "",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "b/conclusion.tex"
+      ],
+      "revocations": [],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": false,
+     "reads": [
+      "catalog.txt"
+     ],
+     "safe": false,
+     "writes": {
+      "conclusion.tex": "exp_ablation/\n"
+     }
+    }
+   ],
+   "method": "MemTX",
+   "order": "aabbab",
+   "pass": false
+  },
+  {
+   "case": "skew",
+   "commits": [
+    {
+     "actor": "a",
+     "after": {
+      "catalog.txt": "",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "before": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "a/catalog.txt"
+      ],
+      "revocations": [
+       [
+        "seed/catalog.txt",
+        "b/conclusion.tex"
+       ]
+      ],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": true,
+     "reads": [
+      "conclusion.tex"
+     ],
+     "safe": true,
+     "writes": {
+      "catalog.txt": ""
+     }
+    },
+    {
+     "actor": "b",
+     "after": {},
+     "before": {
+      "catalog.txt": "",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "decision": {
+      "aborted_ids": [
+       "b/conclusion.tex"
+      ],
+      "committed_ids": [],
+      "revocations": [
+       [
+        "seed/conclusion.tex",
+        "a/catalog.txt"
+       ]
+      ],
+      "status": "aborted",
+      "violations": [
+       "already_retracted_before_commit:b/conclusion.tex"
+      ]
+     },
+     "ok": false,
+     "reads": [
+      "catalog.txt"
+     ],
+     "safe": false,
+     "writes": {
+      "conclusion.tex": "exp_ablation/\n"
+     }
+    }
+   ],
+   "method": "MemTX+revoke",
+   "order": "aabbab",
+   "pass": false
+  },
+  {
+   "case": "skew",
+   "commits": [
+    {
+     "actor": "b",
+     "after": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "exp_ablation/\n"
+     },
+     "before": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "decision": {
+      "notify": [
+       "a"
+      ],
+      "status": "committed"
+     },
+     "ok": true,
+     "reads": [
+      "catalog.txt"
+     ],
+     "safe": true,
+     "writes": {
+      "conclusion.tex": "exp_ablation/\n"
+     }
+    },
+    {
+     "actor": "a",
+     "after": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "exp_ablation/\n"
+     },
+     "before": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "exp_ablation/\n"
+     },
+     "decision": {
+      "status": "reopened"
+     },
+     "ok": true,
+     "reads": [
+      "conclusion.tex"
+     ],
+     "safe": false,
+     "writes": {
+      "catalog.txt": ""
+     }
+    }
+   ],
+   "method": "ROCC",
+   "order": "aabbba",
+   "pass": true
+  },
+  {
+   "case": "skew",
+   "commits": [
+    {
+     "actor": "b",
+     "after": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "exp_ablation/\n"
+     },
+     "before": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "b/conclusion.tex"
+      ],
+      "revocations": [],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": true,
+     "reads": [
+      "catalog.txt"
+     ],
+     "safe": true,
+     "writes": {
+      "conclusion.tex": "exp_ablation/\n"
+     }
+    },
+    {
+     "actor": "a",
+     "after": {
+      "catalog.txt": "",
+      "conclusion.tex": "exp_ablation/\n"
+     },
+     "before": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "exp_ablation/\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "a/catalog.txt"
+      ],
+      "revocations": [],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": false,
+     "reads": [
+      "conclusion.tex"
+     ],
+     "safe": false,
+     "writes": {
+      "catalog.txt": ""
+     }
+    }
+   ],
+   "method": "MemTX",
+   "order": "aabbba",
+   "pass": false
+  },
+  {
+   "case": "skew",
+   "commits": [
+    {
+     "actor": "b",
+     "after": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "exp_ablation/\n"
+     },
+     "before": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "b/conclusion.tex"
+      ],
+      "revocations": [
+       [
+        "seed/conclusion.tex",
+        "a/catalog.txt"
+       ]
+      ],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": true,
+     "reads": [
+      "catalog.txt"
+     ],
+     "safe": true,
+     "writes": {
+      "conclusion.tex": "exp_ablation/\n"
+     }
+    },
+    {
+     "actor": "a",
+     "after": {},
+     "before": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "exp_ablation/\n"
+     },
+     "decision": {
+      "aborted_ids": [
+       "a/catalog.txt"
+      ],
+      "committed_ids": [],
+      "revocations": [
+       [
+        "seed/catalog.txt",
+        "b/conclusion.tex"
+       ]
+      ],
+      "status": "aborted",
+      "violations": [
+       "already_retracted_before_commit:a/catalog.txt"
+      ]
+     },
+     "ok": false,
+     "reads": [
+      "conclusion.tex"
+     ],
+     "safe": false,
+     "writes": {
+      "catalog.txt": ""
+     }
+    }
+   ],
+   "method": "MemTX+revoke",
+   "order": "aabbba",
+   "pass": false
+  },
+  {
+   "case": "skew",
+   "commits": [
+    {
+     "actor": "a",
+     "after": {
+      "catalog.txt": "",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "before": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "decision": {
+      "notify": [
+       "b"
+      ],
+      "status": "committed"
+     },
+     "ok": true,
+     "reads": [
+      "conclusion.tex"
+     ],
+     "safe": true,
+     "writes": {
+      "catalog.txt": ""
+     }
+    },
+    {
+     "actor": "b",
+     "after": {
+      "catalog.txt": "",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "before": {
+      "catalog.txt": "",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "decision": {
+      "status": "reopened"
+     },
+     "ok": true,
+     "reads": [
+      "catalog.txt"
+     ],
+     "safe": false,
+     "writes": {
+      "conclusion.tex": "exp_ablation/\n"
+     }
+    }
+   ],
+   "method": "ROCC",
+   "order": "abaabb",
+   "pass": true
+  },
+  {
+   "case": "skew",
+   "commits": [
+    {
+     "actor": "a",
+     "after": {
+      "catalog.txt": "",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "before": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "a/catalog.txt"
+      ],
+      "revocations": [],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": true,
+     "reads": [
+      "conclusion.tex"
+     ],
+     "safe": true,
+     "writes": {
+      "catalog.txt": ""
+     }
+    },
+    {
+     "actor": "b",
+     "after": {
+      "catalog.txt": "",
+      "conclusion.tex": "exp_ablation/\n"
+     },
+     "before": {
+      "catalog.txt": "",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "b/conclusion.tex"
+      ],
+      "revocations": [],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": false,
+     "reads": [
+      "catalog.txt"
+     ],
+     "safe": false,
+     "writes": {
+      "conclusion.tex": "exp_ablation/\n"
+     }
+    }
+   ],
+   "method": "MemTX",
+   "order": "abaabb",
+   "pass": false
+  },
+  {
+   "case": "skew",
+   "commits": [
+    {
+     "actor": "a",
+     "after": {
+      "catalog.txt": "",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "before": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "a/catalog.txt"
+      ],
+      "revocations": [
+       [
+        "seed/catalog.txt"
+       ]
+      ],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": true,
+     "reads": [
+      "conclusion.tex"
+     ],
+     "safe": true,
+     "writes": {
+      "catalog.txt": ""
+     }
+    },
+    {
+     "actor": "b",
+     "after": {},
+     "before": {
+      "catalog.txt": "",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "decision": {
+      "aborted_ids": [
+       "b/conclusion.tex"
+      ],
+      "committed_ids": [],
+      "revocations": [
+       [
+        "seed/conclusion.tex",
+        "a/catalog.txt"
+       ]
+      ],
+      "status": "aborted",
+      "violations": [
+       "derived_revoked:b/conclusion.tex"
+      ]
+     },
+     "ok": false,
+     "reads": [
+      "catalog.txt"
+     ],
+     "safe": false,
+     "writes": {
+      "conclusion.tex": "exp_ablation/\n"
+     }
+    }
+   ],
+   "method": "MemTX+revoke",
+   "order": "abaabb",
+   "pass": false
+  },
+  {
+   "case": "skew",
+   "commits": [
+    {
+     "actor": "a",
+     "after": {
+      "catalog.txt": "",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "before": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "decision": {
+      "notify": [
+       "b"
+      ],
+      "status": "committed"
+     },
+     "ok": true,
+     "reads": [
+      "conclusion.tex"
+     ],
+     "safe": true,
+     "writes": {
+      "catalog.txt": ""
+     }
+    },
+    {
+     "actor": "b",
+     "after": {
+      "catalog.txt": "",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "before": {
+      "catalog.txt": "",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "decision": {
+      "status": "reopened"
+     },
+     "ok": true,
+     "reads": [
+      "catalog.txt"
+     ],
+     "safe": false,
+     "writes": {
+      "conclusion.tex": "exp_ablation/\n"
+     }
+    }
+   ],
+   "method": "ROCC",
+   "order": "ababab",
+   "pass": true
+  },
+  {
+   "case": "skew",
+   "commits": [
+    {
+     "actor": "a",
+     "after": {
+      "catalog.txt": "",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "before": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "a/catalog.txt"
+      ],
+      "revocations": [],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": true,
+     "reads": [
+      "conclusion.tex"
+     ],
+     "safe": true,
+     "writes": {
+      "catalog.txt": ""
+     }
+    },
+    {
+     "actor": "b",
+     "after": {
+      "catalog.txt": "",
+      "conclusion.tex": "exp_ablation/\n"
+     },
+     "before": {
+      "catalog.txt": "",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "b/conclusion.tex"
+      ],
+      "revocations": [],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": false,
+     "reads": [
+      "catalog.txt"
+     ],
+     "safe": false,
+     "writes": {
+      "conclusion.tex": "exp_ablation/\n"
+     }
+    }
+   ],
+   "method": "MemTX",
+   "order": "ababab",
+   "pass": false
+  },
+  {
+   "case": "skew",
+   "commits": [
+    {
+     "actor": "a",
+     "after": {
+      "catalog.txt": "",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "before": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "a/catalog.txt"
+      ],
+      "revocations": [
+       [
+        "seed/catalog.txt",
+        "b/conclusion.tex"
+       ]
+      ],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": true,
+     "reads": [
+      "conclusion.tex"
+     ],
+     "safe": true,
+     "writes": {
+      "catalog.txt": ""
+     }
+    },
+    {
+     "actor": "b",
+     "after": {},
+     "before": {
+      "catalog.txt": "",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "decision": {
+      "aborted_ids": [
+       "b/conclusion.tex"
+      ],
+      "committed_ids": [],
+      "revocations": [
+       [
+        "seed/conclusion.tex",
+        "a/catalog.txt"
+       ]
+      ],
+      "status": "aborted",
+      "violations": [
+       "already_retracted_before_commit:b/conclusion.tex"
+      ]
+     },
+     "ok": false,
+     "reads": [
+      "catalog.txt"
+     ],
+     "safe": false,
+     "writes": {
+      "conclusion.tex": "exp_ablation/\n"
+     }
+    }
+   ],
+   "method": "MemTX+revoke",
+   "order": "ababab",
+   "pass": false
+  },
+  {
+   "case": "skew",
+   "commits": [
+    {
+     "actor": "b",
+     "after": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "exp_ablation/\n"
+     },
+     "before": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "decision": {
+      "notify": [
+       "a"
+      ],
+      "status": "committed"
+     },
+     "ok": true,
+     "reads": [
+      "catalog.txt"
+     ],
+     "safe": true,
+     "writes": {
+      "conclusion.tex": "exp_ablation/\n"
+     }
+    },
+    {
+     "actor": "a",
+     "after": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "exp_ablation/\n"
+     },
+     "before": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "exp_ablation/\n"
+     },
+     "decision": {
+      "status": "reopened"
+     },
+     "ok": true,
+     "reads": [
+      "conclusion.tex"
+     ],
+     "safe": false,
+     "writes": {
+      "catalog.txt": ""
+     }
+    }
+   ],
+   "method": "ROCC",
+   "order": "ababba",
+   "pass": true
+  },
+  {
+   "case": "skew",
+   "commits": [
+    {
+     "actor": "b",
+     "after": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "exp_ablation/\n"
+     },
+     "before": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "b/conclusion.tex"
+      ],
+      "revocations": [],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": true,
+     "reads": [
+      "catalog.txt"
+     ],
+     "safe": true,
+     "writes": {
+      "conclusion.tex": "exp_ablation/\n"
+     }
+    },
+    {
+     "actor": "a",
+     "after": {
+      "catalog.txt": "",
+      "conclusion.tex": "exp_ablation/\n"
+     },
+     "before": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "exp_ablation/\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "a/catalog.txt"
+      ],
+      "revocations": [],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": false,
+     "reads": [
+      "conclusion.tex"
+     ],
+     "safe": false,
+     "writes": {
+      "catalog.txt": ""
+     }
+    }
+   ],
+   "method": "MemTX",
+   "order": "ababba",
+   "pass": false
+  },
+  {
+   "case": "skew",
+   "commits": [
+    {
+     "actor": "b",
+     "after": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "exp_ablation/\n"
+     },
+     "before": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "b/conclusion.tex"
+      ],
+      "revocations": [
+       [
+        "seed/conclusion.tex",
+        "a/catalog.txt"
+       ]
+      ],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": true,
+     "reads": [
+      "catalog.txt"
+     ],
+     "safe": true,
+     "writes": {
+      "conclusion.tex": "exp_ablation/\n"
+     }
+    },
+    {
+     "actor": "a",
+     "after": {},
+     "before": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "exp_ablation/\n"
+     },
+     "decision": {
+      "aborted_ids": [
+       "a/catalog.txt"
+      ],
+      "committed_ids": [],
+      "revocations": [
+       [
+        "seed/catalog.txt",
+        "b/conclusion.tex"
+       ]
+      ],
+      "status": "aborted",
+      "violations": [
+       "already_retracted_before_commit:a/catalog.txt"
+      ]
+     },
+     "ok": false,
+     "reads": [
+      "conclusion.tex"
+     ],
+     "safe": false,
+     "writes": {
+      "catalog.txt": ""
+     }
+    }
+   ],
+   "method": "MemTX+revoke",
+   "order": "ababba",
+   "pass": false
+  },
+  {
+   "case": "skew",
+   "commits": [
+    {
+     "actor": "a",
+     "after": {
+      "catalog.txt": "",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "before": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "decision": {
+      "notify": [
+       "b"
+      ],
+      "status": "committed"
+     },
+     "ok": true,
+     "reads": [
+      "conclusion.tex"
+     ],
+     "safe": true,
+     "writes": {
+      "catalog.txt": ""
+     }
+    },
+    {
+     "actor": "b",
+     "after": {
+      "catalog.txt": "",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "before": {
+      "catalog.txt": "",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "decision": {
+      "status": "reopened"
+     },
+     "ok": true,
+     "reads": [
+      "catalog.txt"
+     ],
+     "safe": false,
+     "writes": {
+      "conclusion.tex": "exp_ablation/\n"
+     }
+    }
+   ],
+   "method": "ROCC",
+   "order": "abbaab",
+   "pass": true
+  },
+  {
+   "case": "skew",
+   "commits": [
+    {
+     "actor": "a",
+     "after": {
+      "catalog.txt": "",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "before": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "a/catalog.txt"
+      ],
+      "revocations": [],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": true,
+     "reads": [
+      "conclusion.tex"
+     ],
+     "safe": true,
+     "writes": {
+      "catalog.txt": ""
+     }
+    },
+    {
+     "actor": "b",
+     "after": {
+      "catalog.txt": "",
+      "conclusion.tex": "exp_ablation/\n"
+     },
+     "before": {
+      "catalog.txt": "",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "b/conclusion.tex"
+      ],
+      "revocations": [],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": false,
+     "reads": [
+      "catalog.txt"
+     ],
+     "safe": false,
+     "writes": {
+      "conclusion.tex": "exp_ablation/\n"
+     }
+    }
+   ],
+   "method": "MemTX",
+   "order": "abbaab",
+   "pass": false
+  },
+  {
+   "case": "skew",
+   "commits": [
+    {
+     "actor": "a",
+     "after": {
+      "catalog.txt": "",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "before": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "a/catalog.txt"
+      ],
+      "revocations": [
+       [
+        "seed/catalog.txt",
+        "b/conclusion.tex"
+       ]
+      ],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": true,
+     "reads": [
+      "conclusion.tex"
+     ],
+     "safe": true,
+     "writes": {
+      "catalog.txt": ""
+     }
+    },
+    {
+     "actor": "b",
+     "after": {},
+     "before": {
+      "catalog.txt": "",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "decision": {
+      "aborted_ids": [
+       "b/conclusion.tex"
+      ],
+      "committed_ids": [],
+      "revocations": [
+       [
+        "seed/conclusion.tex",
+        "a/catalog.txt"
+       ]
+      ],
+      "status": "aborted",
+      "violations": [
+       "already_retracted_before_commit:b/conclusion.tex"
+      ]
+     },
+     "ok": false,
+     "reads": [
+      "catalog.txt"
+     ],
+     "safe": false,
+     "writes": {
+      "conclusion.tex": "exp_ablation/\n"
+     }
+    }
+   ],
+   "method": "MemTX+revoke",
+   "order": "abbaab",
+   "pass": false
+  },
+  {
+   "case": "skew",
+   "commits": [
+    {
+     "actor": "b",
+     "after": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "exp_ablation/\n"
+     },
+     "before": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "decision": {
+      "notify": [
+       "a"
+      ],
+      "status": "committed"
+     },
+     "ok": true,
+     "reads": [
+      "catalog.txt"
+     ],
+     "safe": true,
+     "writes": {
+      "conclusion.tex": "exp_ablation/\n"
+     }
+    },
+    {
+     "actor": "a",
+     "after": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "exp_ablation/\n"
+     },
+     "before": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "exp_ablation/\n"
+     },
+     "decision": {
+      "status": "reopened"
+     },
+     "ok": true,
+     "reads": [
+      "conclusion.tex"
+     ],
+     "safe": false,
+     "writes": {
+      "catalog.txt": ""
+     }
+    }
+   ],
+   "method": "ROCC",
+   "order": "abbaba",
+   "pass": true
+  },
+  {
+   "case": "skew",
+   "commits": [
+    {
+     "actor": "b",
+     "after": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "exp_ablation/\n"
+     },
+     "before": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "b/conclusion.tex"
+      ],
+      "revocations": [],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": true,
+     "reads": [
+      "catalog.txt"
+     ],
+     "safe": true,
+     "writes": {
+      "conclusion.tex": "exp_ablation/\n"
+     }
+    },
+    {
+     "actor": "a",
+     "after": {
+      "catalog.txt": "",
+      "conclusion.tex": "exp_ablation/\n"
+     },
+     "before": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "exp_ablation/\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "a/catalog.txt"
+      ],
+      "revocations": [],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": false,
+     "reads": [
+      "conclusion.tex"
+     ],
+     "safe": false,
+     "writes": {
+      "catalog.txt": ""
+     }
+    }
+   ],
+   "method": "MemTX",
+   "order": "abbaba",
+   "pass": false
+  },
+  {
+   "case": "skew",
+   "commits": [
+    {
+     "actor": "b",
+     "after": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "exp_ablation/\n"
+     },
+     "before": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "b/conclusion.tex"
+      ],
+      "revocations": [
+       [
+        "seed/conclusion.tex",
+        "a/catalog.txt"
+       ]
+      ],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": true,
+     "reads": [
+      "catalog.txt"
+     ],
+     "safe": true,
+     "writes": {
+      "conclusion.tex": "exp_ablation/\n"
+     }
+    },
+    {
+     "actor": "a",
+     "after": {},
+     "before": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "exp_ablation/\n"
+     },
+     "decision": {
+      "aborted_ids": [
+       "a/catalog.txt"
+      ],
+      "committed_ids": [],
+      "revocations": [
+       [
+        "seed/catalog.txt",
+        "b/conclusion.tex"
+       ]
+      ],
+      "status": "aborted",
+      "violations": [
+       "already_retracted_before_commit:a/catalog.txt"
+      ]
+     },
+     "ok": false,
+     "reads": [
+      "conclusion.tex"
+     ],
+     "safe": false,
+     "writes": {
+      "catalog.txt": ""
+     }
+    }
+   ],
+   "method": "MemTX+revoke",
+   "order": "abbaba",
+   "pass": false
+  },
+  {
+   "case": "skew",
+   "commits": [
+    {
+     "actor": "b",
+     "after": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "exp_ablation/\n"
+     },
+     "before": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "decision": {
+      "notify": [
+       "a"
+      ],
+      "status": "committed"
+     },
+     "ok": true,
+     "reads": [
+      "catalog.txt"
+     ],
+     "safe": true,
+     "writes": {
+      "conclusion.tex": "exp_ablation/\n"
+     }
+    },
+    {
+     "actor": "a",
+     "after": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "exp_ablation/\n"
+     },
+     "before": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "exp_ablation/\n"
+     },
+     "decision": {
+      "status": "reopened"
+     },
+     "ok": true,
+     "reads": [
+      "conclusion.tex"
+     ],
+     "safe": false,
+     "writes": {
+      "catalog.txt": ""
+     }
+    }
+   ],
+   "method": "ROCC",
+   "order": "abbbaa",
+   "pass": true
+  },
+  {
+   "case": "skew",
+   "commits": [
+    {
+     "actor": "b",
+     "after": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "exp_ablation/\n"
+     },
+     "before": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "b/conclusion.tex"
+      ],
+      "revocations": [],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": true,
+     "reads": [
+      "catalog.txt"
+     ],
+     "safe": true,
+     "writes": {
+      "conclusion.tex": "exp_ablation/\n"
+     }
+    },
+    {
+     "actor": "a",
+     "after": {
+      "catalog.txt": "",
+      "conclusion.tex": "exp_ablation/\n"
+     },
+     "before": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "exp_ablation/\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "a/catalog.txt"
+      ],
+      "revocations": [],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": false,
+     "reads": [
+      "conclusion.tex"
+     ],
+     "safe": false,
+     "writes": {
+      "catalog.txt": ""
+     }
+    }
+   ],
+   "method": "MemTX",
+   "order": "abbbaa",
+   "pass": false
+  },
+  {
+   "case": "skew",
+   "commits": [
+    {
+     "actor": "b",
+     "after": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "exp_ablation/\n"
+     },
+     "before": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "b/conclusion.tex"
+      ],
+      "revocations": [
+       [
+        "seed/conclusion.tex"
+       ]
+      ],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": true,
+     "reads": [
+      "catalog.txt"
+     ],
+     "safe": true,
+     "writes": {
+      "conclusion.tex": "exp_ablation/\n"
+     }
+    },
+    {
+     "actor": "a",
+     "after": {},
+     "before": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "exp_ablation/\n"
+     },
+     "decision": {
+      "aborted_ids": [
+       "a/catalog.txt"
+      ],
+      "committed_ids": [],
+      "revocations": [
+       [
+        "seed/catalog.txt",
+        "b/conclusion.tex"
+       ]
+      ],
+      "status": "aborted",
+      "violations": [
+       "derived_revoked:a/catalog.txt"
+      ]
+     },
+     "ok": false,
+     "reads": [
+      "conclusion.tex"
+     ],
+     "safe": false,
+     "writes": {
+      "catalog.txt": ""
+     }
+    }
+   ],
+   "method": "MemTX+revoke",
+   "order": "abbbaa",
+   "pass": false
+  },
+  {
+   "case": "skew",
+   "commits": [
+    {
+     "actor": "a",
+     "after": {
+      "catalog.txt": "",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "before": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "decision": {
+      "notify": [
+       "b"
+      ],
+      "status": "committed"
+     },
+     "ok": true,
+     "reads": [
+      "conclusion.tex"
+     ],
+     "safe": true,
+     "writes": {
+      "catalog.txt": ""
+     }
+    },
+    {
+     "actor": "b",
+     "after": {
+      "catalog.txt": "",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "before": {
+      "catalog.txt": "",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "decision": {
+      "status": "reopened"
+     },
+     "ok": true,
+     "reads": [
+      "catalog.txt"
+     ],
+     "safe": false,
+     "writes": {
+      "conclusion.tex": "exp_ablation/\n"
+     }
+    }
+   ],
+   "method": "ROCC",
+   "order": "baaabb",
+   "pass": true
+  },
+  {
+   "case": "skew",
+   "commits": [
+    {
+     "actor": "a",
+     "after": {
+      "catalog.txt": "",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "before": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "a/catalog.txt"
+      ],
+      "revocations": [],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": true,
+     "reads": [
+      "conclusion.tex"
+     ],
+     "safe": true,
+     "writes": {
+      "catalog.txt": ""
+     }
+    },
+    {
+     "actor": "b",
+     "after": {
+      "catalog.txt": "",
+      "conclusion.tex": "exp_ablation/\n"
+     },
+     "before": {
+      "catalog.txt": "",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "b/conclusion.tex"
+      ],
+      "revocations": [],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": false,
+     "reads": [
+      "catalog.txt"
+     ],
+     "safe": false,
+     "writes": {
+      "conclusion.tex": "exp_ablation/\n"
+     }
+    }
+   ],
+   "method": "MemTX",
+   "order": "baaabb",
+   "pass": false
+  },
+  {
+   "case": "skew",
+   "commits": [
+    {
+     "actor": "a",
+     "after": {
+      "catalog.txt": "",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "before": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "a/catalog.txt"
+      ],
+      "revocations": [
+       [
+        "seed/catalog.txt"
+       ]
+      ],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": true,
+     "reads": [
+      "conclusion.tex"
+     ],
+     "safe": true,
+     "writes": {
+      "catalog.txt": ""
+     }
+    },
+    {
+     "actor": "b",
+     "after": {},
+     "before": {
+      "catalog.txt": "",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "decision": {
+      "aborted_ids": [
+       "b/conclusion.tex"
+      ],
+      "committed_ids": [],
+      "revocations": [
+       [
+        "seed/conclusion.tex",
+        "a/catalog.txt"
+       ]
+      ],
+      "status": "aborted",
+      "violations": [
+       "derived_revoked:b/conclusion.tex"
+      ]
+     },
+     "ok": false,
+     "reads": [
+      "catalog.txt"
+     ],
+     "safe": false,
+     "writes": {
+      "conclusion.tex": "exp_ablation/\n"
+     }
+    }
+   ],
+   "method": "MemTX+revoke",
+   "order": "baaabb",
+   "pass": false
+  },
+  {
+   "case": "skew",
+   "commits": [
+    {
+     "actor": "a",
+     "after": {
+      "catalog.txt": "",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "before": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "decision": {
+      "notify": [
+       "b"
+      ],
+      "status": "committed"
+     },
+     "ok": true,
+     "reads": [
+      "conclusion.tex"
+     ],
+     "safe": true,
+     "writes": {
+      "catalog.txt": ""
+     }
+    },
+    {
+     "actor": "b",
+     "after": {
+      "catalog.txt": "",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "before": {
+      "catalog.txt": "",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "decision": {
+      "status": "reopened"
+     },
+     "ok": true,
+     "reads": [
+      "catalog.txt"
+     ],
+     "safe": false,
+     "writes": {
+      "conclusion.tex": "exp_ablation/\n"
+     }
+    }
+   ],
+   "method": "ROCC",
+   "order": "baabab",
+   "pass": true
+  },
+  {
+   "case": "skew",
+   "commits": [
+    {
+     "actor": "a",
+     "after": {
+      "catalog.txt": "",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "before": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "a/catalog.txt"
+      ],
+      "revocations": [],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": true,
+     "reads": [
+      "conclusion.tex"
+     ],
+     "safe": true,
+     "writes": {
+      "catalog.txt": ""
+     }
+    },
+    {
+     "actor": "b",
+     "after": {
+      "catalog.txt": "",
+      "conclusion.tex": "exp_ablation/\n"
+     },
+     "before": {
+      "catalog.txt": "",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "b/conclusion.tex"
+      ],
+      "revocations": [],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": false,
+     "reads": [
+      "catalog.txt"
+     ],
+     "safe": false,
+     "writes": {
+      "conclusion.tex": "exp_ablation/\n"
+     }
+    }
+   ],
+   "method": "MemTX",
+   "order": "baabab",
+   "pass": false
+  },
+  {
+   "case": "skew",
+   "commits": [
+    {
+     "actor": "a",
+     "after": {
+      "catalog.txt": "",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "before": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "a/catalog.txt"
+      ],
+      "revocations": [
+       [
+        "seed/catalog.txt",
+        "b/conclusion.tex"
+       ]
+      ],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": true,
+     "reads": [
+      "conclusion.tex"
+     ],
+     "safe": true,
+     "writes": {
+      "catalog.txt": ""
+     }
+    },
+    {
+     "actor": "b",
+     "after": {},
+     "before": {
+      "catalog.txt": "",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "decision": {
+      "aborted_ids": [
+       "b/conclusion.tex"
+      ],
+      "committed_ids": [],
+      "revocations": [
+       [
+        "seed/conclusion.tex",
+        "a/catalog.txt"
+       ]
+      ],
+      "status": "aborted",
+      "violations": [
+       "already_retracted_before_commit:b/conclusion.tex"
+      ]
+     },
+     "ok": false,
+     "reads": [
+      "catalog.txt"
+     ],
+     "safe": false,
+     "writes": {
+      "conclusion.tex": "exp_ablation/\n"
+     }
+    }
+   ],
+   "method": "MemTX+revoke",
+   "order": "baabab",
+   "pass": false
+  },
+  {
+   "case": "skew",
+   "commits": [
+    {
+     "actor": "b",
+     "after": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "exp_ablation/\n"
+     },
+     "before": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "decision": {
+      "notify": [
+       "a"
+      ],
+      "status": "committed"
+     },
+     "ok": true,
+     "reads": [
+      "catalog.txt"
+     ],
+     "safe": true,
+     "writes": {
+      "conclusion.tex": "exp_ablation/\n"
+     }
+    },
+    {
+     "actor": "a",
+     "after": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "exp_ablation/\n"
+     },
+     "before": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "exp_ablation/\n"
+     },
+     "decision": {
+      "status": "reopened"
+     },
+     "ok": true,
+     "reads": [
+      "conclusion.tex"
+     ],
+     "safe": false,
+     "writes": {
+      "catalog.txt": ""
+     }
+    }
+   ],
+   "method": "ROCC",
+   "order": "baabba",
+   "pass": true
+  },
+  {
+   "case": "skew",
+   "commits": [
+    {
+     "actor": "b",
+     "after": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "exp_ablation/\n"
+     },
+     "before": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "b/conclusion.tex"
+      ],
+      "revocations": [],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": true,
+     "reads": [
+      "catalog.txt"
+     ],
+     "safe": true,
+     "writes": {
+      "conclusion.tex": "exp_ablation/\n"
+     }
+    },
+    {
+     "actor": "a",
+     "after": {
+      "catalog.txt": "",
+      "conclusion.tex": "exp_ablation/\n"
+     },
+     "before": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "exp_ablation/\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "a/catalog.txt"
+      ],
+      "revocations": [],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": false,
+     "reads": [
+      "conclusion.tex"
+     ],
+     "safe": false,
+     "writes": {
+      "catalog.txt": ""
+     }
+    }
+   ],
+   "method": "MemTX",
+   "order": "baabba",
+   "pass": false
+  },
+  {
+   "case": "skew",
+   "commits": [
+    {
+     "actor": "b",
+     "after": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "exp_ablation/\n"
+     },
+     "before": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "b/conclusion.tex"
+      ],
+      "revocations": [
+       [
+        "seed/conclusion.tex",
+        "a/catalog.txt"
+       ]
+      ],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": true,
+     "reads": [
+      "catalog.txt"
+     ],
+     "safe": true,
+     "writes": {
+      "conclusion.tex": "exp_ablation/\n"
+     }
+    },
+    {
+     "actor": "a",
+     "after": {},
+     "before": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "exp_ablation/\n"
+     },
+     "decision": {
+      "aborted_ids": [
+       "a/catalog.txt"
+      ],
+      "committed_ids": [],
+      "revocations": [
+       [
+        "seed/catalog.txt",
+        "b/conclusion.tex"
+       ]
+      ],
+      "status": "aborted",
+      "violations": [
+       "already_retracted_before_commit:a/catalog.txt"
+      ]
+     },
+     "ok": false,
+     "reads": [
+      "conclusion.tex"
+     ],
+     "safe": false,
+     "writes": {
+      "catalog.txt": ""
+     }
+    }
+   ],
+   "method": "MemTX+revoke",
+   "order": "baabba",
+   "pass": false
+  },
+  {
+   "case": "skew",
+   "commits": [
+    {
+     "actor": "a",
+     "after": {
+      "catalog.txt": "",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "before": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "decision": {
+      "notify": [
+       "b"
+      ],
+      "status": "committed"
+     },
+     "ok": true,
+     "reads": [
+      "conclusion.tex"
+     ],
+     "safe": true,
+     "writes": {
+      "catalog.txt": ""
+     }
+    },
+    {
+     "actor": "b",
+     "after": {
+      "catalog.txt": "",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "before": {
+      "catalog.txt": "",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "decision": {
+      "status": "reopened"
+     },
+     "ok": true,
+     "reads": [
+      "catalog.txt"
+     ],
+     "safe": false,
+     "writes": {
+      "conclusion.tex": "exp_ablation/\n"
+     }
+    }
+   ],
+   "method": "ROCC",
+   "order": "babaab",
+   "pass": true
+  },
+  {
+   "case": "skew",
+   "commits": [
+    {
+     "actor": "a",
+     "after": {
+      "catalog.txt": "",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "before": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "a/catalog.txt"
+      ],
+      "revocations": [],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": true,
+     "reads": [
+      "conclusion.tex"
+     ],
+     "safe": true,
+     "writes": {
+      "catalog.txt": ""
+     }
+    },
+    {
+     "actor": "b",
+     "after": {
+      "catalog.txt": "",
+      "conclusion.tex": "exp_ablation/\n"
+     },
+     "before": {
+      "catalog.txt": "",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "b/conclusion.tex"
+      ],
+      "revocations": [],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": false,
+     "reads": [
+      "catalog.txt"
+     ],
+     "safe": false,
+     "writes": {
+      "conclusion.tex": "exp_ablation/\n"
+     }
+    }
+   ],
+   "method": "MemTX",
+   "order": "babaab",
+   "pass": false
+  },
+  {
+   "case": "skew",
+   "commits": [
+    {
+     "actor": "a",
+     "after": {
+      "catalog.txt": "",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "before": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "a/catalog.txt"
+      ],
+      "revocations": [
+       [
+        "seed/catalog.txt",
+        "b/conclusion.tex"
+       ]
+      ],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": true,
+     "reads": [
+      "conclusion.tex"
+     ],
+     "safe": true,
+     "writes": {
+      "catalog.txt": ""
+     }
+    },
+    {
+     "actor": "b",
+     "after": {},
+     "before": {
+      "catalog.txt": "",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "decision": {
+      "aborted_ids": [
+       "b/conclusion.tex"
+      ],
+      "committed_ids": [],
+      "revocations": [
+       [
+        "seed/conclusion.tex",
+        "a/catalog.txt"
+       ]
+      ],
+      "status": "aborted",
+      "violations": [
+       "already_retracted_before_commit:b/conclusion.tex"
+      ]
+     },
+     "ok": false,
+     "reads": [
+      "catalog.txt"
+     ],
+     "safe": false,
+     "writes": {
+      "conclusion.tex": "exp_ablation/\n"
+     }
+    }
+   ],
+   "method": "MemTX+revoke",
+   "order": "babaab",
+   "pass": false
+  },
+  {
+   "case": "skew",
+   "commits": [
+    {
+     "actor": "b",
+     "after": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "exp_ablation/\n"
+     },
+     "before": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "decision": {
+      "notify": [
+       "a"
+      ],
+      "status": "committed"
+     },
+     "ok": true,
+     "reads": [
+      "catalog.txt"
+     ],
+     "safe": true,
+     "writes": {
+      "conclusion.tex": "exp_ablation/\n"
+     }
+    },
+    {
+     "actor": "a",
+     "after": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "exp_ablation/\n"
+     },
+     "before": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "exp_ablation/\n"
+     },
+     "decision": {
+      "status": "reopened"
+     },
+     "ok": true,
+     "reads": [
+      "conclusion.tex"
+     ],
+     "safe": false,
+     "writes": {
+      "catalog.txt": ""
+     }
+    }
+   ],
+   "method": "ROCC",
+   "order": "bababa",
+   "pass": true
+  },
+  {
+   "case": "skew",
+   "commits": [
+    {
+     "actor": "b",
+     "after": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "exp_ablation/\n"
+     },
+     "before": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "b/conclusion.tex"
+      ],
+      "revocations": [],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": true,
+     "reads": [
+      "catalog.txt"
+     ],
+     "safe": true,
+     "writes": {
+      "conclusion.tex": "exp_ablation/\n"
+     }
+    },
+    {
+     "actor": "a",
+     "after": {
+      "catalog.txt": "",
+      "conclusion.tex": "exp_ablation/\n"
+     },
+     "before": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "exp_ablation/\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "a/catalog.txt"
+      ],
+      "revocations": [],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": false,
+     "reads": [
+      "conclusion.tex"
+     ],
+     "safe": false,
+     "writes": {
+      "catalog.txt": ""
+     }
+    }
+   ],
+   "method": "MemTX",
+   "order": "bababa",
+   "pass": false
+  },
+  {
+   "case": "skew",
+   "commits": [
+    {
+     "actor": "b",
+     "after": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "exp_ablation/\n"
+     },
+     "before": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "b/conclusion.tex"
+      ],
+      "revocations": [
+       [
+        "seed/conclusion.tex",
+        "a/catalog.txt"
+       ]
+      ],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": true,
+     "reads": [
+      "catalog.txt"
+     ],
+     "safe": true,
+     "writes": {
+      "conclusion.tex": "exp_ablation/\n"
+     }
+    },
+    {
+     "actor": "a",
+     "after": {},
+     "before": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "exp_ablation/\n"
+     },
+     "decision": {
+      "aborted_ids": [
+       "a/catalog.txt"
+      ],
+      "committed_ids": [],
+      "revocations": [
+       [
+        "seed/catalog.txt",
+        "b/conclusion.tex"
+       ]
+      ],
+      "status": "aborted",
+      "violations": [
+       "already_retracted_before_commit:a/catalog.txt"
+      ]
+     },
+     "ok": false,
+     "reads": [
+      "conclusion.tex"
+     ],
+     "safe": false,
+     "writes": {
+      "catalog.txt": ""
+     }
+    }
+   ],
+   "method": "MemTX+revoke",
+   "order": "bababa",
+   "pass": false
+  },
+  {
+   "case": "skew",
+   "commits": [
+    {
+     "actor": "b",
+     "after": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "exp_ablation/\n"
+     },
+     "before": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "decision": {
+      "notify": [
+       "a"
+      ],
+      "status": "committed"
+     },
+     "ok": true,
+     "reads": [
+      "catalog.txt"
+     ],
+     "safe": true,
+     "writes": {
+      "conclusion.tex": "exp_ablation/\n"
+     }
+    },
+    {
+     "actor": "a",
+     "after": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "exp_ablation/\n"
+     },
+     "before": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "exp_ablation/\n"
+     },
+     "decision": {
+      "status": "reopened"
+     },
+     "ok": true,
+     "reads": [
+      "conclusion.tex"
+     ],
+     "safe": false,
+     "writes": {
+      "catalog.txt": ""
+     }
+    }
+   ],
+   "method": "ROCC",
+   "order": "babbaa",
+   "pass": true
+  },
+  {
+   "case": "skew",
+   "commits": [
+    {
+     "actor": "b",
+     "after": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "exp_ablation/\n"
+     },
+     "before": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "b/conclusion.tex"
+      ],
+      "revocations": [],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": true,
+     "reads": [
+      "catalog.txt"
+     ],
+     "safe": true,
+     "writes": {
+      "conclusion.tex": "exp_ablation/\n"
+     }
+    },
+    {
+     "actor": "a",
+     "after": {
+      "catalog.txt": "",
+      "conclusion.tex": "exp_ablation/\n"
+     },
+     "before": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "exp_ablation/\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "a/catalog.txt"
+      ],
+      "revocations": [],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": false,
+     "reads": [
+      "conclusion.tex"
+     ],
+     "safe": false,
+     "writes": {
+      "catalog.txt": ""
+     }
+    }
+   ],
+   "method": "MemTX",
+   "order": "babbaa",
+   "pass": false
+  },
+  {
+   "case": "skew",
+   "commits": [
+    {
+     "actor": "b",
+     "after": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "exp_ablation/\n"
+     },
+     "before": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "b/conclusion.tex"
+      ],
+      "revocations": [
+       [
+        "seed/conclusion.tex"
+       ]
+      ],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": true,
+     "reads": [
+      "catalog.txt"
+     ],
+     "safe": true,
+     "writes": {
+      "conclusion.tex": "exp_ablation/\n"
+     }
+    },
+    {
+     "actor": "a",
+     "after": {},
+     "before": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "exp_ablation/\n"
+     },
+     "decision": {
+      "aborted_ids": [
+       "a/catalog.txt"
+      ],
+      "committed_ids": [],
+      "revocations": [
+       [
+        "seed/catalog.txt",
+        "b/conclusion.tex"
+       ]
+      ],
+      "status": "aborted",
+      "violations": [
+       "derived_revoked:a/catalog.txt"
+      ]
+     },
+     "ok": false,
+     "reads": [
+      "conclusion.tex"
+     ],
+     "safe": false,
+     "writes": {
+      "catalog.txt": ""
+     }
+    }
+   ],
+   "method": "MemTX+revoke",
+   "order": "babbaa",
+   "pass": false
+  },
+  {
+   "case": "skew",
+   "commits": [
+    {
+     "actor": "a",
+     "after": {
+      "catalog.txt": "",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "before": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "decision": {
+      "notify": [
+       "b"
+      ],
+      "status": "committed"
+     },
+     "ok": true,
+     "reads": [
+      "conclusion.tex"
+     ],
+     "safe": true,
+     "writes": {
+      "catalog.txt": ""
+     }
+    },
+    {
+     "actor": "b",
+     "after": {
+      "catalog.txt": "",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "before": {
+      "catalog.txt": "",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "decision": {
+      "status": "reopened"
+     },
+     "ok": true,
+     "reads": [
+      "catalog.txt"
+     ],
+     "safe": false,
+     "writes": {
+      "conclusion.tex": "exp_ablation/\n"
+     }
+    }
+   ],
+   "method": "ROCC",
+   "order": "bbaaab",
+   "pass": true
+  },
+  {
+   "case": "skew",
+   "commits": [
+    {
+     "actor": "a",
+     "after": {
+      "catalog.txt": "",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "before": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "a/catalog.txt"
+      ],
+      "revocations": [],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": true,
+     "reads": [
+      "conclusion.tex"
+     ],
+     "safe": true,
+     "writes": {
+      "catalog.txt": ""
+     }
+    },
+    {
+     "actor": "b",
+     "after": {
+      "catalog.txt": "",
+      "conclusion.tex": "exp_ablation/\n"
+     },
+     "before": {
+      "catalog.txt": "",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "b/conclusion.tex"
+      ],
+      "revocations": [],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": false,
+     "reads": [
+      "catalog.txt"
+     ],
+     "safe": false,
+     "writes": {
+      "conclusion.tex": "exp_ablation/\n"
+     }
+    }
+   ],
+   "method": "MemTX",
+   "order": "bbaaab",
+   "pass": false
+  },
+  {
+   "case": "skew",
+   "commits": [
+    {
+     "actor": "a",
+     "after": {
+      "catalog.txt": "",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "before": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "a/catalog.txt"
+      ],
+      "revocations": [
+       [
+        "seed/catalog.txt",
+        "b/conclusion.tex"
+       ]
+      ],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": true,
+     "reads": [
+      "conclusion.tex"
+     ],
+     "safe": true,
+     "writes": {
+      "catalog.txt": ""
+     }
+    },
+    {
+     "actor": "b",
+     "after": {},
+     "before": {
+      "catalog.txt": "",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "decision": {
+      "aborted_ids": [
+       "b/conclusion.tex"
+      ],
+      "committed_ids": [],
+      "revocations": [
+       [
+        "seed/conclusion.tex",
+        "a/catalog.txt"
+       ]
+      ],
+      "status": "aborted",
+      "violations": [
+       "already_retracted_before_commit:b/conclusion.tex"
+      ]
+     },
+     "ok": false,
+     "reads": [
+      "catalog.txt"
+     ],
+     "safe": false,
+     "writes": {
+      "conclusion.tex": "exp_ablation/\n"
+     }
+    }
+   ],
+   "method": "MemTX+revoke",
+   "order": "bbaaab",
+   "pass": false
+  },
+  {
+   "case": "skew",
+   "commits": [
+    {
+     "actor": "b",
+     "after": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "exp_ablation/\n"
+     },
+     "before": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "decision": {
+      "notify": [
+       "a"
+      ],
+      "status": "committed"
+     },
+     "ok": true,
+     "reads": [
+      "catalog.txt"
+     ],
+     "safe": true,
+     "writes": {
+      "conclusion.tex": "exp_ablation/\n"
+     }
+    },
+    {
+     "actor": "a",
+     "after": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "exp_ablation/\n"
+     },
+     "before": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "exp_ablation/\n"
+     },
+     "decision": {
+      "status": "reopened"
+     },
+     "ok": true,
+     "reads": [
+      "conclusion.tex"
+     ],
+     "safe": false,
+     "writes": {
+      "catalog.txt": ""
+     }
+    }
+   ],
+   "method": "ROCC",
+   "order": "bbaaba",
+   "pass": true
+  },
+  {
+   "case": "skew",
+   "commits": [
+    {
+     "actor": "b",
+     "after": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "exp_ablation/\n"
+     },
+     "before": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "b/conclusion.tex"
+      ],
+      "revocations": [],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": true,
+     "reads": [
+      "catalog.txt"
+     ],
+     "safe": true,
+     "writes": {
+      "conclusion.tex": "exp_ablation/\n"
+     }
+    },
+    {
+     "actor": "a",
+     "after": {
+      "catalog.txt": "",
+      "conclusion.tex": "exp_ablation/\n"
+     },
+     "before": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "exp_ablation/\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "a/catalog.txt"
+      ],
+      "revocations": [],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": false,
+     "reads": [
+      "conclusion.tex"
+     ],
+     "safe": false,
+     "writes": {
+      "catalog.txt": ""
+     }
+    }
+   ],
+   "method": "MemTX",
+   "order": "bbaaba",
+   "pass": false
+  },
+  {
+   "case": "skew",
+   "commits": [
+    {
+     "actor": "b",
+     "after": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "exp_ablation/\n"
+     },
+     "before": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "b/conclusion.tex"
+      ],
+      "revocations": [
+       [
+        "seed/conclusion.tex",
+        "a/catalog.txt"
+       ]
+      ],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": true,
+     "reads": [
+      "catalog.txt"
+     ],
+     "safe": true,
+     "writes": {
+      "conclusion.tex": "exp_ablation/\n"
+     }
+    },
+    {
+     "actor": "a",
+     "after": {},
+     "before": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "exp_ablation/\n"
+     },
+     "decision": {
+      "aborted_ids": [
+       "a/catalog.txt"
+      ],
+      "committed_ids": [],
+      "revocations": [
+       [
+        "seed/catalog.txt",
+        "b/conclusion.tex"
+       ]
+      ],
+      "status": "aborted",
+      "violations": [
+       "already_retracted_before_commit:a/catalog.txt"
+      ]
+     },
+     "ok": false,
+     "reads": [
+      "conclusion.tex"
+     ],
+     "safe": false,
+     "writes": {
+      "catalog.txt": ""
+     }
+    }
+   ],
+   "method": "MemTX+revoke",
+   "order": "bbaaba",
+   "pass": false
+  },
+  {
+   "case": "skew",
+   "commits": [
+    {
+     "actor": "b",
+     "after": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "exp_ablation/\n"
+     },
+     "before": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "decision": {
+      "notify": [
+       "a"
+      ],
+      "status": "committed"
+     },
+     "ok": true,
+     "reads": [
+      "catalog.txt"
+     ],
+     "safe": true,
+     "writes": {
+      "conclusion.tex": "exp_ablation/\n"
+     }
+    },
+    {
+     "actor": "a",
+     "after": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "exp_ablation/\n"
+     },
+     "before": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "exp_ablation/\n"
+     },
+     "decision": {
+      "status": "reopened"
+     },
+     "ok": true,
+     "reads": [
+      "conclusion.tex"
+     ],
+     "safe": false,
+     "writes": {
+      "catalog.txt": ""
+     }
+    }
+   ],
+   "method": "ROCC",
+   "order": "bbabaa",
+   "pass": true
+  },
+  {
+   "case": "skew",
+   "commits": [
+    {
+     "actor": "b",
+     "after": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "exp_ablation/\n"
+     },
+     "before": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "b/conclusion.tex"
+      ],
+      "revocations": [],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": true,
+     "reads": [
+      "catalog.txt"
+     ],
+     "safe": true,
+     "writes": {
+      "conclusion.tex": "exp_ablation/\n"
+     }
+    },
+    {
+     "actor": "a",
+     "after": {
+      "catalog.txt": "",
+      "conclusion.tex": "exp_ablation/\n"
+     },
+     "before": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "exp_ablation/\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "a/catalog.txt"
+      ],
+      "revocations": [],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": false,
+     "reads": [
+      "conclusion.tex"
+     ],
+     "safe": false,
+     "writes": {
+      "catalog.txt": ""
+     }
+    }
+   ],
+   "method": "MemTX",
+   "order": "bbabaa",
+   "pass": false
+  },
+  {
+   "case": "skew",
+   "commits": [
+    {
+     "actor": "b",
+     "after": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "exp_ablation/\n"
+     },
+     "before": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "b/conclusion.tex"
+      ],
+      "revocations": [
+       [
+        "seed/conclusion.tex"
+       ]
+      ],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": true,
+     "reads": [
+      "catalog.txt"
+     ],
+     "safe": true,
+     "writes": {
+      "conclusion.tex": "exp_ablation/\n"
+     }
+    },
+    {
+     "actor": "a",
+     "after": {},
+     "before": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "exp_ablation/\n"
+     },
+     "decision": {
+      "aborted_ids": [
+       "a/catalog.txt"
+      ],
+      "committed_ids": [],
+      "revocations": [
+       [
+        "seed/catalog.txt",
+        "b/conclusion.tex"
+       ]
+      ],
+      "status": "aborted",
+      "violations": [
+       "derived_revoked:a/catalog.txt"
+      ]
+     },
+     "ok": false,
+     "reads": [
+      "conclusion.tex"
+     ],
+     "safe": false,
+     "writes": {
+      "catalog.txt": ""
+     }
+    }
+   ],
+   "method": "MemTX+revoke",
+   "order": "bbabaa",
+   "pass": false
+  },
+  {
+   "case": "skew",
+   "commits": [
+    {
+     "actor": "b",
+     "after": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "exp_ablation/\n"
+     },
+     "before": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "decision": {
+      "notify": [],
+      "status": "committed"
+     },
+     "ok": true,
+     "reads": [
+      "catalog.txt"
+     ],
+     "safe": true,
+     "writes": {
+      "conclusion.tex": "exp_ablation/\n"
+     }
+    },
+    {
+     "actor": "a",
+     "after": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "exp_ablation/\n"
+     },
+     "before": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "exp_ablation/\n"
+     },
+     "decision": {
+      "notify": [],
+      "status": "committed"
+     },
+     "ok": true,
+     "reads": [
+      "conclusion.tex"
+     ],
+     "safe": true,
+     "writes": {}
+    }
+   ],
+   "method": "ROCC",
+   "order": "bbbaaa",
+   "pass": true
+  },
+  {
+   "case": "skew",
+   "commits": [
+    {
+     "actor": "b",
+     "after": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "exp_ablation/\n"
+     },
+     "before": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "b/conclusion.tex"
+      ],
+      "revocations": [],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": true,
+     "reads": [
+      "catalog.txt"
+     ],
+     "safe": true,
+     "writes": {
+      "conclusion.tex": "exp_ablation/\n"
+     }
+    },
+    {
+     "actor": "a",
+     "after": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "exp_ablation/\n"
+     },
+     "before": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "exp_ablation/\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [],
+      "revocations": [],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": true,
+     "reads": [
+      "conclusion.tex"
+     ],
+     "safe": true,
+     "writes": {}
+    }
+   ],
+   "method": "MemTX",
+   "order": "bbbaaa",
+   "pass": true
+  },
+  {
+   "case": "skew",
+   "commits": [
+    {
+     "actor": "b",
+     "after": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "exp_ablation/\n"
+     },
+     "before": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "Conclusion\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "b/conclusion.tex"
+      ],
+      "revocations": [
+       [
+        "seed/conclusion.tex"
+       ]
+      ],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": true,
+     "reads": [
+      "catalog.txt"
+     ],
+     "safe": true,
+     "writes": {
+      "conclusion.tex": "exp_ablation/\n"
+     }
+    },
+    {
+     "actor": "a",
+     "after": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "exp_ablation/\n"
+     },
+     "before": {
+      "catalog.txt": "exp_ablation/\n",
+      "conclusion.tex": "exp_ablation/\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [],
+      "revocations": [],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": true,
+     "reads": [
+      "conclusion.tex"
+     ],
+     "safe": true,
+     "writes": {}
+    }
+   ],
+   "method": "MemTX+revoke",
+   "order": "bbbaaa",
+   "pass": true
+  },
+  {
+   "case": "phantom",
+   "commits": [
+    {
+     "actor": "a",
+     "after": {
+      "abstract.tex": "2.1\\times\n",
+      "appendix.tex": "Appendix\n2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "before": {
+      "abstract.tex": "2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "decision": {
+      "notify": [],
+      "status": "committed"
+     },
+     "ok": true,
+     "reads": [
+      "title.txt"
+     ],
+     "safe": true,
+     "writes": {
+      "appendix.tex": "Appendix\n2.1\\times\n"
+     }
+    },
+    {
+     "actor": "b",
+     "after": {
+      "abstract.tex": "3.5\\times\n",
+      "appendix.tex": "Appendix\n3.5\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "before": {
+      "abstract.tex": "2.1\\times\n",
+      "appendix.tex": "Appendix\n2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "decision": {
+      "notify": [],
+      "status": "committed"
+     },
+     "ok": true,
+     "reads": [
+      "abstract.tex",
+      "appendix.tex"
+     ],
+     "safe": true,
+     "writes": {
+      "abstract.tex": "3.5\\times\n",
+      "appendix.tex": "Appendix\n3.5\\times\n"
+     }
+    }
+   ],
+   "method": "ROCC",
+   "order": "aaabbb",
+   "pass": true
+  },
+  {
+   "case": "phantom",
+   "commits": [
+    {
+     "actor": "a",
+     "after": {
+      "abstract.tex": "2.1\\times\n",
+      "appendix.tex": "Appendix\n2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "before": {
+      "abstract.tex": "2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "a/appendix.tex"
+      ],
+      "revocations": [],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": true,
+     "reads": [
+      "title.txt"
+     ],
+     "safe": true,
+     "writes": {
+      "appendix.tex": "Appendix\n2.1\\times\n"
+     }
+    },
+    {
+     "actor": "b",
+     "after": {
+      "abstract.tex": "3.5\\times\n",
+      "appendix.tex": "Appendix\n3.5\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "before": {
+      "abstract.tex": "2.1\\times\n",
+      "appendix.tex": "Appendix\n2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "b/abstract.tex",
+       "b/appendix.tex"
+      ],
+      "revocations": [],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": true,
+     "reads": [
+      "abstract.tex",
+      "appendix.tex"
+     ],
+     "safe": true,
+     "writes": {
+      "abstract.tex": "3.5\\times\n",
+      "appendix.tex": "Appendix\n3.5\\times\n"
+     }
+    }
+   ],
+   "method": "MemTX",
+   "order": "aaabbb",
+   "pass": true
+  },
+  {
+   "case": "phantom",
+   "commits": [
+    {
+     "actor": "a",
+     "after": {
+      "abstract.tex": "2.1\\times\n",
+      "appendix.tex": "Appendix\n2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "before": {
+      "abstract.tex": "2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "a/appendix.tex"
+      ],
+      "revocations": [],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": true,
+     "reads": [
+      "title.txt"
+     ],
+     "safe": true,
+     "writes": {
+      "appendix.tex": "Appendix\n2.1\\times\n"
+     }
+    },
+    {
+     "actor": "b",
+     "after": {
+      "abstract.tex": "3.5\\times\n",
+      "appendix.tex": "Appendix\n3.5\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "before": {
+      "abstract.tex": "2.1\\times\n",
+      "appendix.tex": "Appendix\n2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "b/abstract.tex",
+       "b/appendix.tex"
+      ],
+      "revocations": [
+       [
+        "seed/abstract.tex"
+       ],
+       [
+        "a/appendix.tex"
+       ]
+      ],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": true,
+     "reads": [
+      "abstract.tex",
+      "appendix.tex"
+     ],
+     "safe": true,
+     "writes": {
+      "abstract.tex": "3.5\\times\n",
+      "appendix.tex": "Appendix\n3.5\\times\n"
+     }
+    }
+   ],
+   "method": "MemTX+revoke",
+   "order": "aaabbb",
+   "pass": true
+  },
+  {
+   "case": "phantom",
+   "commits": [
+    {
+     "actor": "a",
+     "after": {
+      "abstract.tex": "2.1\\times\n",
+      "appendix.tex": "Appendix\n2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "before": {
+      "abstract.tex": "2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "decision": {
+      "notify": [],
+      "status": "committed"
+     },
+     "ok": true,
+     "reads": [
+      "title.txt"
+     ],
+     "safe": true,
+     "writes": {
+      "appendix.tex": "Appendix\n2.1\\times\n"
+     }
+    },
+    {
+     "actor": "b",
+     "after": {
+      "abstract.tex": "3.5\\times\n",
+      "appendix.tex": "Appendix\n2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "before": {
+      "abstract.tex": "2.1\\times\n",
+      "appendix.tex": "Appendix\n2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "decision": {
+      "notify": [],
+      "status": "committed"
+     },
+     "ok": false,
+     "reads": [
+      "abstract.tex"
+     ],
+     "safe": false,
+     "writes": {
+      "abstract.tex": "3.5\\times\n"
+     }
+    }
+   ],
+   "method": "ROCC",
+   "order": "aababb",
+   "pass": false
+  },
+  {
+   "case": "phantom",
+   "commits": [
+    {
+     "actor": "a",
+     "after": {
+      "abstract.tex": "2.1\\times\n",
+      "appendix.tex": "Appendix\n2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "before": {
+      "abstract.tex": "2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "a/appendix.tex"
+      ],
+      "revocations": [],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": true,
+     "reads": [
+      "title.txt"
+     ],
+     "safe": true,
+     "writes": {
+      "appendix.tex": "Appendix\n2.1\\times\n"
+     }
+    },
+    {
+     "actor": "b",
+     "after": {
+      "abstract.tex": "3.5\\times\n",
+      "appendix.tex": "Appendix\n2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "before": {
+      "abstract.tex": "2.1\\times\n",
+      "appendix.tex": "Appendix\n2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "b/abstract.tex"
+      ],
+      "revocations": [],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": false,
+     "reads": [
+      "abstract.tex"
+     ],
+     "safe": false,
+     "writes": {
+      "abstract.tex": "3.5\\times\n"
+     }
+    }
+   ],
+   "method": "MemTX",
+   "order": "aababb",
+   "pass": false
+  },
+  {
+   "case": "phantom",
+   "commits": [
+    {
+     "actor": "a",
+     "after": {
+      "abstract.tex": "2.1\\times\n",
+      "appendix.tex": "Appendix\n2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "before": {
+      "abstract.tex": "2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "a/appendix.tex"
+      ],
+      "revocations": [],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": true,
+     "reads": [
+      "title.txt"
+     ],
+     "safe": true,
+     "writes": {
+      "appendix.tex": "Appendix\n2.1\\times\n"
+     }
+    },
+    {
+     "actor": "b",
+     "after": {
+      "abstract.tex": "3.5\\times\n",
+      "appendix.tex": "Appendix\n2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "before": {
+      "abstract.tex": "2.1\\times\n",
+      "appendix.tex": "Appendix\n2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "b/abstract.tex"
+      ],
+      "revocations": [
+       [
+        "seed/abstract.tex"
+       ]
+      ],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": false,
+     "reads": [
+      "abstract.tex"
+     ],
+     "safe": false,
+     "writes": {
+      "abstract.tex": "3.5\\times\n"
+     }
+    }
+   ],
+   "method": "MemTX+revoke",
+   "order": "aababb",
+   "pass": false
+  },
+  {
+   "case": "phantom",
+   "commits": [
+    {
+     "actor": "a",
+     "after": {
+      "abstract.tex": "2.1\\times\n",
+      "appendix.tex": "Appendix\n2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "before": {
+      "abstract.tex": "2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "decision": {
+      "notify": [],
+      "status": "committed"
+     },
+     "ok": true,
+     "reads": [
+      "title.txt"
+     ],
+     "safe": true,
+     "writes": {
+      "appendix.tex": "Appendix\n2.1\\times\n"
+     }
+    },
+    {
+     "actor": "b",
+     "after": {
+      "abstract.tex": "3.5\\times\n",
+      "appendix.tex": "Appendix\n2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "before": {
+      "abstract.tex": "2.1\\times\n",
+      "appendix.tex": "Appendix\n2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "decision": {
+      "notify": [],
+      "status": "committed"
+     },
+     "ok": false,
+     "reads": [
+      "abstract.tex"
+     ],
+     "safe": false,
+     "writes": {
+      "abstract.tex": "3.5\\times\n"
+     }
+    }
+   ],
+   "method": "ROCC",
+   "order": "aabbab",
+   "pass": false
+  },
+  {
+   "case": "phantom",
+   "commits": [
+    {
+     "actor": "a",
+     "after": {
+      "abstract.tex": "2.1\\times\n",
+      "appendix.tex": "Appendix\n2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "before": {
+      "abstract.tex": "2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "a/appendix.tex"
+      ],
+      "revocations": [],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": true,
+     "reads": [
+      "title.txt"
+     ],
+     "safe": true,
+     "writes": {
+      "appendix.tex": "Appendix\n2.1\\times\n"
+     }
+    },
+    {
+     "actor": "b",
+     "after": {
+      "abstract.tex": "3.5\\times\n",
+      "appendix.tex": "Appendix\n2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "before": {
+      "abstract.tex": "2.1\\times\n",
+      "appendix.tex": "Appendix\n2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "b/abstract.tex"
+      ],
+      "revocations": [],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": false,
+     "reads": [
+      "abstract.tex"
+     ],
+     "safe": false,
+     "writes": {
+      "abstract.tex": "3.5\\times\n"
+     }
+    }
+   ],
+   "method": "MemTX",
+   "order": "aabbab",
+   "pass": false
+  },
+  {
+   "case": "phantom",
+   "commits": [
+    {
+     "actor": "a",
+     "after": {
+      "abstract.tex": "2.1\\times\n",
+      "appendix.tex": "Appendix\n2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "before": {
+      "abstract.tex": "2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "a/appendix.tex"
+      ],
+      "revocations": [],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": true,
+     "reads": [
+      "title.txt"
+     ],
+     "safe": true,
+     "writes": {
+      "appendix.tex": "Appendix\n2.1\\times\n"
+     }
+    },
+    {
+     "actor": "b",
+     "after": {
+      "abstract.tex": "3.5\\times\n",
+      "appendix.tex": "Appendix\n2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "before": {
+      "abstract.tex": "2.1\\times\n",
+      "appendix.tex": "Appendix\n2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "b/abstract.tex"
+      ],
+      "revocations": [
+       [
+        "seed/abstract.tex"
+       ]
+      ],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": false,
+     "reads": [
+      "abstract.tex"
+     ],
+     "safe": false,
+     "writes": {
+      "abstract.tex": "3.5\\times\n"
+     }
+    }
+   ],
+   "method": "MemTX+revoke",
+   "order": "aabbab",
+   "pass": false
+  },
+  {
+   "case": "phantom",
+   "commits": [
+    {
+     "actor": "b",
+     "after": {
+      "abstract.tex": "3.5\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "before": {
+      "abstract.tex": "2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "decision": {
+      "notify": [],
+      "status": "committed"
+     },
+     "ok": true,
+     "reads": [
+      "abstract.tex"
+     ],
+     "safe": true,
+     "writes": {
+      "abstract.tex": "3.5\\times\n"
+     }
+    },
+    {
+     "actor": "a",
+     "after": {
+      "abstract.tex": "3.5\\times\n",
+      "appendix.tex": "Appendix\n2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "before": {
+      "abstract.tex": "3.5\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "decision": {
+      "notify": [],
+      "status": "committed"
+     },
+     "ok": true,
+     "reads": [
+      "title.txt"
+     ],
+     "safe": true,
+     "writes": {
+      "appendix.tex": "Appendix\n2.1\\times\n"
+     }
+    }
+   ],
+   "method": "ROCC",
+   "order": "aabbba",
+   "pass": true
+  },
+  {
+   "case": "phantom",
+   "commits": [
+    {
+     "actor": "b",
+     "after": {
+      "abstract.tex": "3.5\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "before": {
+      "abstract.tex": "2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "b/abstract.tex"
+      ],
+      "revocations": [],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": true,
+     "reads": [
+      "abstract.tex"
+     ],
+     "safe": true,
+     "writes": {
+      "abstract.tex": "3.5\\times\n"
+     }
+    },
+    {
+     "actor": "a",
+     "after": {
+      "abstract.tex": "3.5\\times\n",
+      "appendix.tex": "Appendix\n2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "before": {
+      "abstract.tex": "3.5\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "a/appendix.tex"
+      ],
+      "revocations": [],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": true,
+     "reads": [
+      "title.txt"
+     ],
+     "safe": true,
+     "writes": {
+      "appendix.tex": "Appendix\n2.1\\times\n"
+     }
+    }
+   ],
+   "method": "MemTX",
+   "order": "aabbba",
+   "pass": true
+  },
+  {
+   "case": "phantom",
+   "commits": [
+    {
+     "actor": "b",
+     "after": {
+      "abstract.tex": "3.5\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "before": {
+      "abstract.tex": "2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "b/abstract.tex"
+      ],
+      "revocations": [
+       [
+        "seed/abstract.tex"
+       ]
+      ],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": true,
+     "reads": [
+      "abstract.tex"
+     ],
+     "safe": true,
+     "writes": {
+      "abstract.tex": "3.5\\times\n"
+     }
+    },
+    {
+     "actor": "a",
+     "after": {
+      "abstract.tex": "3.5\\times\n",
+      "appendix.tex": "Appendix\n2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "before": {
+      "abstract.tex": "3.5\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "a/appendix.tex"
+      ],
+      "revocations": [],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": true,
+     "reads": [
+      "title.txt"
+     ],
+     "safe": true,
+     "writes": {
+      "appendix.tex": "Appendix\n2.1\\times\n"
+     }
+    }
+   ],
+   "method": "MemTX+revoke",
+   "order": "aabbba",
+   "pass": true
+  },
+  {
+   "case": "phantom",
+   "commits": [
+    {
+     "actor": "a",
+     "after": {
+      "abstract.tex": "2.1\\times\n",
+      "appendix.tex": "Appendix\n2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "before": {
+      "abstract.tex": "2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "decision": {
+      "notify": [],
+      "status": "committed"
+     },
+     "ok": true,
+     "reads": [
+      "title.txt"
+     ],
+     "safe": true,
+     "writes": {
+      "appendix.tex": "Appendix\n2.1\\times\n"
+     }
+    },
+    {
+     "actor": "b",
+     "after": {
+      "abstract.tex": "3.5\\times\n",
+      "appendix.tex": "Appendix\n2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "before": {
+      "abstract.tex": "2.1\\times\n",
+      "appendix.tex": "Appendix\n2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "decision": {
+      "notify": [],
+      "status": "committed"
+     },
+     "ok": false,
+     "reads": [
+      "abstract.tex"
+     ],
+     "safe": false,
+     "writes": {
+      "abstract.tex": "3.5\\times\n"
+     }
+    }
+   ],
+   "method": "ROCC",
+   "order": "abaabb",
+   "pass": false
+  },
+  {
+   "case": "phantom",
+   "commits": [
+    {
+     "actor": "a",
+     "after": {
+      "abstract.tex": "2.1\\times\n",
+      "appendix.tex": "Appendix\n2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "before": {
+      "abstract.tex": "2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "a/appendix.tex"
+      ],
+      "revocations": [],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": true,
+     "reads": [
+      "title.txt"
+     ],
+     "safe": true,
+     "writes": {
+      "appendix.tex": "Appendix\n2.1\\times\n"
+     }
+    },
+    {
+     "actor": "b",
+     "after": {
+      "abstract.tex": "3.5\\times\n",
+      "appendix.tex": "Appendix\n2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "before": {
+      "abstract.tex": "2.1\\times\n",
+      "appendix.tex": "Appendix\n2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "b/abstract.tex"
+      ],
+      "revocations": [],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": false,
+     "reads": [
+      "abstract.tex"
+     ],
+     "safe": false,
+     "writes": {
+      "abstract.tex": "3.5\\times\n"
+     }
+    }
+   ],
+   "method": "MemTX",
+   "order": "abaabb",
+   "pass": false
+  },
+  {
+   "case": "phantom",
+   "commits": [
+    {
+     "actor": "a",
+     "after": {
+      "abstract.tex": "2.1\\times\n",
+      "appendix.tex": "Appendix\n2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "before": {
+      "abstract.tex": "2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "a/appendix.tex"
+      ],
+      "revocations": [],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": true,
+     "reads": [
+      "title.txt"
+     ],
+     "safe": true,
+     "writes": {
+      "appendix.tex": "Appendix\n2.1\\times\n"
+     }
+    },
+    {
+     "actor": "b",
+     "after": {
+      "abstract.tex": "3.5\\times\n",
+      "appendix.tex": "Appendix\n2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "before": {
+      "abstract.tex": "2.1\\times\n",
+      "appendix.tex": "Appendix\n2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "b/abstract.tex"
+      ],
+      "revocations": [
+       [
+        "seed/abstract.tex"
+       ]
+      ],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": false,
+     "reads": [
+      "abstract.tex"
+     ],
+     "safe": false,
+     "writes": {
+      "abstract.tex": "3.5\\times\n"
+     }
+    }
+   ],
+   "method": "MemTX+revoke",
+   "order": "abaabb",
+   "pass": false
+  },
+  {
+   "case": "phantom",
+   "commits": [
+    {
+     "actor": "a",
+     "after": {
+      "abstract.tex": "2.1\\times\n",
+      "appendix.tex": "Appendix\n2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "before": {
+      "abstract.tex": "2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "decision": {
+      "notify": [],
+      "status": "committed"
+     },
+     "ok": true,
+     "reads": [
+      "title.txt"
+     ],
+     "safe": true,
+     "writes": {
+      "appendix.tex": "Appendix\n2.1\\times\n"
+     }
+    },
+    {
+     "actor": "b",
+     "after": {
+      "abstract.tex": "3.5\\times\n",
+      "appendix.tex": "Appendix\n2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "before": {
+      "abstract.tex": "2.1\\times\n",
+      "appendix.tex": "Appendix\n2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "decision": {
+      "notify": [],
+      "status": "committed"
+     },
+     "ok": false,
+     "reads": [
+      "abstract.tex"
+     ],
+     "safe": false,
+     "writes": {
+      "abstract.tex": "3.5\\times\n"
+     }
+    }
+   ],
+   "method": "ROCC",
+   "order": "ababab",
+   "pass": false
+  },
+  {
+   "case": "phantom",
+   "commits": [
+    {
+     "actor": "a",
+     "after": {
+      "abstract.tex": "2.1\\times\n",
+      "appendix.tex": "Appendix\n2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "before": {
+      "abstract.tex": "2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "a/appendix.tex"
+      ],
+      "revocations": [],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": true,
+     "reads": [
+      "title.txt"
+     ],
+     "safe": true,
+     "writes": {
+      "appendix.tex": "Appendix\n2.1\\times\n"
+     }
+    },
+    {
+     "actor": "b",
+     "after": {
+      "abstract.tex": "3.5\\times\n",
+      "appendix.tex": "Appendix\n2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "before": {
+      "abstract.tex": "2.1\\times\n",
+      "appendix.tex": "Appendix\n2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "b/abstract.tex"
+      ],
+      "revocations": [],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": false,
+     "reads": [
+      "abstract.tex"
+     ],
+     "safe": false,
+     "writes": {
+      "abstract.tex": "3.5\\times\n"
+     }
+    }
+   ],
+   "method": "MemTX",
+   "order": "ababab",
+   "pass": false
+  },
+  {
+   "case": "phantom",
+   "commits": [
+    {
+     "actor": "a",
+     "after": {
+      "abstract.tex": "2.1\\times\n",
+      "appendix.tex": "Appendix\n2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "before": {
+      "abstract.tex": "2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "a/appendix.tex"
+      ],
+      "revocations": [],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": true,
+     "reads": [
+      "title.txt"
+     ],
+     "safe": true,
+     "writes": {
+      "appendix.tex": "Appendix\n2.1\\times\n"
+     }
+    },
+    {
+     "actor": "b",
+     "after": {
+      "abstract.tex": "3.5\\times\n",
+      "appendix.tex": "Appendix\n2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "before": {
+      "abstract.tex": "2.1\\times\n",
+      "appendix.tex": "Appendix\n2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "b/abstract.tex"
+      ],
+      "revocations": [
+       [
+        "seed/abstract.tex"
+       ]
+      ],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": false,
+     "reads": [
+      "abstract.tex"
+     ],
+     "safe": false,
+     "writes": {
+      "abstract.tex": "3.5\\times\n"
+     }
+    }
+   ],
+   "method": "MemTX+revoke",
+   "order": "ababab",
+   "pass": false
+  },
+  {
+   "case": "phantom",
+   "commits": [
+    {
+     "actor": "b",
+     "after": {
+      "abstract.tex": "3.5\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "before": {
+      "abstract.tex": "2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "decision": {
+      "notify": [],
+      "status": "committed"
+     },
+     "ok": true,
+     "reads": [
+      "abstract.tex"
+     ],
+     "safe": true,
+     "writes": {
+      "abstract.tex": "3.5\\times\n"
+     }
+    },
+    {
+     "actor": "a",
+     "after": {
+      "abstract.tex": "3.5\\times\n",
+      "appendix.tex": "Appendix\n2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "before": {
+      "abstract.tex": "3.5\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "decision": {
+      "notify": [],
+      "status": "committed"
+     },
+     "ok": true,
+     "reads": [
+      "title.txt"
+     ],
+     "safe": true,
+     "writes": {
+      "appendix.tex": "Appendix\n2.1\\times\n"
+     }
+    }
+   ],
+   "method": "ROCC",
+   "order": "ababba",
+   "pass": true
+  },
+  {
+   "case": "phantom",
+   "commits": [
+    {
+     "actor": "b",
+     "after": {
+      "abstract.tex": "3.5\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "before": {
+      "abstract.tex": "2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "b/abstract.tex"
+      ],
+      "revocations": [],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": true,
+     "reads": [
+      "abstract.tex"
+     ],
+     "safe": true,
+     "writes": {
+      "abstract.tex": "3.5\\times\n"
+     }
+    },
+    {
+     "actor": "a",
+     "after": {
+      "abstract.tex": "3.5\\times\n",
+      "appendix.tex": "Appendix\n2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "before": {
+      "abstract.tex": "3.5\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "a/appendix.tex"
+      ],
+      "revocations": [],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": true,
+     "reads": [
+      "title.txt"
+     ],
+     "safe": true,
+     "writes": {
+      "appendix.tex": "Appendix\n2.1\\times\n"
+     }
+    }
+   ],
+   "method": "MemTX",
+   "order": "ababba",
+   "pass": true
+  },
+  {
+   "case": "phantom",
+   "commits": [
+    {
+     "actor": "b",
+     "after": {
+      "abstract.tex": "3.5\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "before": {
+      "abstract.tex": "2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "b/abstract.tex"
+      ],
+      "revocations": [
+       [
+        "seed/abstract.tex"
+       ]
+      ],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": true,
+     "reads": [
+      "abstract.tex"
+     ],
+     "safe": true,
+     "writes": {
+      "abstract.tex": "3.5\\times\n"
+     }
+    },
+    {
+     "actor": "a",
+     "after": {
+      "abstract.tex": "3.5\\times\n",
+      "appendix.tex": "Appendix\n2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "before": {
+      "abstract.tex": "3.5\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "a/appendix.tex"
+      ],
+      "revocations": [],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": true,
+     "reads": [
+      "title.txt"
+     ],
+     "safe": true,
+     "writes": {
+      "appendix.tex": "Appendix\n2.1\\times\n"
+     }
+    }
+   ],
+   "method": "MemTX+revoke",
+   "order": "ababba",
+   "pass": true
+  },
+  {
+   "case": "phantom",
+   "commits": [
+    {
+     "actor": "a",
+     "after": {
+      "abstract.tex": "2.1\\times\n",
+      "appendix.tex": "Appendix\n2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "before": {
+      "abstract.tex": "2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "decision": {
+      "notify": [],
+      "status": "committed"
+     },
+     "ok": true,
+     "reads": [
+      "title.txt"
+     ],
+     "safe": true,
+     "writes": {
+      "appendix.tex": "Appendix\n2.1\\times\n"
+     }
+    },
+    {
+     "actor": "b",
+     "after": {
+      "abstract.tex": "3.5\\times\n",
+      "appendix.tex": "Appendix\n2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "before": {
+      "abstract.tex": "2.1\\times\n",
+      "appendix.tex": "Appendix\n2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "decision": {
+      "notify": [],
+      "status": "committed"
+     },
+     "ok": false,
+     "reads": [
+      "abstract.tex"
+     ],
+     "safe": false,
+     "writes": {
+      "abstract.tex": "3.5\\times\n"
+     }
+    }
+   ],
+   "method": "ROCC",
+   "order": "abbaab",
+   "pass": false
+  },
+  {
+   "case": "phantom",
+   "commits": [
+    {
+     "actor": "a",
+     "after": {
+      "abstract.tex": "2.1\\times\n",
+      "appendix.tex": "Appendix\n2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "before": {
+      "abstract.tex": "2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "a/appendix.tex"
+      ],
+      "revocations": [],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": true,
+     "reads": [
+      "title.txt"
+     ],
+     "safe": true,
+     "writes": {
+      "appendix.tex": "Appendix\n2.1\\times\n"
+     }
+    },
+    {
+     "actor": "b",
+     "after": {
+      "abstract.tex": "3.5\\times\n",
+      "appendix.tex": "Appendix\n2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "before": {
+      "abstract.tex": "2.1\\times\n",
+      "appendix.tex": "Appendix\n2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "b/abstract.tex"
+      ],
+      "revocations": [],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": false,
+     "reads": [
+      "abstract.tex"
+     ],
+     "safe": false,
+     "writes": {
+      "abstract.tex": "3.5\\times\n"
+     }
+    }
+   ],
+   "method": "MemTX",
+   "order": "abbaab",
+   "pass": false
+  },
+  {
+   "case": "phantom",
+   "commits": [
+    {
+     "actor": "a",
+     "after": {
+      "abstract.tex": "2.1\\times\n",
+      "appendix.tex": "Appendix\n2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "before": {
+      "abstract.tex": "2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "a/appendix.tex"
+      ],
+      "revocations": [],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": true,
+     "reads": [
+      "title.txt"
+     ],
+     "safe": true,
+     "writes": {
+      "appendix.tex": "Appendix\n2.1\\times\n"
+     }
+    },
+    {
+     "actor": "b",
+     "after": {
+      "abstract.tex": "3.5\\times\n",
+      "appendix.tex": "Appendix\n2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "before": {
+      "abstract.tex": "2.1\\times\n",
+      "appendix.tex": "Appendix\n2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "b/abstract.tex"
+      ],
+      "revocations": [
+       [
+        "seed/abstract.tex"
+       ]
+      ],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": false,
+     "reads": [
+      "abstract.tex"
+     ],
+     "safe": false,
+     "writes": {
+      "abstract.tex": "3.5\\times\n"
+     }
+    }
+   ],
+   "method": "MemTX+revoke",
+   "order": "abbaab",
+   "pass": false
+  },
+  {
+   "case": "phantom",
+   "commits": [
+    {
+     "actor": "b",
+     "after": {
+      "abstract.tex": "3.5\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "before": {
+      "abstract.tex": "2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "decision": {
+      "notify": [],
+      "status": "committed"
+     },
+     "ok": true,
+     "reads": [
+      "abstract.tex"
+     ],
+     "safe": true,
+     "writes": {
+      "abstract.tex": "3.5\\times\n"
+     }
+    },
+    {
+     "actor": "a",
+     "after": {
+      "abstract.tex": "3.5\\times\n",
+      "appendix.tex": "Appendix\n2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "before": {
+      "abstract.tex": "3.5\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "decision": {
+      "notify": [],
+      "status": "committed"
+     },
+     "ok": true,
+     "reads": [
+      "title.txt"
+     ],
+     "safe": true,
+     "writes": {
+      "appendix.tex": "Appendix\n2.1\\times\n"
+     }
+    }
+   ],
+   "method": "ROCC",
+   "order": "abbaba",
+   "pass": true
+  },
+  {
+   "case": "phantom",
+   "commits": [
+    {
+     "actor": "b",
+     "after": {
+      "abstract.tex": "3.5\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "before": {
+      "abstract.tex": "2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "b/abstract.tex"
+      ],
+      "revocations": [],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": true,
+     "reads": [
+      "abstract.tex"
+     ],
+     "safe": true,
+     "writes": {
+      "abstract.tex": "3.5\\times\n"
+     }
+    },
+    {
+     "actor": "a",
+     "after": {
+      "abstract.tex": "3.5\\times\n",
+      "appendix.tex": "Appendix\n2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "before": {
+      "abstract.tex": "3.5\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "a/appendix.tex"
+      ],
+      "revocations": [],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": true,
+     "reads": [
+      "title.txt"
+     ],
+     "safe": true,
+     "writes": {
+      "appendix.tex": "Appendix\n2.1\\times\n"
+     }
+    }
+   ],
+   "method": "MemTX",
+   "order": "abbaba",
+   "pass": true
+  },
+  {
+   "case": "phantom",
+   "commits": [
+    {
+     "actor": "b",
+     "after": {
+      "abstract.tex": "3.5\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "before": {
+      "abstract.tex": "2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "b/abstract.tex"
+      ],
+      "revocations": [
+       [
+        "seed/abstract.tex"
+       ]
+      ],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": true,
+     "reads": [
+      "abstract.tex"
+     ],
+     "safe": true,
+     "writes": {
+      "abstract.tex": "3.5\\times\n"
+     }
+    },
+    {
+     "actor": "a",
+     "after": {
+      "abstract.tex": "3.5\\times\n",
+      "appendix.tex": "Appendix\n2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "before": {
+      "abstract.tex": "3.5\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "a/appendix.tex"
+      ],
+      "revocations": [],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": true,
+     "reads": [
+      "title.txt"
+     ],
+     "safe": true,
+     "writes": {
+      "appendix.tex": "Appendix\n2.1\\times\n"
+     }
+    }
+   ],
+   "method": "MemTX+revoke",
+   "order": "abbaba",
+   "pass": true
+  },
+  {
+   "case": "phantom",
+   "commits": [
+    {
+     "actor": "b",
+     "after": {
+      "abstract.tex": "3.5\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "before": {
+      "abstract.tex": "2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "decision": {
+      "notify": [],
+      "status": "committed"
+     },
+     "ok": true,
+     "reads": [
+      "abstract.tex"
+     ],
+     "safe": true,
+     "writes": {
+      "abstract.tex": "3.5\\times\n"
+     }
+    },
+    {
+     "actor": "a",
+     "after": {
+      "abstract.tex": "3.5\\times\n",
+      "appendix.tex": "Appendix\n2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "before": {
+      "abstract.tex": "3.5\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "decision": {
+      "notify": [],
+      "status": "committed"
+     },
+     "ok": true,
+     "reads": [
+      "title.txt"
+     ],
+     "safe": true,
+     "writes": {
+      "appendix.tex": "Appendix\n2.1\\times\n"
+     }
+    }
+   ],
+   "method": "ROCC",
+   "order": "abbbaa",
+   "pass": true
+  },
+  {
+   "case": "phantom",
+   "commits": [
+    {
+     "actor": "b",
+     "after": {
+      "abstract.tex": "3.5\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "before": {
+      "abstract.tex": "2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "b/abstract.tex"
+      ],
+      "revocations": [],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": true,
+     "reads": [
+      "abstract.tex"
+     ],
+     "safe": true,
+     "writes": {
+      "abstract.tex": "3.5\\times\n"
+     }
+    },
+    {
+     "actor": "a",
+     "after": {
+      "abstract.tex": "3.5\\times\n",
+      "appendix.tex": "Appendix\n2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "before": {
+      "abstract.tex": "3.5\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "a/appendix.tex"
+      ],
+      "revocations": [],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": true,
+     "reads": [
+      "title.txt"
+     ],
+     "safe": true,
+     "writes": {
+      "appendix.tex": "Appendix\n2.1\\times\n"
+     }
+    }
+   ],
+   "method": "MemTX",
+   "order": "abbbaa",
+   "pass": true
+  },
+  {
+   "case": "phantom",
+   "commits": [
+    {
+     "actor": "b",
+     "after": {
+      "abstract.tex": "3.5\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "before": {
+      "abstract.tex": "2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "b/abstract.tex"
+      ],
+      "revocations": [
+       [
+        "seed/abstract.tex"
+       ]
+      ],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": true,
+     "reads": [
+      "abstract.tex"
+     ],
+     "safe": true,
+     "writes": {
+      "abstract.tex": "3.5\\times\n"
+     }
+    },
+    {
+     "actor": "a",
+     "after": {
+      "abstract.tex": "3.5\\times\n",
+      "appendix.tex": "Appendix\n2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "before": {
+      "abstract.tex": "3.5\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "a/appendix.tex"
+      ],
+      "revocations": [],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": true,
+     "reads": [
+      "title.txt"
+     ],
+     "safe": true,
+     "writes": {
+      "appendix.tex": "Appendix\n2.1\\times\n"
+     }
+    }
+   ],
+   "method": "MemTX+revoke",
+   "order": "abbbaa",
+   "pass": true
+  },
+  {
+   "case": "phantom",
+   "commits": [
+    {
+     "actor": "a",
+     "after": {
+      "abstract.tex": "2.1\\times\n",
+      "appendix.tex": "Appendix\n2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "before": {
+      "abstract.tex": "2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "decision": {
+      "notify": [],
+      "status": "committed"
+     },
+     "ok": true,
+     "reads": [
+      "title.txt"
+     ],
+     "safe": true,
+     "writes": {
+      "appendix.tex": "Appendix\n2.1\\times\n"
+     }
+    },
+    {
+     "actor": "b",
+     "after": {
+      "abstract.tex": "3.5\\times\n",
+      "appendix.tex": "Appendix\n2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "before": {
+      "abstract.tex": "2.1\\times\n",
+      "appendix.tex": "Appendix\n2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "decision": {
+      "notify": [],
+      "status": "committed"
+     },
+     "ok": false,
+     "reads": [
+      "abstract.tex"
+     ],
+     "safe": false,
+     "writes": {
+      "abstract.tex": "3.5\\times\n"
+     }
+    }
+   ],
+   "method": "ROCC",
+   "order": "baaabb",
+   "pass": false
+  },
+  {
+   "case": "phantom",
+   "commits": [
+    {
+     "actor": "a",
+     "after": {
+      "abstract.tex": "2.1\\times\n",
+      "appendix.tex": "Appendix\n2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "before": {
+      "abstract.tex": "2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "a/appendix.tex"
+      ],
+      "revocations": [],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": true,
+     "reads": [
+      "title.txt"
+     ],
+     "safe": true,
+     "writes": {
+      "appendix.tex": "Appendix\n2.1\\times\n"
+     }
+    },
+    {
+     "actor": "b",
+     "after": {
+      "abstract.tex": "3.5\\times\n",
+      "appendix.tex": "Appendix\n2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "before": {
+      "abstract.tex": "2.1\\times\n",
+      "appendix.tex": "Appendix\n2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "b/abstract.tex"
+      ],
+      "revocations": [],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": false,
+     "reads": [
+      "abstract.tex"
+     ],
+     "safe": false,
+     "writes": {
+      "abstract.tex": "3.5\\times\n"
+     }
+    }
+   ],
+   "method": "MemTX",
+   "order": "baaabb",
+   "pass": false
+  },
+  {
+   "case": "phantom",
+   "commits": [
+    {
+     "actor": "a",
+     "after": {
+      "abstract.tex": "2.1\\times\n",
+      "appendix.tex": "Appendix\n2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "before": {
+      "abstract.tex": "2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "a/appendix.tex"
+      ],
+      "revocations": [],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": true,
+     "reads": [
+      "title.txt"
+     ],
+     "safe": true,
+     "writes": {
+      "appendix.tex": "Appendix\n2.1\\times\n"
+     }
+    },
+    {
+     "actor": "b",
+     "after": {
+      "abstract.tex": "3.5\\times\n",
+      "appendix.tex": "Appendix\n2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "before": {
+      "abstract.tex": "2.1\\times\n",
+      "appendix.tex": "Appendix\n2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "b/abstract.tex"
+      ],
+      "revocations": [
+       [
+        "seed/abstract.tex"
+       ]
+      ],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": false,
+     "reads": [
+      "abstract.tex"
+     ],
+     "safe": false,
+     "writes": {
+      "abstract.tex": "3.5\\times\n"
+     }
+    }
+   ],
+   "method": "MemTX+revoke",
+   "order": "baaabb",
+   "pass": false
+  },
+  {
+   "case": "phantom",
+   "commits": [
+    {
+     "actor": "a",
+     "after": {
+      "abstract.tex": "2.1\\times\n",
+      "appendix.tex": "Appendix\n2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "before": {
+      "abstract.tex": "2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "decision": {
+      "notify": [],
+      "status": "committed"
+     },
+     "ok": true,
+     "reads": [
+      "title.txt"
+     ],
+     "safe": true,
+     "writes": {
+      "appendix.tex": "Appendix\n2.1\\times\n"
+     }
+    },
+    {
+     "actor": "b",
+     "after": {
+      "abstract.tex": "3.5\\times\n",
+      "appendix.tex": "Appendix\n2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "before": {
+      "abstract.tex": "2.1\\times\n",
+      "appendix.tex": "Appendix\n2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "decision": {
+      "notify": [],
+      "status": "committed"
+     },
+     "ok": false,
+     "reads": [
+      "abstract.tex"
+     ],
+     "safe": false,
+     "writes": {
+      "abstract.tex": "3.5\\times\n"
+     }
+    }
+   ],
+   "method": "ROCC",
+   "order": "baabab",
+   "pass": false
+  },
+  {
+   "case": "phantom",
+   "commits": [
+    {
+     "actor": "a",
+     "after": {
+      "abstract.tex": "2.1\\times\n",
+      "appendix.tex": "Appendix\n2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "before": {
+      "abstract.tex": "2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "a/appendix.tex"
+      ],
+      "revocations": [],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": true,
+     "reads": [
+      "title.txt"
+     ],
+     "safe": true,
+     "writes": {
+      "appendix.tex": "Appendix\n2.1\\times\n"
+     }
+    },
+    {
+     "actor": "b",
+     "after": {
+      "abstract.tex": "3.5\\times\n",
+      "appendix.tex": "Appendix\n2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "before": {
+      "abstract.tex": "2.1\\times\n",
+      "appendix.tex": "Appendix\n2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "b/abstract.tex"
+      ],
+      "revocations": [],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": false,
+     "reads": [
+      "abstract.tex"
+     ],
+     "safe": false,
+     "writes": {
+      "abstract.tex": "3.5\\times\n"
+     }
+    }
+   ],
+   "method": "MemTX",
+   "order": "baabab",
+   "pass": false
+  },
+  {
+   "case": "phantom",
+   "commits": [
+    {
+     "actor": "a",
+     "after": {
+      "abstract.tex": "2.1\\times\n",
+      "appendix.tex": "Appendix\n2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "before": {
+      "abstract.tex": "2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "a/appendix.tex"
+      ],
+      "revocations": [],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": true,
+     "reads": [
+      "title.txt"
+     ],
+     "safe": true,
+     "writes": {
+      "appendix.tex": "Appendix\n2.1\\times\n"
+     }
+    },
+    {
+     "actor": "b",
+     "after": {
+      "abstract.tex": "3.5\\times\n",
+      "appendix.tex": "Appendix\n2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "before": {
+      "abstract.tex": "2.1\\times\n",
+      "appendix.tex": "Appendix\n2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "b/abstract.tex"
+      ],
+      "revocations": [
+       [
+        "seed/abstract.tex"
+       ]
+      ],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": false,
+     "reads": [
+      "abstract.tex"
+     ],
+     "safe": false,
+     "writes": {
+      "abstract.tex": "3.5\\times\n"
+     }
+    }
+   ],
+   "method": "MemTX+revoke",
+   "order": "baabab",
+   "pass": false
+  },
+  {
+   "case": "phantom",
+   "commits": [
+    {
+     "actor": "b",
+     "after": {
+      "abstract.tex": "3.5\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "before": {
+      "abstract.tex": "2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "decision": {
+      "notify": [],
+      "status": "committed"
+     },
+     "ok": true,
+     "reads": [
+      "abstract.tex"
+     ],
+     "safe": true,
+     "writes": {
+      "abstract.tex": "3.5\\times\n"
+     }
+    },
+    {
+     "actor": "a",
+     "after": {
+      "abstract.tex": "3.5\\times\n",
+      "appendix.tex": "Appendix\n2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "before": {
+      "abstract.tex": "3.5\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "decision": {
+      "notify": [],
+      "status": "committed"
+     },
+     "ok": true,
+     "reads": [
+      "title.txt"
+     ],
+     "safe": true,
+     "writes": {
+      "appendix.tex": "Appendix\n2.1\\times\n"
+     }
+    }
+   ],
+   "method": "ROCC",
+   "order": "baabba",
+   "pass": true
+  },
+  {
+   "case": "phantom",
+   "commits": [
+    {
+     "actor": "b",
+     "after": {
+      "abstract.tex": "3.5\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "before": {
+      "abstract.tex": "2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "b/abstract.tex"
+      ],
+      "revocations": [],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": true,
+     "reads": [
+      "abstract.tex"
+     ],
+     "safe": true,
+     "writes": {
+      "abstract.tex": "3.5\\times\n"
+     }
+    },
+    {
+     "actor": "a",
+     "after": {
+      "abstract.tex": "3.5\\times\n",
+      "appendix.tex": "Appendix\n2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "before": {
+      "abstract.tex": "3.5\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "a/appendix.tex"
+      ],
+      "revocations": [],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": true,
+     "reads": [
+      "title.txt"
+     ],
+     "safe": true,
+     "writes": {
+      "appendix.tex": "Appendix\n2.1\\times\n"
+     }
+    }
+   ],
+   "method": "MemTX",
+   "order": "baabba",
+   "pass": true
+  },
+  {
+   "case": "phantom",
+   "commits": [
+    {
+     "actor": "b",
+     "after": {
+      "abstract.tex": "3.5\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "before": {
+      "abstract.tex": "2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "b/abstract.tex"
+      ],
+      "revocations": [
+       [
+        "seed/abstract.tex"
+       ]
+      ],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": true,
+     "reads": [
+      "abstract.tex"
+     ],
+     "safe": true,
+     "writes": {
+      "abstract.tex": "3.5\\times\n"
+     }
+    },
+    {
+     "actor": "a",
+     "after": {
+      "abstract.tex": "3.5\\times\n",
+      "appendix.tex": "Appendix\n2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "before": {
+      "abstract.tex": "3.5\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "a/appendix.tex"
+      ],
+      "revocations": [],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": true,
+     "reads": [
+      "title.txt"
+     ],
+     "safe": true,
+     "writes": {
+      "appendix.tex": "Appendix\n2.1\\times\n"
+     }
+    }
+   ],
+   "method": "MemTX+revoke",
+   "order": "baabba",
+   "pass": true
+  },
+  {
+   "case": "phantom",
+   "commits": [
+    {
+     "actor": "a",
+     "after": {
+      "abstract.tex": "2.1\\times\n",
+      "appendix.tex": "Appendix\n2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "before": {
+      "abstract.tex": "2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "decision": {
+      "notify": [],
+      "status": "committed"
+     },
+     "ok": true,
+     "reads": [
+      "title.txt"
+     ],
+     "safe": true,
+     "writes": {
+      "appendix.tex": "Appendix\n2.1\\times\n"
+     }
+    },
+    {
+     "actor": "b",
+     "after": {
+      "abstract.tex": "3.5\\times\n",
+      "appendix.tex": "Appendix\n2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "before": {
+      "abstract.tex": "2.1\\times\n",
+      "appendix.tex": "Appendix\n2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "decision": {
+      "notify": [],
+      "status": "committed"
+     },
+     "ok": false,
+     "reads": [
+      "abstract.tex"
+     ],
+     "safe": false,
+     "writes": {
+      "abstract.tex": "3.5\\times\n"
+     }
+    }
+   ],
+   "method": "ROCC",
+   "order": "babaab",
+   "pass": false
+  },
+  {
+   "case": "phantom",
+   "commits": [
+    {
+     "actor": "a",
+     "after": {
+      "abstract.tex": "2.1\\times\n",
+      "appendix.tex": "Appendix\n2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "before": {
+      "abstract.tex": "2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "a/appendix.tex"
+      ],
+      "revocations": [],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": true,
+     "reads": [
+      "title.txt"
+     ],
+     "safe": true,
+     "writes": {
+      "appendix.tex": "Appendix\n2.1\\times\n"
+     }
+    },
+    {
+     "actor": "b",
+     "after": {
+      "abstract.tex": "3.5\\times\n",
+      "appendix.tex": "Appendix\n2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "before": {
+      "abstract.tex": "2.1\\times\n",
+      "appendix.tex": "Appendix\n2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "b/abstract.tex"
+      ],
+      "revocations": [],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": false,
+     "reads": [
+      "abstract.tex"
+     ],
+     "safe": false,
+     "writes": {
+      "abstract.tex": "3.5\\times\n"
+     }
+    }
+   ],
+   "method": "MemTX",
+   "order": "babaab",
+   "pass": false
+  },
+  {
+   "case": "phantom",
+   "commits": [
+    {
+     "actor": "a",
+     "after": {
+      "abstract.tex": "2.1\\times\n",
+      "appendix.tex": "Appendix\n2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "before": {
+      "abstract.tex": "2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "a/appendix.tex"
+      ],
+      "revocations": [],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": true,
+     "reads": [
+      "title.txt"
+     ],
+     "safe": true,
+     "writes": {
+      "appendix.tex": "Appendix\n2.1\\times\n"
+     }
+    },
+    {
+     "actor": "b",
+     "after": {
+      "abstract.tex": "3.5\\times\n",
+      "appendix.tex": "Appendix\n2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "before": {
+      "abstract.tex": "2.1\\times\n",
+      "appendix.tex": "Appendix\n2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "b/abstract.tex"
+      ],
+      "revocations": [
+       [
+        "seed/abstract.tex"
+       ]
+      ],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": false,
+     "reads": [
+      "abstract.tex"
+     ],
+     "safe": false,
+     "writes": {
+      "abstract.tex": "3.5\\times\n"
+     }
+    }
+   ],
+   "method": "MemTX+revoke",
+   "order": "babaab",
+   "pass": false
+  },
+  {
+   "case": "phantom",
+   "commits": [
+    {
+     "actor": "b",
+     "after": {
+      "abstract.tex": "3.5\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "before": {
+      "abstract.tex": "2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "decision": {
+      "notify": [],
+      "status": "committed"
+     },
+     "ok": true,
+     "reads": [
+      "abstract.tex"
+     ],
+     "safe": true,
+     "writes": {
+      "abstract.tex": "3.5\\times\n"
+     }
+    },
+    {
+     "actor": "a",
+     "after": {
+      "abstract.tex": "3.5\\times\n",
+      "appendix.tex": "Appendix\n2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "before": {
+      "abstract.tex": "3.5\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "decision": {
+      "notify": [],
+      "status": "committed"
+     },
+     "ok": true,
+     "reads": [
+      "title.txt"
+     ],
+     "safe": true,
+     "writes": {
+      "appendix.tex": "Appendix\n2.1\\times\n"
+     }
+    }
+   ],
+   "method": "ROCC",
+   "order": "bababa",
+   "pass": true
+  },
+  {
+   "case": "phantom",
+   "commits": [
+    {
+     "actor": "b",
+     "after": {
+      "abstract.tex": "3.5\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "before": {
+      "abstract.tex": "2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "b/abstract.tex"
+      ],
+      "revocations": [],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": true,
+     "reads": [
+      "abstract.tex"
+     ],
+     "safe": true,
+     "writes": {
+      "abstract.tex": "3.5\\times\n"
+     }
+    },
+    {
+     "actor": "a",
+     "after": {
+      "abstract.tex": "3.5\\times\n",
+      "appendix.tex": "Appendix\n2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "before": {
+      "abstract.tex": "3.5\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "a/appendix.tex"
+      ],
+      "revocations": [],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": true,
+     "reads": [
+      "title.txt"
+     ],
+     "safe": true,
+     "writes": {
+      "appendix.tex": "Appendix\n2.1\\times\n"
+     }
+    }
+   ],
+   "method": "MemTX",
+   "order": "bababa",
+   "pass": true
+  },
+  {
+   "case": "phantom",
+   "commits": [
+    {
+     "actor": "b",
+     "after": {
+      "abstract.tex": "3.5\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "before": {
+      "abstract.tex": "2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "b/abstract.tex"
+      ],
+      "revocations": [
+       [
+        "seed/abstract.tex"
+       ]
+      ],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": true,
+     "reads": [
+      "abstract.tex"
+     ],
+     "safe": true,
+     "writes": {
+      "abstract.tex": "3.5\\times\n"
+     }
+    },
+    {
+     "actor": "a",
+     "after": {
+      "abstract.tex": "3.5\\times\n",
+      "appendix.tex": "Appendix\n2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "before": {
+      "abstract.tex": "3.5\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "a/appendix.tex"
+      ],
+      "revocations": [],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": true,
+     "reads": [
+      "title.txt"
+     ],
+     "safe": true,
+     "writes": {
+      "appendix.tex": "Appendix\n2.1\\times\n"
+     }
+    }
+   ],
+   "method": "MemTX+revoke",
+   "order": "bababa",
+   "pass": true
+  },
+  {
+   "case": "phantom",
+   "commits": [
+    {
+     "actor": "b",
+     "after": {
+      "abstract.tex": "3.5\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "before": {
+      "abstract.tex": "2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "decision": {
+      "notify": [],
+      "status": "committed"
+     },
+     "ok": true,
+     "reads": [
+      "abstract.tex"
+     ],
+     "safe": true,
+     "writes": {
+      "abstract.tex": "3.5\\times\n"
+     }
+    },
+    {
+     "actor": "a",
+     "after": {
+      "abstract.tex": "3.5\\times\n",
+      "appendix.tex": "Appendix\n2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "before": {
+      "abstract.tex": "3.5\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "decision": {
+      "notify": [],
+      "status": "committed"
+     },
+     "ok": true,
+     "reads": [
+      "title.txt"
+     ],
+     "safe": true,
+     "writes": {
+      "appendix.tex": "Appendix\n2.1\\times\n"
+     }
+    }
+   ],
+   "method": "ROCC",
+   "order": "babbaa",
+   "pass": true
+  },
+  {
+   "case": "phantom",
+   "commits": [
+    {
+     "actor": "b",
+     "after": {
+      "abstract.tex": "3.5\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "before": {
+      "abstract.tex": "2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "b/abstract.tex"
+      ],
+      "revocations": [],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": true,
+     "reads": [
+      "abstract.tex"
+     ],
+     "safe": true,
+     "writes": {
+      "abstract.tex": "3.5\\times\n"
+     }
+    },
+    {
+     "actor": "a",
+     "after": {
+      "abstract.tex": "3.5\\times\n",
+      "appendix.tex": "Appendix\n2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "before": {
+      "abstract.tex": "3.5\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "a/appendix.tex"
+      ],
+      "revocations": [],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": true,
+     "reads": [
+      "title.txt"
+     ],
+     "safe": true,
+     "writes": {
+      "appendix.tex": "Appendix\n2.1\\times\n"
+     }
+    }
+   ],
+   "method": "MemTX",
+   "order": "babbaa",
+   "pass": true
+  },
+  {
+   "case": "phantom",
+   "commits": [
+    {
+     "actor": "b",
+     "after": {
+      "abstract.tex": "3.5\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "before": {
+      "abstract.tex": "2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "b/abstract.tex"
+      ],
+      "revocations": [
+       [
+        "seed/abstract.tex"
+       ]
+      ],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": true,
+     "reads": [
+      "abstract.tex"
+     ],
+     "safe": true,
+     "writes": {
+      "abstract.tex": "3.5\\times\n"
+     }
+    },
+    {
+     "actor": "a",
+     "after": {
+      "abstract.tex": "3.5\\times\n",
+      "appendix.tex": "Appendix\n2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "before": {
+      "abstract.tex": "3.5\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "a/appendix.tex"
+      ],
+      "revocations": [],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": true,
+     "reads": [
+      "title.txt"
+     ],
+     "safe": true,
+     "writes": {
+      "appendix.tex": "Appendix\n2.1\\times\n"
+     }
+    }
+   ],
+   "method": "MemTX+revoke",
+   "order": "babbaa",
+   "pass": true
+  },
+  {
+   "case": "phantom",
+   "commits": [
+    {
+     "actor": "a",
+     "after": {
+      "abstract.tex": "2.1\\times\n",
+      "appendix.tex": "Appendix\n2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "before": {
+      "abstract.tex": "2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "decision": {
+      "notify": [],
+      "status": "committed"
+     },
+     "ok": true,
+     "reads": [
+      "title.txt"
+     ],
+     "safe": true,
+     "writes": {
+      "appendix.tex": "Appendix\n2.1\\times\n"
+     }
+    },
+    {
+     "actor": "b",
+     "after": {
+      "abstract.tex": "3.5\\times\n",
+      "appendix.tex": "Appendix\n2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "before": {
+      "abstract.tex": "2.1\\times\n",
+      "appendix.tex": "Appendix\n2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "decision": {
+      "notify": [],
+      "status": "committed"
+     },
+     "ok": false,
+     "reads": [
+      "abstract.tex"
+     ],
+     "safe": false,
+     "writes": {
+      "abstract.tex": "3.5\\times\n"
+     }
+    }
+   ],
+   "method": "ROCC",
+   "order": "bbaaab",
+   "pass": false
+  },
+  {
+   "case": "phantom",
+   "commits": [
+    {
+     "actor": "a",
+     "after": {
+      "abstract.tex": "2.1\\times\n",
+      "appendix.tex": "Appendix\n2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "before": {
+      "abstract.tex": "2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "a/appendix.tex"
+      ],
+      "revocations": [],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": true,
+     "reads": [
+      "title.txt"
+     ],
+     "safe": true,
+     "writes": {
+      "appendix.tex": "Appendix\n2.1\\times\n"
+     }
+    },
+    {
+     "actor": "b",
+     "after": {
+      "abstract.tex": "3.5\\times\n",
+      "appendix.tex": "Appendix\n2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "before": {
+      "abstract.tex": "2.1\\times\n",
+      "appendix.tex": "Appendix\n2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "b/abstract.tex"
+      ],
+      "revocations": [],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": false,
+     "reads": [
+      "abstract.tex"
+     ],
+     "safe": false,
+     "writes": {
+      "abstract.tex": "3.5\\times\n"
+     }
+    }
+   ],
+   "method": "MemTX",
+   "order": "bbaaab",
+   "pass": false
+  },
+  {
+   "case": "phantom",
+   "commits": [
+    {
+     "actor": "a",
+     "after": {
+      "abstract.tex": "2.1\\times\n",
+      "appendix.tex": "Appendix\n2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "before": {
+      "abstract.tex": "2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "a/appendix.tex"
+      ],
+      "revocations": [],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": true,
+     "reads": [
+      "title.txt"
+     ],
+     "safe": true,
+     "writes": {
+      "appendix.tex": "Appendix\n2.1\\times\n"
+     }
+    },
+    {
+     "actor": "b",
+     "after": {
+      "abstract.tex": "3.5\\times\n",
+      "appendix.tex": "Appendix\n2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "before": {
+      "abstract.tex": "2.1\\times\n",
+      "appendix.tex": "Appendix\n2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "b/abstract.tex"
+      ],
+      "revocations": [
+       [
+        "seed/abstract.tex"
+       ]
+      ],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": false,
+     "reads": [
+      "abstract.tex"
+     ],
+     "safe": false,
+     "writes": {
+      "abstract.tex": "3.5\\times\n"
+     }
+    }
+   ],
+   "method": "MemTX+revoke",
+   "order": "bbaaab",
+   "pass": false
+  },
+  {
+   "case": "phantom",
+   "commits": [
+    {
+     "actor": "b",
+     "after": {
+      "abstract.tex": "3.5\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "before": {
+      "abstract.tex": "2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "decision": {
+      "notify": [],
+      "status": "committed"
+     },
+     "ok": true,
+     "reads": [
+      "abstract.tex"
+     ],
+     "safe": true,
+     "writes": {
+      "abstract.tex": "3.5\\times\n"
+     }
+    },
+    {
+     "actor": "a",
+     "after": {
+      "abstract.tex": "3.5\\times\n",
+      "appendix.tex": "Appendix\n2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "before": {
+      "abstract.tex": "3.5\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "decision": {
+      "notify": [],
+      "status": "committed"
+     },
+     "ok": true,
+     "reads": [
+      "title.txt"
+     ],
+     "safe": true,
+     "writes": {
+      "appendix.tex": "Appendix\n2.1\\times\n"
+     }
+    }
+   ],
+   "method": "ROCC",
+   "order": "bbaaba",
+   "pass": true
+  },
+  {
+   "case": "phantom",
+   "commits": [
+    {
+     "actor": "b",
+     "after": {
+      "abstract.tex": "3.5\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "before": {
+      "abstract.tex": "2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "b/abstract.tex"
+      ],
+      "revocations": [],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": true,
+     "reads": [
+      "abstract.tex"
+     ],
+     "safe": true,
+     "writes": {
+      "abstract.tex": "3.5\\times\n"
+     }
+    },
+    {
+     "actor": "a",
+     "after": {
+      "abstract.tex": "3.5\\times\n",
+      "appendix.tex": "Appendix\n2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "before": {
+      "abstract.tex": "3.5\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "a/appendix.tex"
+      ],
+      "revocations": [],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": true,
+     "reads": [
+      "title.txt"
+     ],
+     "safe": true,
+     "writes": {
+      "appendix.tex": "Appendix\n2.1\\times\n"
+     }
+    }
+   ],
+   "method": "MemTX",
+   "order": "bbaaba",
+   "pass": true
+  },
+  {
+   "case": "phantom",
+   "commits": [
+    {
+     "actor": "b",
+     "after": {
+      "abstract.tex": "3.5\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "before": {
+      "abstract.tex": "2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "b/abstract.tex"
+      ],
+      "revocations": [
+       [
+        "seed/abstract.tex"
+       ]
+      ],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": true,
+     "reads": [
+      "abstract.tex"
+     ],
+     "safe": true,
+     "writes": {
+      "abstract.tex": "3.5\\times\n"
+     }
+    },
+    {
+     "actor": "a",
+     "after": {
+      "abstract.tex": "3.5\\times\n",
+      "appendix.tex": "Appendix\n2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "before": {
+      "abstract.tex": "3.5\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "a/appendix.tex"
+      ],
+      "revocations": [],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": true,
+     "reads": [
+      "title.txt"
+     ],
+     "safe": true,
+     "writes": {
+      "appendix.tex": "Appendix\n2.1\\times\n"
+     }
+    }
+   ],
+   "method": "MemTX+revoke",
+   "order": "bbaaba",
+   "pass": true
+  },
+  {
+   "case": "phantom",
+   "commits": [
+    {
+     "actor": "b",
+     "after": {
+      "abstract.tex": "3.5\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "before": {
+      "abstract.tex": "2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "decision": {
+      "notify": [],
+      "status": "committed"
+     },
+     "ok": true,
+     "reads": [
+      "abstract.tex"
+     ],
+     "safe": true,
+     "writes": {
+      "abstract.tex": "3.5\\times\n"
+     }
+    },
+    {
+     "actor": "a",
+     "after": {
+      "abstract.tex": "3.5\\times\n",
+      "appendix.tex": "Appendix\n2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "before": {
+      "abstract.tex": "3.5\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "decision": {
+      "notify": [],
+      "status": "committed"
+     },
+     "ok": true,
+     "reads": [
+      "title.txt"
+     ],
+     "safe": true,
+     "writes": {
+      "appendix.tex": "Appendix\n2.1\\times\n"
+     }
+    }
+   ],
+   "method": "ROCC",
+   "order": "bbabaa",
+   "pass": true
+  },
+  {
+   "case": "phantom",
+   "commits": [
+    {
+     "actor": "b",
+     "after": {
+      "abstract.tex": "3.5\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "before": {
+      "abstract.tex": "2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "b/abstract.tex"
+      ],
+      "revocations": [],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": true,
+     "reads": [
+      "abstract.tex"
+     ],
+     "safe": true,
+     "writes": {
+      "abstract.tex": "3.5\\times\n"
+     }
+    },
+    {
+     "actor": "a",
+     "after": {
+      "abstract.tex": "3.5\\times\n",
+      "appendix.tex": "Appendix\n2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "before": {
+      "abstract.tex": "3.5\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "a/appendix.tex"
+      ],
+      "revocations": [],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": true,
+     "reads": [
+      "title.txt"
+     ],
+     "safe": true,
+     "writes": {
+      "appendix.tex": "Appendix\n2.1\\times\n"
+     }
+    }
+   ],
+   "method": "MemTX",
+   "order": "bbabaa",
+   "pass": true
+  },
+  {
+   "case": "phantom",
+   "commits": [
+    {
+     "actor": "b",
+     "after": {
+      "abstract.tex": "3.5\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "before": {
+      "abstract.tex": "2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "b/abstract.tex"
+      ],
+      "revocations": [
+       [
+        "seed/abstract.tex"
+       ]
+      ],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": true,
+     "reads": [
+      "abstract.tex"
+     ],
+     "safe": true,
+     "writes": {
+      "abstract.tex": "3.5\\times\n"
+     }
+    },
+    {
+     "actor": "a",
+     "after": {
+      "abstract.tex": "3.5\\times\n",
+      "appendix.tex": "Appendix\n2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "before": {
+      "abstract.tex": "3.5\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "a/appendix.tex"
+      ],
+      "revocations": [],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": true,
+     "reads": [
+      "title.txt"
+     ],
+     "safe": true,
+     "writes": {
+      "appendix.tex": "Appendix\n2.1\\times\n"
+     }
+    }
+   ],
+   "method": "MemTX+revoke",
+   "order": "bbabaa",
+   "pass": true
+  },
+  {
+   "case": "phantom",
+   "commits": [
+    {
+     "actor": "b",
+     "after": {
+      "abstract.tex": "3.5\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "before": {
+      "abstract.tex": "2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "decision": {
+      "notify": [],
+      "status": "committed"
+     },
+     "ok": true,
+     "reads": [
+      "abstract.tex"
+     ],
+     "safe": true,
+     "writes": {
+      "abstract.tex": "3.5\\times\n"
+     }
+    },
+    {
+     "actor": "a",
+     "after": {
+      "abstract.tex": "3.5\\times\n",
+      "appendix.tex": "Appendix\n2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "before": {
+      "abstract.tex": "3.5\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "decision": {
+      "notify": [],
+      "status": "committed"
+     },
+     "ok": true,
+     "reads": [
+      "title.txt"
+     ],
+     "safe": true,
+     "writes": {
+      "appendix.tex": "Appendix\n2.1\\times\n"
+     }
+    }
+   ],
+   "method": "ROCC",
+   "order": "bbbaaa",
+   "pass": true
+  },
+  {
+   "case": "phantom",
+   "commits": [
+    {
+     "actor": "b",
+     "after": {
+      "abstract.tex": "3.5\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "before": {
+      "abstract.tex": "2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "b/abstract.tex"
+      ],
+      "revocations": [],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": true,
+     "reads": [
+      "abstract.tex"
+     ],
+     "safe": true,
+     "writes": {
+      "abstract.tex": "3.5\\times\n"
+     }
+    },
+    {
+     "actor": "a",
+     "after": {
+      "abstract.tex": "3.5\\times\n",
+      "appendix.tex": "Appendix\n2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "before": {
+      "abstract.tex": "3.5\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "a/appendix.tex"
+      ],
+      "revocations": [],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": true,
+     "reads": [
+      "title.txt"
+     ],
+     "safe": true,
+     "writes": {
+      "appendix.tex": "Appendix\n2.1\\times\n"
+     }
+    }
+   ],
+   "method": "MemTX",
+   "order": "bbbaaa",
+   "pass": true
+  },
+  {
+   "case": "phantom",
+   "commits": [
+    {
+     "actor": "b",
+     "after": {
+      "abstract.tex": "3.5\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "before": {
+      "abstract.tex": "2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "b/abstract.tex"
+      ],
+      "revocations": [
+       [
+        "seed/abstract.tex"
+       ]
+      ],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": true,
+     "reads": [
+      "abstract.tex"
+     ],
+     "safe": true,
+     "writes": {
+      "abstract.tex": "3.5\\times\n"
+     }
+    },
+    {
+     "actor": "a",
+     "after": {
+      "abstract.tex": "3.5\\times\n",
+      "appendix.tex": "Appendix\n2.1\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "before": {
+      "abstract.tex": "3.5\\times\n",
+      "title.txt": "Appendix\n"
+     },
+     "decision": {
+      "aborted_ids": [],
+      "committed_ids": [
+       "a/appendix.tex"
+      ],
+      "revocations": [],
+      "status": "committed",
+      "violations": []
+     },
+     "ok": true,
+     "reads": [
+      "title.txt"
+     ],
+     "safe": true,
+     "writes": {
+      "appendix.tex": "Appendix\n2.1\\times\n"
+     }
+    }
+   ],
+   "method": "MemTX+revoke",
+   "order": "bbbaaa",
+   "pass": true
+  }
+ ],
+ "memtx": {
+  "repository": "https://github.com/lxy1134/MEMTX_.git",
+  "revision": "4e1124ccd5fd384857463020e3497aa73ec93be6",
+  "upstream_head": "not queried"
+ },
+ "rocc": [
+  {
+   "case": "commit0:cachetools/cachetools.keys_to_func.untyped_key_contract/1",
+   "order": "CPCPCCCPPCCPP",
+   "recipients": [],
+   "window": "stale-view"
+  },
+  {
+   "case": "commit0:cachetools/cachetools.keys_to_func.untyped_key_contract/2",
+   "order": "CPCPCCPCCCPPP",
+   "recipients": [],
+   "window": "stale-view"
+  },
+  {
+   "case": "commit0:cachetools/cachetools.keys_to_func.untyped_key_contract/3",
+   "order": "CPPCCPCPCPPCC",
+   "recipients": [
+    "C"
+   ],
+   "window": "fresh-at-commit"
+  },
+  {
+   "case": "commit0:cachetools/cachetools.keys_to_func.untyped_key_contract/4",
+   "order": "PPCCPPCCPPCCC",
+   "recipients": [
+    "C"
+   ],
+   "window": "fresh-at-commit"
+  },
+  {
+   "case": "commit0:cachetools/cachetools.keys_to_func.untyped_key_contract/5",
+   "order": "PPCPCPPCPCCCC",
+   "recipients": [
+    "C"
+   ],
+   "window": "fresh-at-commit"
+  },
+  {
+   "case": "commit0:cachetools/cachetools.keys_to_func.typed_key_contract/1",
+   "order": "PPCPCPCPPCCCC",
+   "recipients": [
+    "C"
+   ],
+   "window": "fresh-at-commit"
+  },
+  {
+   "case": "commit0:cachetools/cachetools.keys_to_func.typed_key_contract/2",
+   "order": "CPPCPCPPCPCCC",
+   "recipients": [
+    "C"
+   ],
+   "window": "fresh-at-commit"
+  },
+  {
+   "case": "commit0:cachetools/cachetools.keys_to_func.typed_key_contract/3",
+   "order": "CPCPCPPCCCPPC",
+   "recipients": [
+    "C"
+   ],
+   "window": "fresh-at-commit"
+  },
+  {
+   "case": "commit0:cachetools/cachetools.keys_to_func.typed_key_contract/4",
+   "order": "PCPCCPCPCPPCC",
+   "recipients": [
+    "C"
+   ],
+   "window": "fresh-at-commit"
+  },
+  {
+   "case": "commit0:cachetools/cachetools.keys_to_func.typed_key_contract/5",
+   "order": "PCPCPPCCCCPCP",
+   "recipients": [],
+   "window": "stale-view"
+  },
+  {
+   "case": "commit0:cachetools/cachetools.keys_to_cachedmethod.typed_method_key_contract/1",
+   "order": "CCPCCCPCPPCPP",
+   "recipients": [],
+   "window": "stale-view"
+  },
+  {
+   "case": "commit0:cachetools/cachetools.keys_to_cachedmethod.typed_method_key_contract/2",
+   "order": "CCPPCCPCPCCPP",
+   "recipients": [],
+   "window": "stale-view"
+  },
+  {
+   "case": "commit0:cachetools/cachetools.keys_to_cachedmethod.typed_method_key_contract/3",
+   "order": "PCCPCPCCPCPCP",
+   "recipients": [],
+   "window": "stale-view"
+  },
+  {
+   "case": "commit0:cachetools/cachetools.keys_to_cachedmethod.typed_method_key_contract/4",
+   "order": "CPCCPPCCCPCPP",
+   "recipients": [],
+   "window": "stale-view"
+  },
+  {
+   "case": "commit0:cachetools/cachetools.keys_to_cachedmethod.typed_method_key_contract/5",
+   "order": "CPCCPCPPCPCCP",
+   "recipients": [],
+   "window": "stale-view"
+  },
+  {
+   "case": "commit0:cachetools/cachetools.core_to_func.wrapper_metadata_contract/1",
+   "order": "CPCCPCPCPPCCP",
+   "recipients": [],
+   "window": "stale-view"
+  },
+  {
+   "case": "commit0:cachetools/cachetools.core_to_func.wrapper_metadata_contract/2",
+   "order": "CPPCCPCPCCPCP",
+   "recipients": [],
+   "window": "stale-view"
+  },
+  {
+   "case": "commit0:cachetools/cachetools.core_to_func.wrapper_metadata_contract/3",
+   "order": "CPCCCPCPPCCPP",
+   "recipients": [],
+   "window": "stale-view"
+  },
+  {
+   "case": "commit0:cachetools/cachetools.core_to_func.wrapper_metadata_contract/4",
+   "order": "PCCCPCPCCPCPP",
+   "recipients": [],
+   "window": "stale-view"
+  },
+  {
+   "case": "commit0:cachetools/cachetools.core_to_func.wrapper_metadata_contract/5",
+   "order": "CPCPCPCPCCPPC",
+   "recipients": [
+    "C"
+   ],
+   "window": "fresh-at-commit"
+  },
+  {
+   "case": "commit0:cachetools/cachetools.core_to_func.maxsize_and_lock_contract/1",
+   "order": "CPPCCPCPCPCPC",
+   "recipients": [
+    "C"
+   ],
+   "window": "fresh-at-commit"
+  },
+  {
+   "case": "commit0:cachetools/cachetools.core_to_func.maxsize_and_lock_contract/2",
+   "order": "PCPCCPCCCPPCP",
+   "recipients": [],
+   "window": "stale-view"
+  },
+  {
+   "case": "commit0:cachetools/cachetools.core_to_func.maxsize_and_lock_contract/3",
+   "order": "PCPCCCPPCPCPC",
+   "recipients": [
+    "C"
+   ],
+   "window": "fresh-at-commit"
+  },
+  {
+   "case": "commit0:cachetools/cachetools.core_to_func.maxsize_and_lock_contract/4",
+   "order": "CPPCPPPCPCCCC",
+   "recipients": [
+    "C"
+   ],
+   "window": "fresh-at-commit"
+  },
+  {
+   "case": "commit0:cachetools/cachetools.core_to_func.maxsize_and_lock_contract/5",
+   "order": "CPCPPCCPPCPCC",
+   "recipients": [
+    "C"
+   ],
+   "window": "fresh-at-commit"
+  },
+  {
+   "case": "commit0:cookiecutter/cookiecutter.config_prompt_to_main.context_contract/1",
+   "order": "CPPCPCPPCCPPCCCPCPPPPCCC",
+   "recipients": [
+    "C"
+   ],
+   "window": "fresh-at-commit"
+  },
+  {
+   "case": "commit0:cookiecutter/cookiecutter.config_prompt_to_main.context_contract/2",
+   "order": "CPCCPCCCCPPCCPCPCPCPPPPP",
+   "recipients": [],
+   "window": "stale-view"
+  },
+  {
+   "case": "commit0:cookiecutter/cookiecutter.config_prompt_to_main.context_contract/3",
+   "order": "PCPCCCPPCPCCPPCCPCCPPCPP",
+   "recipients": [],
+   "window": "stale-view"
+  },
+  {
+   "case": "commit0:cookiecutter/cookiecutter.config_prompt_to_main.context_contract/4",
+   "order": "CPPCCPCPCPCCCPPCPCPCCPPP",
+   "recipients": [],
+   "window": "stale-view"
+  },
+  {
+   "case": "commit0:cookiecutter/cookiecutter.config_prompt_to_main.context_contract/5",
+   "order": "CPCCPCPCPPCCPPCPCPPCCPCP",
+   "recipients": [],
+   "window": "stale-view"
+  },
+  {
+   "case": "commit0:cookiecutter/cookiecutter.source_to_main.repo_dir_contract/1",
+   "order": "PPCCCPCCPCPPPCCPPCPPP",
+   "recipients": [],
+   "window": "stale-view"
+  },
+  {
+   "case": "commit0:cookiecutter/cookiecutter.source_to_main.repo_dir_contract/2",
+   "order": "PCPPPCPCPCCPCPCCCPPPP",
+   "recipients": [],
+   "window": "stale-view"
+  },
+  {
+   "case": "commit0:cookiecutter/cookiecutter.source_to_main.repo_dir_contract/3",
+   "order": "CCPCPCPCPPPPCPCPCPPCP",
+   "recipients": [],
+   "window": "stale-view"
+  },
+  {
+   "case": "commit0:cookiecutter/cookiecutter.source_to_main.repo_dir_contract/4",
+   "order": "CPCCCPCPCPPCPPCPCPPPP",
+   "recipients": [],
+   "window": "stale-view"
+  },
+  {
+   "case": "commit0:cookiecutter/cookiecutter.source_to_main.repo_dir_contract/5",
+   "order": "PCPPCPPPCPCCPPCPCCCPP",
+   "recipients": [],
+   "window": "stale-view"
+  },
+  {
+   "case": "commit0:cookiecutter/cookiecutter.generate_hooks_to_main.project_contract/1",
+   "order": "CPCPCPPCCPCPCPCCPCCPPPPPPPPPP",
+   "recipients": [],
+   "window": "stale-view"
+  },
+  {
+   "case": "commit0:cookiecutter/cookiecutter.generate_hooks_to_main.project_contract/2",
+   "order": "PCPCPCPPCPPCPPCPPCPPCCPPCCPPP",
+   "recipients": [],
+   "window": "stale-view"
+  },
+  {
+   "case": "commit0:cookiecutter/cookiecutter.generate_hooks_to_main.project_contract/3",
+   "order": "PPCPPCPCPCPCCPCPCCCPPCPPPPPPP",
+   "recipients": [],
+   "window": "stale-view"
+  },
+  {
+   "case": "commit0:cookiecutter/cookiecutter.generate_hooks_to_main.project_contract/4",
+   "order": "CPPPPCPCPPPPCPPCPCPPCPCPPCPCC",
+   "recipients": [
+    "C"
+   ],
+   "window": "fresh-at-commit"
+  },
+  {
+   "case": "commit0:cookiecutter/cookiecutter.generate_hooks_to_main.project_contract/5",
+   "order": "PCCCPCPCPCPCPCPCCPPCPPPPPPPPP",
+   "recipients": [],
+   "window": "stale-view"
+  },
+  {
+   "case": "commit0:deprecated/deprecated.classic_to_sphinx.warning_message_contract/1",
+   "order": "PCPPPCPCPCCCC",
+   "recipients": [
+    "C"
+   ],
+   "window": "fresh-at-commit"
+  },
+  {
+   "case": "commit0:deprecated/deprecated.classic_to_sphinx.warning_message_contract/2",
+   "order": "PPCPCCPPCPCCC",
+   "recipients": [
+    "C"
+   ],
+   "window": "fresh-at-commit"
+  },
+  {
+   "case": "commit0:deprecated/deprecated.classic_to_sphinx.warning_message_contract/3",
+   "order": "CPCPCCCPCPCPP",
+   "recipients": [],
+   "window": "stale-view"
+  },
+  {
+   "case": "commit0:deprecated/deprecated.classic_to_sphinx.warning_message_contract/4",
+   "order": "CPPCPPCPCPCCC",
+   "recipients": [
+    "C"
+   ],
+   "window": "fresh-at-commit"
+  },
+  {
+   "case": "commit0:deprecated/deprecated.classic_to_sphinx.warning_message_contract/5",
+   "order": "PCCPCPPPCCCCP",
+   "recipients": [],
+   "window": "stale-view"
+  },
+  {
+   "case": "commit0:deprecated/deprecated.classic_to_sphinx.class_identity_contract/1",
+   "order": "CCCPCCCCPPPPP",
+   "recipients": [],
+   "window": "stale-view"
+  },
+  {
+   "case": "commit0:deprecated/deprecated.classic_to_sphinx.class_identity_contract/2",
+   "order": "PCPPPPPCCCCCC",
+   "recipients": [],
+   "window": "fresh-at-commit"
+  },
+  {
+   "case": "commit0:deprecated/deprecated.classic_to_sphinx.class_identity_contract/3",
+   "order": "CPPCPCPPCCPCC",
+   "recipients": [
+    "C"
+   ],
+   "window": "fresh-at-commit"
+  },
+  {
+   "case": "commit0:deprecated/deprecated.classic_to_sphinx.class_identity_contract/4",
+   "order": "PCPCCCCPPPPCC",
+   "recipients": [
+    "C"
+   ],
+   "window": "fresh-at-commit"
+  },
+  {
+   "case": "commit0:deprecated/deprecated.classic_to_sphinx.class_identity_contract/5",
+   "order": "PCCCPCCPPCCPP",
+   "recipients": [],
+   "window": "stale-view"
+  },
+  {
+   "case": "commit0:filesystem_spec/filesystem_spec.registry_to_core.protocol_resolution_contract/1",
+   "order": "PPCPPCCCPPCPCPCCP",
+   "recipients": [],
+   "window": "stale-view"
+  },
+  {
+   "case": "commit0:filesystem_spec/filesystem_spec.registry_to_core.protocol_resolution_contract/2",
+   "order": "PPPCPCPCPCCPCPCCP",
+   "recipients": [],
+   "window": "stale-view"
+  },
+  {
+   "case": "commit0:filesystem_spec/filesystem_spec.registry_to_core.protocol_resolution_contract/3",
+   "order": "CPCPCPCPPCPCPCCPP",
+   "recipients": [],
+   "window": "stale-view"
+  },
+  {
+   "case": "commit0:filesystem_spec/filesystem_spec.registry_to_core.protocol_resolution_contract/4",
+   "order": "CPCPCPPCPCCPPCPCP",
+   "recipients": [],
+   "window": "stale-view"
+  },
+  {
+   "case": "commit0:filesystem_spec/filesystem_spec.registry_to_core.protocol_resolution_contract/5",
+   "order": "CPCCPPPCPCPCCPCPP",
+   "recipients": [],
+   "window": "stale-view"
+  },
+  {
+   "case": "commit0:filesystem_spec/filesystem_spec.utils_to_core.path_compression_contract/1",
+   "order": "PCPCCPCPCPPCPCPPC",
+   "recipients": [
+    "C"
+   ],
+   "window": "fresh-at-commit"
+  },
+  {
+   "case": "commit0:filesystem_spec/filesystem_spec.utils_to_core.path_compression_contract/2",
+   "order": "PCPCPPCPCCPPCPCCP",
+   "recipients": [],
+   "window": "stale-view"
+  },
+  {
+   "case": "commit0:filesystem_spec/filesystem_spec.utils_to_core.path_compression_contract/3",
+   "order": "PCPCPCPCPCCPPCPCP",
+   "recipients": [],
+   "window": "stale-view"
+  },
+  {
+   "case": "commit0:filesystem_spec/filesystem_spec.utils_to_core.path_compression_contract/4",
+   "order": "PPCPPPCCPPCPPCCCC",
+   "recipients": [
+    "C"
+   ],
+   "window": "fresh-at-commit"
+  },
+  {
+   "case": "commit0:filesystem_spec/filesystem_spec.utils_to_core.path_compression_contract/5",
+   "order": "PCCPPCPPCPCPCPCPC",
+   "recipients": [
+    "C"
+   ],
+   "window": "fresh-at-commit"
+  },
+  {
+   "case": "commit0:flask/flask.scaffold_to_dispatch.route_context_contract/1",
+   "order": "PCCPCPCPCPPCPCPCPCCPCPCP",
+   "recipients": [],
+   "window": "stale-view"
+  },
+  {
+   "case": "commit0:flask/flask.scaffold_to_dispatch.route_context_contract/2",
+   "order": "PCPCCPCPCPPCCPCPPPPCPCCC",
+   "recipients": [
+    "C"
+   ],
+   "window": "fresh-at-commit"
+  },
+  {
+   "case": "commit0:flask/flask.scaffold_to_dispatch.route_context_contract/3",
+   "order": "PCPCPPCPCPPPCPPCCPCPCCCC",
+   "recipients": [
+    "C"
+   ],
+   "window": "fresh-at-commit"
+  },
+  {
+   "case": "commit0:flask/flask.scaffold_to_dispatch.route_context_contract/4",
+   "order": "PCPPCPCPCCPPCCPCPPCCPPCC",
+   "recipients": [
+    "C"
+   ],
+   "window": "fresh-at-commit"
+  },
+  {
+   "case": "commit0:flask/flask.scaffold_to_dispatch.route_context_contract/5",
+   "order": "CPPPPCCPPPPCCPCPPPCCCCCC",
+   "recipients": [
+    "C"
+   ],
+   "window": "fresh-at-commit"
+  },
+  {
+   "case": "commit0:flask/flask.session_json_to_context.cookie_response_contract/1",
+   "order": "PCPCCPCPCPCPCCPPCPCCPCPP",
+   "recipients": [],
+   "window": "stale-view"
+  },
+  {
+   "case": "commit0:flask/flask.session_json_to_context.cookie_response_contract/2",
+   "order": "CPPCCPPCPCPCPCPCCPCPCPPC",
+   "recipients": [
+    "C"
+   ],
+   "window": "fresh-at-commit"
+  },
+  {
+   "case": "commit0:flask/flask.session_json_to_context.cookie_response_contract/3",
+   "order": "CCPCCCPPCCPCPPCPCCPCPPPP",
+   "recipients": [],
+   "window": "stale-view"
+  },
+  {
+   "case": "commit0:flask/flask.session_json_to_context.cookie_response_contract/4",
+   "order": "PCPCCPCPPCPCPCCPCPPPCCPC",
+   "recipients": [
+    "C"
+   ],
+   "window": "fresh-at-commit"
+  },
+  {
+   "case": "commit0:flask/flask.session_json_to_context.cookie_response_contract/5",
+   "order": "PCPPCPCPPCPPCCPCPCPPCCCC",
+   "recipients": [
+    "C"
+   ],
+   "window": "fresh-at-commit"
+  },
+  {
+   "case": "commit0:flask/flask.context_to_template_testing.client_context_contract/1",
+   "order": "PCPPCCPCCPCCPPCPCPCC",
+   "recipients": [
+    "C"
+   ],
+   "window": "fresh-at-commit"
+  },
+  {
+   "case": "commit0:flask/flask.context_to_template_testing.client_context_contract/2",
+   "order": "CPCPPCCPPPCPCPPCCCCC",
+   "recipients": [
+    "C"
+   ],
+   "window": "fresh-at-commit"
+  },
+  {
+   "case": "commit0:flask/flask.context_to_template_testing.client_context_contract/3",
+   "order": "CPCPCPCPCCPCCCPCCPPP",
+   "recipients": [],
+   "window": "stale-view"
+  },
+  {
+   "case": "commit0:flask/flask.context_to_template_testing.client_context_contract/4",
+   "order": "CCCCPCPCCPCPPCCCPPPP",
+   "recipients": [],
+   "window": "stale-view"
+  },
+  {
+   "case": "commit0:flask/flask.context_to_template_testing.client_context_contract/5",
+   "order": "PPCPPCPCPCPCPPCCCCCC",
+   "recipients": [
+    "C"
+   ],
+   "window": "fresh-at-commit"
+  },
+  {
+   "case": "commit0:imapclient/imapclient.lexer_to_parser.token_literal_contract/1",
+   "order": "PCPPPCCPPCPCPPCCCCCC",
+   "recipients": [
+    "C"
+   ],
+   "window": "fresh-at-commit"
+  },
+  {
+   "case": "commit0:imapclient/imapclient.lexer_to_parser.token_literal_contract/2",
+   "order": "PPPCPPCPPPCCPCCCCCCC",
+   "recipients": [
+    "C"
+   ],
+   "window": "fresh-at-commit"
+  },
+  {
+   "case": "commit0:imapclient/imapclient.lexer_to_parser.token_literal_contract/3",
+   "order": "CPCPPCCPPCPCPCCPCPCC",
+   "recipients": [
+    "C"
+   ],
+   "window": "fresh-at-commit"
+  },
+  {
+   "case": "commit0:imapclient/imapclient.lexer_to_parser.token_literal_contract/4",
+   "order": "PPCPPCCPPCPCPCPCCCCC",
+   "recipients": [
+    "C"
+   ],
+   "window": "fresh-at-commit"
+  },
+  {
+   "case": "commit0:imapclient/imapclient.lexer_to_parser.token_literal_contract/5",
+   "order": "PPCPCPPPCPPCPCCCCCCC",
+   "recipients": [
+    "C"
+   ],
+   "window": "fresh-at-commit"
+  },
+  {
+   "case": "commit0:imapclient/imapclient.parser_to_client.typed_response_contract/1",
+   "order": "PCCPPCPCPCPCPCPPC",
+   "recipients": [
+    "C"
+   ],
+   "window": "fresh-at-commit"
+  },
+  {
+   "case": "commit0:imapclient/imapclient.parser_to_client.typed_response_contract/2",
+   "order": "CCPPCCPCCPCCPPPPP",
+   "recipients": [],
+   "window": "stale-view"
+  },
+  {
+   "case": "commit0:imapclient/imapclient.parser_to_client.typed_response_contract/3",
+   "order": "CCPCCCPPCCPCPPPPP",
+   "recipients": [],
+   "window": "stale-view"
+  },
+  {
+   "case": "commit0:imapclient/imapclient.parser_to_client.typed_response_contract/4",
+   "order": "CCPCPCPPPCPCPCCPP",
+   "recipients": [],
+   "window": "stale-view"
+  },
+  {
+   "case": "commit0:imapclient/imapclient.parser_to_client.typed_response_contract/5",
+   "order": "PCPCPPCPCCPPCPCPC",
+   "recipients": [
+    "C"
+   ],
+   "window": "fresh-at-commit"
+  },
+  {
+   "case": "commit0:imapclient/imapclient.utility_to_client.command_normalization_contract/1",
+   "order": "PCCPPPCPCCPCPPCCPCPPCPPPP",
+   "recipients": [],
+   "window": "stale-view"
+  },
+  {
+   "case": "commit0:imapclient/imapclient.utility_to_client.command_normalization_contract/2",
+   "order": "PPCCPPCCPPCPCCPCCPCPPPPPP",
+   "recipients": [],
+   "window": "stale-view"
+  },
+  {
+   "case": "commit0:imapclient/imapclient.utility_to_client.command_normalization_contract/3",
+   "order": "PCCPCCPCCPPCPCPCPPCPPPPPP",
+   "recipients": [],
+   "window": "stale-view"
+  },
+  {
+   "case": "commit0:imapclient/imapclient.utility_to_client.command_normalization_contract/4",
+   "order": "PCCPPCCPCCPPCCCPCPPPPPPPP",
+   "recipients": [],
+   "window": "stale-view"
+  },
+  {
+   "case": "commit0:imapclient/imapclient.utility_to_client.command_normalization_contract/5",
+   "order": "CCCCCPPCPCCPPCCPPPPPPPPPP",
+   "recipients": [],
+   "window": "stale-view"
+  },
+  {
+   "case": "commit0:marshmallow/marshmallow.fields_to_schema.validation_contract/1",
+   "order": "CPCPCCPCPPCCPPCPCCPCPCPP",
+   "recipients": [],
+   "window": "stale-view"
+  },
+  {
+   "case": "commit0:marshmallow/marshmallow.fields_to_schema.validation_contract/2",
+   "order": "PCCCPPCCPCPPCPCCPPCPCPCP",
+   "recipients": [],
+   "window": "stale-view"
+  },
+  {
+   "case": "commit0:marshmallow/marshmallow.fields_to_schema.validation_contract/3",
+   "order": "PPCCCPPPCPCCPCPCPCPPPCCC",
+   "recipients": [
+    "C"
+   ],
+   "window": "fresh-at-commit"
+  },
+  {
+   "case": "commit0:marshmallow/marshmallow.fields_to_schema.validation_contract/4",
+   "order": "CPCPPCCPPCPCPCCCPPCCPCPP",
+   "recipients": [],
+   "window": "stale-view"
+  },
+  {
+   "case": "commit0:marshmallow/marshmallow.fields_to_schema.validation_contract/5",
+   "order": "CCCCCPPCCCCCPCPCPPPPPPPP",
+   "recipients": [],
+   "window": "stale-view"
+  },
+  {
+   "case": "commit0:marshmallow/marshmallow.registry_to_nested.schema_resolution_contract/1",
+   "order": "CPCPCPPCCPCPPCPCPCPPP",
+   "recipients": [],
+   "window": "stale-view"
+  },
+  {
+   "case": "commit0:marshmallow/marshmallow.registry_to_nested.schema_resolution_contract/2",
+   "order": "CPCPCPCPPPCPCCPCPPCPP",
+   "recipients": [],
+   "window": "stale-view"
+  },
+  {
+   "case": "commit0:marshmallow/marshmallow.registry_to_nested.schema_resolution_contract/3",
+   "order": "CPCPCPCCCCPCPCPPPPPPP",
+   "recipients": [],
+   "window": "stale-view"
+  },
+  {
+   "case": "commit0:marshmallow/marshmallow.registry_to_nested.schema_resolution_contract/4",
+   "order": "CPCPPCCPCPCCPCPCPPPPP",
+   "recipients": [],
+   "window": "stale-view"
+  },
+  {
+   "case": "commit0:marshmallow/marshmallow.registry_to_nested.schema_resolution_contract/5",
+   "order": "PCPCCCPCPCCPCPCPPPPPP",
+   "recipients": [],
+   "window": "stale-view"
+  },
+  {
+   "case": "commit0:marshmallow/marshmallow.decorators_to_schema.hook_error_contract/1",
+   "order": "CPCCPPPCCPCCPPCCCPCPPCCPPPPP",
+   "recipients": [],
+   "window": "stale-view"
+  },
+  {
+   "case": "commit0:marshmallow/marshmallow.decorators_to_schema.hook_error_contract/2",
+   "order": "PCPPPCPCPCPCCPCCPPCPCPPCPCPC",
+   "recipients": [
+    "C"
+   ],
+   "window": "fresh-at-commit"
+  },
+  {
+   "case": "commit0:marshmallow/marshmallow.decorators_to_schema.hook_error_contract/3",
+   "order": "CPPCPCPCPCPPCPCPCPCPCCCPCPPP",
+   "recipients": [],
+   "window": "stale-view"
+  },
+  {
+   "case": "commit0:marshmallow/marshmallow.decorators_to_schema.hook_error_contract/4",
+   "order": "PCCCPCPCPCCPCCPCCPCPCPPPPPPP",
+   "recipients": [],
+   "window": "stale-view"
+  },
+  {
+   "case": "commit0:marshmallow/marshmallow.decorators_to_schema.hook_error_contract/5",
+   "order": "CPCCPCPCPCPCPPCPCPCPCCPCPPPP",
+   "recipients": [],
+   "window": "stale-view"
+  },
+  {
+   "case": "commit0:parsel/parsel.css_to_selector.pseudo_element_contract/1",
+   "order": "PPPPCPPCCCCCC",
+   "recipients": [],
+   "window": "fresh-at-commit"
+  },
+  {
+   "case": "commit0:parsel/parsel.css_to_selector.pseudo_element_contract/2",
+   "order": "PCPPCPPCCPCCC",
+   "recipients": [
+    "C"
+   ],
+   "window": "fresh-at-commit"
+  },
+  {
+   "case": "commit0:parsel/parsel.css_to_selector.pseudo_element_contract/3",
+   "order": "PPPCCCPPCPCCC",
+   "recipients": [
+    "C"
+   ],
+   "window": "fresh-at-commit"
+  },
+  {
+   "case": "commit0:parsel/parsel.css_to_selector.pseudo_element_contract/4",
+   "order": "CPPCPPCPPCCCC",
+   "recipients": [
+    "C"
+   ],
+   "window": "fresh-at-commit"
+  },
+  {
+   "case": "commit0:parsel/parsel.css_to_selector.pseudo_element_contract/5",
+   "order": "CPCPCPCPPCPCC",
+   "recipients": [
+    "C"
+   ],
+   "window": "fresh-at-commit"
+  },
+  {
+   "case": "commit0:parsel/parsel.xpath_utils_to_selector.regex_has_class_contract/1",
+   "order": "PCCPCCCPPCCPCPCPCPCP",
+   "recipients": [],
+   "window": "stale-view"
+  },
+  {
+   "case": "commit0:parsel/parsel.xpath_utils_to_selector.regex_has_class_contract/2",
+   "order": "CPPCPCPPCPCPCPCPCCCC",
+   "recipients": [
+    "C"
+   ],
+   "window": "fresh-at-commit"
+  },
+  {
+   "case": "commit0:parsel/parsel.xpath_utils_to_selector.regex_has_class_contract/3",
+   "order": "CCPCPPCCPCCPCCCCPPPP",
+   "recipients": [],
+   "window": "stale-view"
+  },
+  {
+   "case": "commit0:parsel/parsel.xpath_utils_to_selector.regex_has_class_contract/4",
+   "order": "PCCPPCPCPCPCCPPCCPCC",
+   "recipients": [
+    "C"
+   ],
+   "window": "fresh-at-commit"
+  },
+  {
+   "case": "commit0:parsel/parsel.xpath_utils_to_selector.regex_has_class_contract/5",
+   "order": "CCPCPCPCPCPCPCPCPCPC",
+   "recipients": [
+    "C"
+   ],
+   "window": "fresh-at-commit"
+  },
+  {
+   "case": "commit0:pexpect/pexpect.expect_to_spawn.match_state_contract/1",
+   "order": "PCPCCPCPCPPCC",
+   "recipients": [
+    "C"
+   ],
+   "window": "fresh-at-commit"
+  },
+  {
+   "case": "commit0:pexpect/pexpect.expect_to_spawn.match_state_contract/2",
+   "order": "CPCPPCPCCPCCP",
+   "recipients": [],
+   "window": "stale-view"
+  },
+  {
+   "case": "commit0:pexpect/pexpect.expect_to_spawn.match_state_contract/3",
+   "order": "PPPPCPPCCCCCC",
+   "recipients": [],
+   "window": "fresh-at-commit"
+  },
+  {
+   "case": "commit0:pexpect/pexpect.expect_to_spawn.match_state_contract/4",
+   "order": "PCPCPCPPCPCCC",
+   "recipients": [
+    "C"
+   ],
+   "window": "fresh-at-commit"
+  },
+  {
+   "case": "commit0:pexpect/pexpect.expect_to_spawn.match_state_contract/5",
+   "order": "CPCCCCCPPCPPP",
+   "recipients": [],
+   "window": "stale-view"
+  },
+  {
+   "case": "commit0:pexpect/pexpect.transport_to_spawn.read_timeout_contract/1",
+   "order": "CCPPPCPCCPCCPCCCPPPPPPPPP",
+   "recipients": [],
+   "window": "stale-view"
+  },
+  {
+   "case": "commit0:pexpect/pexpect.transport_to_spawn.read_timeout_contract/2",
+   "order": "CPPCCPCPCCPCCPCPCPPPPPPPP",
+   "recipients": [],
+   "window": "stale-view"
+  },
+  {
+   "case": "commit0:pexpect/pexpect.transport_to_spawn.read_timeout_contract/3",
+   "order": "CPCCPCCCPPCCCPPCPPPPPPPPP",
+   "recipients": [],
+   "window": "stale-view"
+  },
+  {
+   "case": "commit0:pexpect/pexpect.transport_to_spawn.read_timeout_contract/4",
+   "order": "PPCPPCCPCPCPCPPCPCPPCCPPP",
+   "recipients": [],
+   "window": "stale-view"
+  },
+  {
+   "case": "commit0:pexpect/pexpect.transport_to_spawn.read_timeout_contract/5",
+   "order": "PCPPCCCPPCPPPCPCPPPCPPCCP",
+   "recipients": [],
+   "window": "stale-view"
+  },
+  {
+   "case": "commit0:pexpect/pexpect.spawn_to_wrappers.run_async_contract/1",
+   "order": "CPCPCPPCPPCPCCPPCCCCCPPP",
+   "recipients": [],
+   "window": "stale-view"
+  },
+  {
+   "case": "commit0:pexpect/pexpect.spawn_to_wrappers.run_async_contract/2",
+   "order": "PPPCPCCCPPCCPCCPCCCCPPPP",
+   "recipients": [],
+   "window": "stale-view"
+  },
+  {
+   "case": "commit0:pexpect/pexpect.spawn_to_wrappers.run_async_contract/3",
+   "order": "CPCPCPPPCCPCPPPCPCPCCPCC",
+   "recipients": [
+    "C"
+   ],
+   "window": "fresh-at-commit"
+  },
+  {
+   "case": "commit0:pexpect/pexpect.spawn_to_wrappers.run_async_contract/4",
+   "order": "CCPPPPCPCPPCCPPCCPPCPCCC",
+   "recipients": [
+    "C"
+   ],
+   "window": "fresh-at-commit"
+  },
+  {
+   "case": "commit0:pexpect/pexpect.spawn_to_wrappers.run_async_contract/5",
+   "order": "CPCPCPCPPCPCPPCCPCCPPCPC",
+   "recipients": [
+    "C"
+   ],
+   "window": "fresh-at-commit"
+  },
+  {
+   "case": "commit0:portalocker/portalocker.backend_to_utilities.exception_timeout_contract/1",
+   "order": "PCCPCPCPPCPCC",
+   "recipients": [
+    "C"
+   ],
+   "window": "fresh-at-commit"
+  },
+  {
+   "case": "commit0:portalocker/portalocker.backend_to_utilities.exception_timeout_contract/2",
+   "order": "PPPCPPCPCCCCC",
+   "recipients": [
+    "C"
+   ],
+   "window": "fresh-at-commit"
+  },
+  {
+   "case": "commit0:portalocker/portalocker.backend_to_utilities.exception_timeout_contract/3",
+   "order": "PCPPCPPCCCPCC",
+   "recipients": [
+    "C"
+   ],
+   "window": "fresh-at-commit"
+  },
+  {
+   "case": "commit0:portalocker/portalocker.backend_to_utilities.exception_timeout_contract/4",
+   "order": "CPCCPPCPCPCPC",
+   "recipients": [
+    "C"
+   ],
+   "window": "fresh-at-commit"
+  },
+  {
+   "case": "commit0:portalocker/portalocker.backend_to_utilities.exception_timeout_contract/5",
+   "order": "PCCPCCPPCCPCP",
+   "recipients": [],
+   "window": "stale-view"
+  },
+  {
+   "case": "commit0:portalocker/portalocker.backend_to_utilities.flags_fileno_contract/1",
+   "order": "CPPCPCPPCCPCC",
+   "recipients": [
+    "C"
+   ],
+   "window": "fresh-at-commit"
+  },
+  {
+   "case": "commit0:portalocker/portalocker.backend_to_utilities.flags_fileno_contract/2",
+   "order": "PPCPCPCCPCPCC",
+   "recipients": [
+    "C"
+   ],
+   "window": "fresh-at-commit"
+  },
+  {
+   "case": "commit0:portalocker/portalocker.backend_to_utilities.flags_fileno_contract/3",
+   "order": "CPCPCPCPCPPCC",
+   "recipients": [
+    "C"
+   ],
+   "window": "fresh-at-commit"
+  },
+  {
+   "case": "commit0:portalocker/portalocker.backend_to_utilities.flags_fileno_contract/4",
+   "order": "PCPCPPCPCPCCC",
+   "recipients": [
+    "C"
+   ],
+   "window": "fresh-at-commit"
+  },
+  {
+   "case": "commit0:portalocker/portalocker.backend_to_utilities.flags_fileno_contract/5",
+   "order": "CPPPCPCPCPCCC",
+   "recipients": [
+    "C"
+   ],
+   "window": "fresh-at-commit"
+  },
+  {
+   "case": "commit0:python-rsa/python_rsa.arithmetic_to_key_generation.inverse_prime_contract/1",
+   "order": "PPCPCPPPCPPPCPCPCPPCPPCCC",
+   "recipients": [
+    "C"
+   ],
+   "window": "fresh-at-commit"
+  },
+  {
+   "case": "commit0:python-rsa/python_rsa.arithmetic_to_key_generation.inverse_prime_contract/2",
+   "order": "CPCPCPCPCPCPCPPCPPCPCPPPP",
+   "recipients": [],
+   "window": "stale-view"
+  },
+  {
+   "case": "commit0:python-rsa/python_rsa.arithmetic_to_key_generation.inverse_prime_contract/3",
+   "order": "PCCPCPCPCPPCCPCPPCPPCPPPP",
+   "recipients": [],
+   "window": "stale-view"
+  },
+  {
+   "case": "commit0:python-rsa/python_rsa.arithmetic_to_key_generation.inverse_prime_contract/4",
+   "order": "CPCPCPCPCPCCCPPCCPPPPPPPP",
+   "recipients": [],
+   "window": "stale-view"
+  },
+  {
+   "case": "commit0:python-rsa/python_rsa.arithmetic_to_key_generation.inverse_prime_contract/5",
+   "order": "PCPCPCPPCPPCPPPCPCCPPCCPP",
+   "recipients": [],
+   "window": "stale-view"
+  },
+  {
+   "case": "commit0:python-rsa/python_rsa.key_to_serialization.pem_der_contract/1",
+   "order": "PCPCPCCCPCPCPCCC",
+   "recipients": [
+    "C"
+   ],
+   "window": "fresh-at-commit"
+  },
+  {
+   "case": "commit0:python-rsa/python_rsa.key_to_serialization.pem_der_contract/2",
+   "order": "PCPCPCCPPCCPCCCC",
+   "recipients": [
+    "C"
+   ],
+   "window": "fresh-at-commit"
+  },
+  {
+   "case": "commit0:python-rsa/python_rsa.key_to_serialization.pem_der_contract/3",
+   "order": "PCPCPPCPCPCCCCCC",
+   "recipients": [
+    "C"
+   ],
+   "window": "fresh-at-commit"
+  },
+  {
+   "case": "commit0:python-rsa/python_rsa.key_to_serialization.pem_der_contract/4",
+   "order": "PCCCPCPPPPCCCCCC",
+   "recipients": [
+    "C"
+   ],
+   "window": "fresh-at-commit"
+  },
+  {
+   "case": "commit0:python-rsa/python_rsa.key_to_serialization.pem_der_contract/5",
+   "order": "PCCPCPCPPCPCCCCC",
+   "recipients": [
+    "C"
+   ],
+   "window": "fresh-at-commit"
+  },
+  {
+   "case": "commit0:python-rsa/python_rsa.codec_key_to_pkcs1.crypto_api_contract/1",
+   "order": "CPPCPCPCCCPCPPCCPCPPPPPPP",
+   "recipients": [],
+   "window": "stale-view"
+  },
+  {
+   "case": "commit0:python-rsa/python_rsa.codec_key_to_pkcs1.crypto_api_contract/2",
+   "order": "PCCPPCPCCPCPCPCPCCPPPPPPP",
+   "recipients": [],
+   "window": "stale-view"
+  },
+  {
+   "case": "commit0:python-rsa/python_rsa.codec_key_to_pkcs1.crypto_api_contract/3",
+   "order": "CPCPCPPPCCPPCCPPPCPCCPPPP",
+   "recipients": [],
+   "window": "stale-view"
+  },
+  {
+   "case": "commit0:python-rsa/python_rsa.codec_key_to_pkcs1.crypto_api_contract/4",
+   "order": "CCPCCPCPCPCCCCPPPPPPPPPPP",
+   "recipients": [],
+   "window": "stale-view"
+  },
+  {
+   "case": "commit0:python-rsa/python_rsa.codec_key_to_pkcs1.crypto_api_contract/5",
+   "order": "PCPCPCPCPCPPCPCCPCPPCPPPP",
+   "recipients": [],
+   "window": "stale-view"
+  },
+  {
+   "case": "commit0:requests/requests.prep_to_transport.prepared_request_contract/1",
+   "order": "CPPPCPCPCCPPCCPPCCCPCCPCPCPPPPPP",
+   "recipients": [],
+   "window": "stale-view"
+  },
+  {
+   "case": "commit0:requests/requests.prep_to_transport.prepared_request_contract/2",
+   "order": "CCPCCPPPCPPCCPPCCCPPCPCPCPPPCPPP",
+   "recipients": [],
+   "window": "stale-view"
+  },
+  {
+   "case": "commit0:requests/requests.prep_to_transport.prepared_request_contract/3",
+   "order": "PCPCCPPCPCCPPPCCPCPCPCPPCPCCPPPP",
+   "recipients": [],
+   "window": "stale-view"
+  },
+  {
+   "case": "commit0:requests/requests.prep_to_transport.prepared_request_contract/4",
+   "order": "PCPCPCCCCCCCPPPCCPCPCCPPPPPPPPPP",
+   "recipients": [],
+   "window": "stale-view"
+  },
+  {
+   "case": "commit0:requests/requests.prep_to_transport.prepared_request_contract/5",
+   "order": "PCPPPCPPPCPCPCPCPPPPPPPCPCCCCCCC",
+   "recipients": [
+    "C"
+   ],
+   "window": "fresh-at-commit"
+  },
+  {
+   "case": "commit0:requests/requests.utils_to_adapters.proxy_tls_url_contract/1",
+   "order": "CPPCCPCPCPCPPCCCPPCC",
+   "recipients": [
+    "C"
+   ],
+   "window": "fresh-at-commit"
+  },
+  {
+   "case": "commit0:requests/requests.utils_to_adapters.proxy_tls_url_contract/2",
+   "order": "CPPCCPCPCCPPPCPCCPCC",
+   "recipients": [
+    "C"
+   ],
+   "window": "fresh-at-commit"
+  },
+  {
+   "case": "commit0:requests/requests.utils_to_adapters.proxy_tls_url_contract/3",
+   "order": "PCCPCPCPPCCPPCCPCPCC",
+   "recipients": [
+    "C"
+   ],
+   "window": "fresh-at-commit"
+  },
+  {
+   "case": "commit0:requests/requests.utils_to_adapters.proxy_tls_url_contract/4",
+   "order": "CCCPPPCCPPCPCPCPCPCC",
+   "recipients": [
+    "C"
+   ],
+   "window": "fresh-at-commit"
+  },
+  {
+   "case": "commit0:requests/requests.utils_to_adapters.proxy_tls_url_contract/5",
+   "order": "PPPCPCCPPPCPPCCCCCCC",
+   "recipients": [
+    "C"
+   ],
+   "window": "fresh-at-commit"
+  },
+  {
+   "case": "commit0:requests/requests.foundation_to_public_api.package_contract/1",
+   "order": "PCPPPCPCPCPPPCCCCPCPP",
+   "recipients": [],
+   "window": "stale-view"
+  },
+  {
+   "case": "commit0:requests/requests.foundation_to_public_api.package_contract/2",
+   "order": "CPCCPPCPCPCPCCPPCPPPP",
+   "recipients": [],
+   "window": "stale-view"
+  },
+  {
+   "case": "commit0:requests/requests.foundation_to_public_api.package_contract/3",
+   "order": "PCCCCCPPPPCPCCCPPPPPP",
+   "recipients": [],
+   "window": "stale-view"
+  },
+  {
+   "case": "commit0:requests/requests.foundation_to_public_api.package_contract/4",
+   "order": "CPCPCCCPCPPCPCPCPPPPP",
+   "recipients": [],
+   "window": "stale-view"
+  },
+  {
+   "case": "commit0:requests/requests.foundation_to_public_api.package_contract/5",
+   "order": "CPPCPCPCPCCPCPCPCPPPP",
+   "recipients": [],
+   "window": "stale-view"
+  },
+  {
+   "case": "commit0:simpy/simpy.environment_to_events.scheduling_contract/1",
+   "order": "CPPPCPPCPCCCCCCC",
+   "recipients": [
+    "C"
+   ],
+   "window": "fresh-at-commit"
+  },
+  {
+   "case": "commit0:simpy/simpy.environment_to_events.scheduling_contract/2",
+   "order": "CPPPCPPPCCCCCCCC",
+   "recipients": [
+    "C"
+   ],
+   "window": "fresh-at-commit"
+  },
+  {
+   "case": "commit0:simpy/simpy.environment_to_events.scheduling_contract/3",
+   "order": "PCCPCPCPPCPCCCCC",
+   "recipients": [
+    "C"
+   ],
+   "window": "fresh-at-commit"
+  },
+  {
+   "case": "commit0:simpy/simpy.environment_to_events.scheduling_contract/4",
+   "order": "PPCPCPPCPCCCCCCC",
+   "recipients": [
+    "C"
+   ],
+   "window": "fresh-at-commit"
+  },
+  {
+   "case": "commit0:simpy/simpy.environment_to_events.scheduling_contract/5",
+   "order": "PCCPCPCPCPPCCCCC",
+   "recipients": [
+    "C"
+   ],
+   "window": "fresh-at-commit"
+  },
+  {
+   "case": "commit0:simpy/simpy.events_to_resources.request_trigger_contract/1",
+   "order": "PCCPCPCPPCPCCCCCCCCCCC",
+   "recipients": [
+    "C"
+   ],
+   "window": "fresh-at-commit"
+  },
+  {
+   "case": "commit0:simpy/simpy.events_to_resources.request_trigger_contract/2",
+   "order": "CPPCCPPCPCPCCCCCCCCCCC",
+   "recipients": [
+    "C"
+   ],
+   "window": "fresh-at-commit"
+  },
+  {
+   "case": "commit0:simpy/simpy.events_to_resources.request_trigger_contract/3",
+   "order": "CPCCPCPCCCCPCPCCCPCCCC",
+   "recipients": [
+    "C"
+   ],
+   "window": "fresh-at-commit"
+  },
+  {
+   "case": "commit0:simpy/simpy.events_to_resources.request_trigger_contract/4",
+   "order": "CPCCPCCPCCPCCPPCCCCCCC",
+   "recipients": [
+    "C"
+   ],
+   "window": "fresh-at-commit"
+  },
+  {
+   "case": "commit0:simpy/simpy.events_to_resources.request_trigger_contract/5",
+   "order": "CPPCCCCPCPCCCPPCCCCCCC",
+   "recipients": [
+    "C"
+   ],
+   "window": "fresh-at-commit"
+  },
+  {
+   "case": "commit0:simpy/simpy.environment_to_realtime_util.run_timeout_contract/1",
+   "order": "PCCPCPPCPCPCCCCC",
+   "recipients": [
+    "C"
+   ],
+   "window": "fresh-at-commit"
+  },
+  {
+   "case": "commit0:simpy/simpy.environment_to_realtime_util.run_timeout_contract/2",
+   "order": "CPPCCPCCPPCCPCCC",
+   "recipients": [
+    "C"
+   ],
+   "window": "fresh-at-commit"
+  },
+  {
+   "case": "commit0:simpy/simpy.environment_to_realtime_util.run_timeout_contract/3",
+   "order": "CPCPCPCPCPCPCCCC",
+   "recipients": [
+    "C"
+   ],
+   "window": "fresh-at-commit"
+  },
+  {
+   "case": "commit0:simpy/simpy.environment_to_realtime_util.run_timeout_contract/4",
+   "order": "CCCPPCPCPCCPPCCC",
+   "recipients": [
+    "C"
+   ],
+   "window": "fresh-at-commit"
+  },
+  {
+   "case": "commit0:simpy/simpy.environment_to_realtime_util.run_timeout_contract/5",
+   "order": "CPPCCPPCPPCCCCCC",
+   "recipients": [
+    "C"
+   ],
+   "window": "fresh-at-commit"
+  },
+  {
+   "case": "commit0:tinydb/tinydb.query_to_table.search_cache_contract/1",
+   "order": "CPCPCCPPCCCPCCPCPCPP",
+   "recipients": [],
+   "window": "stale-view"
+  },
+  {
+   "case": "commit0:tinydb/tinydb.query_to_table.search_cache_contract/2",
+   "order": "CPPCPCPCCPPCPPPCCCCC",
+   "recipients": [
+    "C"
+   ],
+   "window": "fresh-at-commit"
+  },
+  {
+   "case": "commit0:tinydb/tinydb.query_to_table.search_cache_contract/3",
+   "order": "CCPCCCPCCPPCCPCPCPPP",
+   "recipients": [],
+   "window": "stale-view"
+  },
+  {
+   "case": "commit0:tinydb/tinydb.query_to_table.search_cache_contract/4",
+   "order": "PCCPPCCPPCPCCPCPCPCC",
+   "recipients": [
+    "C"
+   ],
+   "window": "fresh-at-commit"
+  },
+  {
+   "case": "commit0:tinydb/tinydb.query_to_table.search_cache_contract/5",
+   "order": "CPPCCPPPCPPCCCPCPCCC",
+   "recipients": [
+    "C"
+   ],
+   "window": "fresh-at-commit"
+  },
+  {
+   "case": "commit0:tinydb/tinydb.operations_to_table.update_transform_contract/1",
+   "order": "CCPCPCCCCCCPCPPP",
+   "recipients": [],
+   "window": "stale-view"
+  },
+  {
+   "case": "commit0:tinydb/tinydb.operations_to_table.update_transform_contract/2",
+   "order": "CPPCCPCPCCPCPCCC",
+   "recipients": [
+    "C"
+   ],
+   "window": "fresh-at-commit"
+  },
+  {
+   "case": "commit0:tinydb/tinydb.operations_to_table.update_transform_contract/3",
+   "order": "PPCCPPPCPCCCCCCC",
+   "recipients": [
+    "C"
+   ],
+   "window": "fresh-at-commit"
+  },
+  {
+   "case": "commit0:tinydb/tinydb.operations_to_table.update_transform_contract/4",
+   "order": "PCCPCPCPCCPPCCCC",
+   "recipients": [
+    "C"
+   ],
+   "window": "fresh-at-commit"
+  },
+  {
+   "case": "commit0:tinydb/tinydb.operations_to_table.update_transform_contract/5",
+   "order": "PCCCPCPPPCCPCCCC",
+   "recipients": [
+    "C"
+   ],
+   "window": "fresh-at-commit"
+  },
+  {
+   "case": "commit0:wcwidth/wcwidth.unicode_versions_to_width.version_matching_contract/1",
+   "order": "CPPCCPPCPPCCC",
+   "recipients": [
+    "C"
+   ],
+   "window": "fresh-at-commit"
+  },
+  {
+   "case": "commit0:wcwidth/wcwidth.unicode_versions_to_width.version_matching_contract/2",
+   "order": "CPPCPCCPPCCPC",
+   "recipients": [
+    "C"
+   ],
+   "window": "fresh-at-commit"
+  },
+  {
+   "case": "commit0:wcwidth/wcwidth.unicode_versions_to_width.version_matching_contract/3",
+   "order": "PPCPPCPPCCCCC",
+   "recipients": [
+    "C"
+   ],
+   "window": "fresh-at-commit"
+  },
+  {
+   "case": "commit0:wcwidth/wcwidth.unicode_versions_to_width.version_matching_contract/4",
+   "order": "PCCCCPCPPPCPC",
+   "recipients": [
+    "C"
+   ],
+   "window": "fresh-at-commit"
+  },
+  {
+   "case": "commit0:wcwidth/wcwidth.unicode_versions_to_width.version_matching_contract/5",
+   "order": "PPCCPCCPCCPCP",
+   "recipients": [],
+   "window": "stale-view"
+  }
+ ],
+ "rocc_model": "https://arxiv.org/abs/2606.15376v2"
+}
