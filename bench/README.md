@@ -199,6 +199,104 @@ README run the same commands and record each run in `logs/`.
 
 Timings depend on the machine; tool-call counts and rounds do not.
 
+## Metadata store supplement
+
+[Video](https://raw.githubusercontent.com/Liuguanli/rtxn/main/figures/store-review/comparison.mp4) ·
+[Charts (PDF)](../figures/store-review/comparison.pdf) ·
+[Medians and ranges](../figures/store-review/summary.csv) ·
+[Windows](../logs/store-review-v1/windows.csv) · [Crash trials](../logs/store-review-v1/crashes.csv) ·
+[Manifest](../logs/store-review-v1/manifest.json) · [Events and snapshots](../logs/store-review-v1/observations.zip)
+
+[![Median commits per second and min–max ranges for three stores at both history sizes](../figures/store-review/poster.png)](https://raw.githubusercontent.com/Liuguanli/rtxn/main/figures/store-review/comparison.mp4)
+
+This is a new experiment, **not a replacement for [Figure 3](../figures/paper/figure-3.pdf)**.
+The video also shows one [archived](../results/store_ablation.csv) five-second
+window per file or SQL store at 64 processes with 10,000 prior transactions.
+Those seven measurements never enter the three-database medians.
+
+**PostgreSQL leads at 4 and 16 processes, SQLite at 1 and 64**, at both
+history sizes. The table shows median acknowledged commits/s over three
+five-second windows per cell. All 72 windows pass the integrity checks.
+
+| Prior transactions | Processes | PostgreSQL | SQLite | Neo4j |
+|---:|---:|---:|---:|---:|
+| 0 | 1 | 74.2 | 82.6 | 14.2 |
+| 0 | 4 | 262.6 | 203.4 | 16.8 |
+| 0 | 16 | 459.8 | 253.8 | 13.6 |
+| 0 | 64 | 177.6 | 239.8 | 6.2 |
+| 10,000 | 1 | 77.2 | 83.0 | 13.2 |
+| 10,000 | 4 | 269.8 | 205.6 | 17.8 |
+| 10,000 | 16 | 442.2 | 250.2 | 14.0 |
+| 10,000 | 64 | 187.2 | 227.4 | 9.2 |
+
+With 10,000 prior transactions and 16 processes, PostgreSQL reaches **1.77×**
+the SQLite rate and **31.59×** the Neo4j rate. At 64 processes PostgreSQL
+has a lower median commit-attempt p95 than SQLite (31.07 vs 62.64 ms),
+but a higher median abort rate (54.8% vs 35.5%) and fewer commits/s.
+This throughput ranking at 64 processes **reverses the single-window paper
+result**. The runs do not isolate the cause. All three stores recover cleanly
+from 20/20 actual client kills each. Neither test ranks databases for graph
+traversals or general workloads.
+
+**Workload.** [One closed-loop protocol](store_ablation.py) runs on one host.
+Each process begins a transaction, reads eight distinct paths one call at a
+time, then tries to publish two writes and notify active readers. Of 1,000
+paths, 20 form a hot set: each draw samples that set with probability 0.2,
+otherwise the full set. Clients wait 0–2 ms before each read and commit.
+SQLite uses WAL and `BEGIN IMMEDIATE`. PostgreSQL uses a transaction-scoped
+advisory lock over a Unix socket. [Neo4j](neo4j_store.py) uses Bolt over
+loopback and a write lock on the run head. The graph stores `OBSERVED`,
+`PUBLISHED`, `WROTE` and `NOTIFIED` relationships, not serialized documents.
+It implements this benchmark, **not** the production `RTXN_STORE` interface.
+
+**Measurement.** A [two-second warmup](../logs/store-review-v1/warmup.csv) per
+database is excluded. Each 1/4/16/64-process and 0/10,000-history pair runs
+three times with seeds 0, 1 and 2. The database order rotates; each takes
+each position once. Agents get matched random streams, not fixed interleavings
+or identical operation counts. Throughput counts ACKs per second, while p95
+includes both committed and rejected attempts. Only calls starting and ending
+inside the five-second window count for timing. The verifier uses all events,
+including late ACKs. Ranges are minima and maxima, not confidence intervals.
+
+**Recovery.** In 20 separate two-second trials per store, eight clients start
+from empty history. Each of four pre-COMMIT points gets five scheduled kills.
+`hit` requires the scheduled victim, point, time threshold and exit status.
+`clean_hit` also requires its transaction to remain active without a publication,
+no other lost workers, no errors or integrity failures, and a fresh client ACK
+within five seconds of starting the probe transaction. `outcome=recovered`
+alone only reports the probe, even if the victim never reaches its injection
+point. This tests client death, not server failure or power loss.
+
+**Recheck offline** from a full Git clone (Python 3.12, no drivers or servers).
+The audit checks the recorded source revision and file hashes, then regenerates
+all three CSVs in memory from the zipped JSON events, process exits, final
+database snapshots and probe timestamps. Error events omit driver messages.
+
+```bash
+python3.12 -B -m bench.store_review --audit logs/store-review-v1
+uv run --script scripts/render_store_review.py  # optional: rebuild the charts and video
+```
+
+**Repeat on a clean checkout** with dedicated disposable servers. Use
+PostgreSQL 18.6 with at least 64 free connections and Neo4j Community 5.26.35
+(`neo4j` database, JDK 17). Configure `db.lock.acquisition.timeout=5s`,
+`server.memory.heap.initial_size=512m`, `server.memory.heap.max_size=1g`
+and `server.memory.pagecache.size=256m`. Use local authenticated Bolt,
+with `RTXN_NEO4J_URI`, `RTXN_NEO4J_PASSWORD` and optionally `RTXN_NEO4J_USER`
+set privately. Set `PG_URL` to the PostgreSQL URL. The Neo4j user needs schema
+and settings access. Runs remove only their own data, leaving the shared
+`Rx*` constraints and index in the scratch graph.
+
+```bash
+uv run --no-project --python 3.12 --with 'psycopg[binary]==3.2.13' --with neo4j==6.4.1 \
+  python -B -m bench.store_review --out build/store-review
+python3.12 -B -m bench.store_review --audit build/store-review
+```
+
+Choose a new output directory for every run. The benchmark never overwrites the
+original seven-store CSVs. To smoke-test only the graph adapter, use the same
+environment with `python -B -m bench.store_ablation --quick --backends neo4j`.
+
 ## Common paper replay
 
 `make bench-paper` (or `python3.12 -B -m bench.paper_replay --fetch`) runs

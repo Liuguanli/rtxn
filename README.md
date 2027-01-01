@@ -65,6 +65,8 @@ when the complete result is reproducible. [C1/C2 counterexamples](formal/README.
 [*Agent Inconsistency Is a Transaction and View Problem* (Vision)](ARTIFACT.md#paper-evidence)
 separates live Copilot runs from scripted protocol comparisons.
 
+[Figures 1–7 (PDF)](figures/paper/figures-1-7.pdf) · [PostgreSQL vs SQLite vs Neo4j (video)](https://raw.githubusercontent.com/Liuguanli/rtxn/main/figures/store-review/comparison.mp4) · [Storage data and replay](bench/README.md#metadata-store-supplement)
+
 **Live Copilot CLI** · [171 runs across three models](logs/section4/archived-live/live-outcomes.csv).
 Of 54 `rtxn` runs, 53 produce correct outputs. One raises the required note
 alert but leaves an unregistered file stale.

@@ -7,6 +7,15 @@ multi-hop warnings, output rules and direct peer replay.
 
 ## Paper evidence
 
+**[Figures 1–7, bookmarked PDF](figures/paper/figures-1-7.pdf)** · Individual PDFs with the original captions:
+[1. Example](figures/paper/figure-1.pdf) · [2. Protocol](figures/paper/figure-2.pdf) ·
+[3. Storage](figures/paper/figure-3.pdf) · [4. Integration](figures/paper/figure-4.pdf) ·
+[5. Cost](figures/paper/figure-5.pdf) · [6. Concurrency](figures/paper/figure-6.pdf) ·
+[7. Outlook](figures/paper/figure-7.pdf). [Export script](scripts/export_paper_figures.py) and [checksums](figures/paper/manifest.json).
+
+**Storage supplement, separate from Figure 3:** [Watch the video](https://raw.githubusercontent.com/Liuguanli/rtxn/main/figures/store-review/comparison.mp4) ·
+[View the charts (PDF)](figures/store-review/comparison.pdf) · [Recheck PostgreSQL, SQLite and Neo4j](bench/README.md#metadata-store-supplement).
+
 ```bash
 git clone https://github.com/Liuguanli/rtxn && cd rtxn
 make audit-paper          # recorded outcomes, costs, TLC traces and manifests; no models or network

@@ -13,6 +13,23 @@ Result:   numbers and verdict; links to logs/runs/... and the report
 Next:     follow-up or open question
 ```
 
+## 2027-01-01 15:04  Three-database metadata supplement
+
+What: `66e0259` runs `python3.12 -B -m bench.store_review --out OUT` on one
+Apple M4. [Protocol and commands](bench/README.md#metadata-store-supplement) ·
+[Source, settings and checksums](logs/store-review-v1/manifest.json) ·
+[Client events and final states](logs/store-review-v1/observations.zip).
+Three warmups, 72 five-second windows and 60 crash trials are separate.
+Only the last two groups enter the comparison.
+
+Result: [PostgreSQL leads at 4 and 16 processes; SQLite at 1 and 64](figures/store-review/comparison.pdf)
+for both history sizes. PostgreSQL has the lowest median commit-attempt
+p95 in six of eight settings. Neo4j uses a native graph behind the same
+per-call serialization boundary. No window loses an acknowledged publication
+or misses a required notification. All 60 scheduled client kills occur,
+roll back and pass the fresh probe. The 64-process throughput order differs
+from [the original archive](results/store_ablation.csv), which remains separate.
+
 ## 2026-12-29 18:22  Dependency handoff and separating push from retention
 
 What: `478d1fe` runs `python3.12 -B -m bench.retention --asyncodebench PATH
