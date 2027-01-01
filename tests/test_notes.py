@@ -392,6 +392,94 @@ class TestNotes(unittest.TestCase):
         finally:
             env2.store.close()
 
+    def test_failed_input_edit_after_identical_note_write_preserves_warning(self) -> None:
+        env = bootstrap(self.root, {**SEED, "AGENTS.md": STALE_NOTE}, self.checks)
+        with env.store:
+            notes.record_note(env, "AGENTS.md", ["results.csv"])
+            self._publish_results(env)
+            self.assertEqual([n.path for n in notes.stale_notes(env)], ["AGENTS.md"])
+
+            editor = Session(env, Coordinator(env, REACTIVE), "B")
+            editor.begin("fix_note")
+            editor.write("AGENTS.md", STALE_NOTE)
+            with self.assertRaisesRegex(ValueError, "anchor"):
+                editor.edit("results.csv", "btree,210", "btree,120")
+            self.assertEqual(editor.commit().status, "PUBLISHED")
+
+            flagged = notes.stale_notes(env)
+            self.assertEqual([n.path for n in flagged], ["AGENTS.md"])
+            self.assertEqual([d.target for d in flagged[0].deltas], ["results.csv"])
+            self.assertIn("-btree,210", flagged[0].deltas[0].diff)
+
+    def test_partial_note_refresh_preserves_stale_row_b_when_row_a_reverts(self) -> None:
+        env = bootstrap(self.root, {"results.csv": "k,v\na,1\nb,2\n"}, self.checks)
+        with env.store:
+            editor = Session(env, Coordinator(env, REACTIVE), "B")
+            editor.begin("note_task")
+            editor.read("results.csv", projection="csv:k=b")
+            editor.write("AGENTS.md", "b = 2\n")
+            self.assertEqual(editor.commit().status, "PUBLISHED")
+
+            changed_b = "k,v\na,1\nb,3\n"
+            self._publish_results(env, changed_b)
+            self.assertEqual([n.path for n in notes.stale_notes(env)], ["AGENTS.md"])
+
+            editor.begin("fix_note")
+            editor.read("results.csv", projection="csv:k=a")
+            editor.write("AGENTS.md", editor.read("AGENTS.md") + "a = 1\n")
+            self._publish_results(env, "k,v\na,4\nb,3\n")
+            self.assertEqual([d.target for d in editor.refresh().deltas], ["results.csv"])
+            self.assertEqual(editor.commit().status, "PUBLISHED")
+
+            self._publish_results(env, changed_b)  # Revert only a; b is still stale.
+            flagged = notes.stale_notes(env)
+            self.assertEqual([n.path for n in flagged], ["AGENTS.md"])
+            self.assertEqual([d.target for d in flagged[0].deltas], ["results.csv"])
+            self.assertIn("-b,2", flagged[0].deltas[0].diff)
+            self.assertIn("+b,3", flagged[0].deltas[0].diff)
+
+    def test_rewritten_row_supersedes_its_previous_projection(self) -> None:
+        env = bootstrap(self.root, {"results.csv": "k,v\na,1\nb,1\n"}, self.checks)
+        with env.store:
+            editor = Session(env, Coordinator(env, REACTIVE), "B")
+            editor.begin("note_task")
+            editor.write("AGENTS.md", editor.read("results.csv", projection="csv:k=b"))
+            self.assertEqual(editor.commit().status, "PUBLISHED")
+            self._publish_results(env, "k,v\na,1\nb,2\n")
+            editor.begin("fix_note")
+            editor.write("AGENTS.md", editor.read("results.csv", projection="csv:k=b"))
+            self._publish_results(env, "k,v\na,1\nb,3\n")
+            editor.refresh()
+            self.assertEqual(editor.commit().status, "PUBLISHED")
+            self.assertEqual([n.path for n in notes.stale_notes(env)], ["AGENTS.md"])
+            self._publish_results(env, "k,v\na,1\nb,2\n")
+            self.assertEqual(notes.stale_notes(env), [])
+            self._publish_results(env, "k,v\na,4\nb,2\n")
+            self.assertEqual(notes.stale_notes(env), [])
+
+    def test_declared_report_tracks_row_b_after_csv_key_fallback_and_restore(self) -> None:
+        original = "k,v\na,1\nb,2\n"
+        env = bootstrap(self.root, {"results.csv": original}, self.checks)
+        with env.store:
+            editor = Session(env, Coordinator(env, REACTIVE), "B")
+            editor.begin("eval", views=("report.md",))
+            row_b = editor.read("results.csv", projection="csv:k=b")
+            editor.write("report.md", row_b)
+
+            self._publish_results(env, "key,v\na,1\nb,2\n")  # No k column: whole-file fallback.
+            self.assertEqual([d.target for d in editor.refresh().deltas], ["results.csv"])
+            self._publish_results(env, original)
+            self.assertEqual([d.target for d in editor.refresh().deltas], ["results.csv"])
+            self.assertEqual(editor.commit().status, "PUBLISHED")
+            self.assertEqual(notes.stale_notes(env), [])
+
+            self._publish_results(env, "k,v\na,1\nb,3\n")
+            flagged = notes.stale_notes(env)
+            self.assertEqual([n.path for n in flagged], ["report.md"])
+            self.assertEqual([d.target for d in flagged[0].deltas], ["results.csv"])
+            self.assertIn("-b,2", flagged[0].deltas[0].diff)
+            self.assertIn("+b,3", flagged[0].deltas[0].diff)
+
     def test_partial_note_edit_preserves_unreread_stale_dependencies(self) -> None:
         env = bootstrap(self.root, SEED, self.checks)
         try:

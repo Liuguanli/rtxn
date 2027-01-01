@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import argparse
 import glob
+import hashlib
 import json
 import logging
 import os
@@ -493,6 +494,17 @@ def _session_key(payload: Mapping[str, Any]) -> str:
     )
     clean = "".join(ch for ch in raw if ch.isalnum() or ch in "-_")[:40] or "default"
     return clean if clean.startswith("S-") else f"S-{clean}"
+
+
+def _workspace_session_id(store: BaseStore, txn_id: str, ws: str) -> str:
+    """Keep the original ID unless linked Git worktrees share it."""
+    scoped = f"{txn_id}@{hashlib.sha256(os.fsencode(ws)).hexdigest()[:16]}"
+    owners = dict(
+        store.conn.execute("SELECT id, workspace FROM txn WHERE id IN (?,?)", (txn_id, scoped))
+    )
+    if scoped in owners or owners.get(txn_id, ws) not in (ws, "-"):
+        return scoped
+    return txn_id
 
 
 def _payload_cwd(payload: Mapping[str, Any], cwd_override: str | None) -> str:
@@ -1008,9 +1020,10 @@ def _run_target_hook(
     known_path = os.path.join(target.root, KNOWN_FILE)
     hooks_dir = os.path.join(target.root, "hooks")
     os.makedirs(hooks_dir, exist_ok=True)
-    state_path = os.path.join(hooks_dir, f"{txn_id}.json")
-
     with file_lock(_lock_path(target)), open_store(target.db_url) as store:
+        if target.git_dir:
+            txn_id = _workspace_session_id(store, txn_id, ws)
+        state_path = os.path.join(hooks_dir, f"{txn_id}.json")
         if saved_only:
             row_chk = store.conn.execute("SELECT state FROM txn WHERE id=?", (txn_id,)).fetchone()
             if row_chk is None or str(row_chk["state"]) not in LIVE_STATES:
@@ -1893,6 +1906,10 @@ def change_session_state(
         sid = None
         if session_id and not apply_all:
             sid = session_id if session_id.startswith("S-") else f"S-{session_id}"
+            if target.git_dir and target.workspace and not target.is_full_env:
+                sid = _workspace_session_id(store, sid, target.workspace)
+                where += " AND workspace IN (?, '-')"
+                params += (target.workspace,)
             where += " AND id IN (?,?)"
             params += (session_id, sid)
         with store.tx() as conn:

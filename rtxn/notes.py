@@ -30,6 +30,7 @@ if TYPE_CHECKING:
     from .gateway import Delta
 
 NOTE_PREFIX = "note:"
+ProjectionPins = dict[tuple[str, str], Optional[str]]
 NOTE_PATHS: Tuple[str, ...] = (
     "AGENTS.md",
     "CLAUDE.md",
@@ -109,9 +110,15 @@ def _subsumed_projection_queries(
 
 
 def _record_note_projection(
-    conn: Any, env: Environment, holder: str, snapshot: str, p_path: str, p_query: str
+    conn: Any,
+    env: Environment,
+    holder: str,
+    snapshot: str,
+    p_path: str,
+    p_query: str,
+    observed: str | None = None,
 ) -> None:
-    blob = env.repo.blob_at(snapshot, p_path)
+    blob = env.repo.blob_at(snapshot, p_path) if observed is None else observed
     src = None if blob == NULL_OID else decode_blob_bytes(env.repo.cat_blobs([blob])[blob])
     res = evaluate_projection(src, p_query) if src is not None else None
     if res is None:
@@ -184,8 +191,8 @@ def _merge_holder(
     snapshot: str,
     agent: str,
     reads: Iterable[str],
-    predicates: Iterable[str] = (),
-    projections: Iterable[Tuple[str, str]] = (),
+    predicates: Iterable[str],
+    projections: ProjectionPins,
     stale_file_seeds: Optional[Dict[str, Tuple[str, str]]] = None,
     stale_search_seeds: Optional[Dict[str, Tuple[str, str]]] = None,
     stale_base_snapshot: Optional[str] = None,
@@ -227,12 +234,11 @@ def _merge_holder(
             (holder, pattern),
         )
     proj_paths: Set[str] = set()
-    for p_path, p_query in sorted({(p, q) for p, q in projections if p and p != path}):
-        if p_path not in whole_set:
-            _record_note_projection(conn, env, holder, snapshot, p_path, p_query)
+    for (p_path, p_query), observed in sorted(projections.items()):
+        if p_path and p_path != path and p_path not in whole_set:
+            _record_note_projection(conn, env, holder, snapshot, p_path, p_query, observed)
             proj_paths.add(p_path)
     if stale_file_seeds or stale_search_seeds:
-        # A new observation supersedes even a stale pin. Unobserved inputs stay pinned.
         for rel, (old_blob, _) in sorted((stale_file_seeds or {}).items()):
             if not rel or rel == path:
                 continue
@@ -240,6 +246,9 @@ def _merge_holder(
                 "DELETE FROM notification WHERE txn=? AND kind='file' AND target=? AND old_value<>?",
                 (holder, rel, old_blob),
             )
+            # Keep independent row pins instead of replacing them with one stale file.
+            if rel in proj_paths:
+                continue
             conn.execute("DELETE FROM read_set WHERE txn=? AND path=?", (holder, rel))
             conn.execute("DELETE FROM projection_read WHERE txn=? AND path=?", (holder, rel))
             conn.execute(
@@ -396,13 +405,14 @@ def _filter_reread_before_note_write(
     new_oid: str,
     note_path: str,
     changed_paths: Set[str],
+    staged: set[str],
     read_paths: List[str],
     predicates: List[str],
     projections: List[Tuple[str, str]],
 ) -> Tuple[
     List[str],
     List[str],
-    List[Tuple[str, str]],
+    ProjectionPins,
     Dict[str, Tuple[str, str]],
     Dict[str, Tuple[str, str]],
 ]:
@@ -416,10 +426,20 @@ def _filter_reread_before_note_write(
     ).fetchone()
     note_w_seq = int(w_row["write_seq"]) if w_row is not None else 0
     raw_nd = w_row["note_deps"] if w_row is not None else None
-    if refreshed_count == 0 or note_w_seq == 0 or not raw_nd:
-        return read_paths, predicates, projections, {}, {}
+    if note_w_seq == 0 or not raw_nd:
+        return read_paths, predicates, dict.fromkeys(projections), {}, {}
 
     snap = json.loads(str(raw_nd))
+    if refreshed_count == 0:
+        # A later read (including a failed edit) did not inform this draft.
+        observed = {p for p, _, _ in snap.get("reads", [])}
+        return (
+            [p for p in read_paths if p in observed or p in staged],
+            [pat for pat, _, _ in snap.get("preds", [])],
+            {(p, q): None for p, q, _, _ in snap.get("projs", [])},
+            {},
+            {},
+        )
     file_causes: Dict[str, str] = {}
     search_causes: Dict[str, str] = {}
     for kind_n, tgt_n, cause_n in conn.execute(
@@ -501,6 +521,7 @@ def _filter_reread_before_note_write(
             whole_obs[p] = (r_seq, r_obs)
 
     best_stale_file: Dict[str, Tuple[int, Tuple[str, str]]] = {}
+    stale_projs: ProjectionPins = {}
     for p, q, pq_seq, pq_obs in invalid_projs:
         new_b = env.repo.blob_at(new_oid, p)
         if p in whole_obs and whole_obs[p][0] >= pq_seq and whole_obs[p][1] == new_b:
@@ -518,6 +539,7 @@ def _filter_reread_before_note_write(
         ):
             continue
         if pq_obs != new_b:
+            stale_projs[p, q] = pq_obs
             if p not in best_stale_file or pq_seq >= best_stale_file[p][0]:
                 best_stale_file[p] = (pq_seq, (pq_obs, _file_cause(p)))
 
@@ -534,11 +556,15 @@ def _filter_reread_before_note_write(
 
     stale_file_seeds = {p: pair for p, (_, pair) in best_stale_file.items()}
     filt_reads = [p for p in read_paths if p not in stale_file_seeds and p in fresh_whole_paths]
-    filt_projs = [
-        (p, q)
-        for (p, q) in projections
-        if p not in stale_file_seeds and (p, q) in fresh_proj_keys
-    ]
+    # The draft snapshot survives even when refresh falls back to a whole-file read.
+    whole_seeds = {
+        p for p, (seq, _) in best_stale_file.items() if p in whole_obs and whole_obs[p][0] >= seq
+    }
+    filt_projs: ProjectionPins = {
+        key: stale_projs.get(key)
+        for key in fresh_proj_keys | stale_projs.keys()
+        if key[0] not in whole_seeds
+    }
 
     filt_preds: List[str] = []
     stale_search_seeds: Dict[str, Tuple[str, str]] = {}
@@ -631,6 +657,7 @@ def sync_published_notes(
                 new_oid,
                 path,
                 changed_paths,
+                staged,
                 read_paths,
                 predicates,
                 projections,

@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
+import argparse
 import unittest
 from unittest.mock import patch
 
 from bench import handoff
 from bench.consistency import contents, publish, workspace
-from rtxn import gc, mcp_server, notes
+from rtxn import gc, hooks, mcp_server, notes
 from rtxn.coordinator import OCC, REACTIVE, Coordinator, SimulatedCrash
 from rtxn.env import Environment, open_environment
 from rtxn.gateway import ProtocolError, Session
@@ -223,6 +224,37 @@ class HandoffTests(unittest.TestCase):
                     self.assertEqual(len(coord.recover()), 1)
                     self.assertEqual(coord.recover(), [])
                     self.assert_publication(fresh)
+
+    def test_prompt_during_recovery_preserves_frozen_dependencies(self) -> None:
+        with workspace(SEED) as env:
+            editor = Session(env, Coordinator(env, REACTIVE, crash_at="after_ref"), "C")
+            editor.begin("C", views=(VIEW,))
+            change_source(env)
+            editor.refresh()
+            editor.write(VIEW, "draft")
+            editor.write("extra", "one")
+            with self.assertRaises(SimulatedCrash):
+                editor.commit()
+            opts = argparse.Namespace(agent="C", mode=REACTIVE, event="prompt", product="copilot")
+            hooks.start(opts, env, {}, {}, {})
+            coord = Coordinator(env, REACTIVE)
+            coord.recover()
+            other = Session(env, coord, "P")
+            other.begin("P")
+            other.write("extra", "two")
+            publish(other)
+            self.assertEqual([note.path for note in notes.stale_notes(env)], [VIEW])
+
+    def test_identical_companion_write_after_draft_stays_pinned(self) -> None:
+        with workspace({**SEED, "extra": "one"}) as env:
+            editor = self.draft(env)
+            editor.write("extra", "one")
+            publish(editor)
+            other = Session(env, Coordinator(env, REACTIVE), "P")
+            other.begin("P")
+            other.write("extra", "two")
+            publish(other)
+            self.assertEqual([n.path for n in notes.stale_notes(env)], [VIEW])
 
     def test_ignored_refresh_still_flags_the_original_input(self) -> None:
         for capture in (False, True):

@@ -138,7 +138,7 @@ class Coordinator:
         if stale and (
             not check or any(d.kind != "file" or d.target == check.target for d in stale)
         ):
-            return self._on_stale(txn, main, stale)
+            return self._on_stale(txn, main, stale, row["step_seq"])
         conflicts = [r[0] for r in conn.execute(
             "SELECT path FROM write_set WHERE txn=? AND conflict=1", (txn,))]
         if conflicts:
@@ -147,7 +147,7 @@ class Coordinator:
             "SELECT path, new_blob FROM write_set WHERE txn=?", (txn,))}
         if check and (problem := check.mismatch(env.repo, main, writes)):
             if stale:
-                return self._on_stale(txn, main, stale)
+                return self._on_stale(txn, main, stale, row["step_seq"])
             return CommitOutcome("REJECTED", detail=problem)
         candidate = env.repo.build_commit(main, writes, f"{txn}: task {row['task']}")
         report = env.validator.validate(env.repo, candidate, [row["task"]] + committed)
@@ -244,14 +244,21 @@ class Coordinator:
         return CommitOutcome("PAUSED", detail=f"{unresolved} unresolved publication "
                              "intent(s) after a crash; main unchanged until recovery")
 
-    def _on_stale(self, txn: str, main: str, stale: List[StaleDep]) -> CommitOutcome:
+    def _on_stale(self, txn: str, main: str, stale: List[StaleDep], step: int) -> CommitOutcome:
         label = self.env.labels.name(main)
         with self.env.store.tx() as c:
+            # A concurrent retry can finish while the original check is running.
+            changed = c.execute(
+                "UPDATE txn SET state=? WHERE id=? AND step_seq=? "
+                "AND state IN ('ACTIVE','REPAIR') AND NOT EXISTS "
+                "(SELECT 1 FROM publication WHERE txn=? AND state='VALIDATED')",
+                ("ABORTED" if self.mode == OCC else "REPAIR", txn, step, txn),
+            ).rowcount
+            if not changed:
+                return CommitOutcome("REJECTED", detail="transaction changed during validation")
             if self.mode == OCC:
-                c.execute("UPDATE txn SET state='ABORTED' WHERE id=?", (txn,))
                 return CommitOutcome("ABORTED", detail=f"stale read {_describe(stale)} ({label})")
             self.env.tracker.notify(c, txn, main, stale)
-            c.execute("UPDATE txn SET state='REPAIR' WHERE id=?", (txn,))
         return CommitOutcome("STALE", detail=f"{_describe(stale)} changed in {label}; repair first")
 
     def finalize(self, pub: int) -> Tuple[str, ...]:

@@ -288,6 +288,21 @@ class RtxnCliLifecycleTests(unittest.TestCase):
             self.assertEqual(handle_hook("prompt", {"sessionId": "other", "cwd": other}), {})
             self.assertEqual(handle_hook("prompt", writer), {})
 
+    def test_same_session_in_linked_worktrees_keeps_warnings_separate(self) -> None:
+        with _turn_workspace() as ws, tempfile.TemporaryDirectory() as other:
+            _init_git_repo(ws)
+            git(["worktree", "add", "-q", "--detach", other, "HEAD"], cwd=ws)
+            reader = {"sessionId": "reader", "cwd": ws}
+            sibling = {**reader, "cwd": other}
+            handle_hook("start", reader)
+            handle_hook("post", {**reader, "toolName": "view", "path": "app.py"})
+            Path(ws, "app.py").write_text("VALUE = 2\n", encoding="utf-8")
+            handle_hook("pre", {"sessionId": "observer", "cwd": ws})
+            self.assertEqual(handle_hook("prompt", sibling), {})
+            handle_hook("post", {**sibling, "toolName": "view", "path": "app.py"})
+            self.assertEqual(handle_hook("stop", sibling), {})
+            self.assertEqual(handle_hook("stop", reader).get("decision"), "block")
+
     def test_cursor_prompt_scans_without_acknowledging_undeliverable_context(self) -> None:
         with _turn_workspace() as ws:
             source = Path(ws, "results.csv")

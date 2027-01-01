@@ -536,10 +536,15 @@ def start(
         stale = env.tracker.stale(env.store.conn, session.txn, main)
         if stale:
             with env.store.tx() as conn:
+                # After a ref change, a pending publisher must not notify itself.
+                active = conn.execute(
+                    "UPDATE txn SET state='REPAIR' WHERE id=? AND state IN ('ACTIVE','REPAIR') "
+                    "AND NOT EXISTS (SELECT 1 FROM publication WHERE txn=? AND state='VALIDATED')",
+                    (session.txn, session.txn),
+                ).rowcount
+                if not active:
+                    return {}
                 env.tracker.notify(conn, session.txn, main, stale)
-                conn.execute(
-                    "UPDATE txn SET state='REPAIR' WHERE id=? AND state='ACTIVE'", (session.txn,)
-                )
             entry["stale_inputs"] = [dep.describe() for dep in stale]
         versions = [session.txn, [[d.kind, d.target, d.new_value] for d in stale]]
         if stale and state.get("activation") != versions:

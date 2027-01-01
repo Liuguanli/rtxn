@@ -54,6 +54,29 @@ class CheckedOutputTests(unittest.TestCase):
             editor.write("claim", ratio(editor.read("latencies")))
             self.assertEqual(editor.commit().status, "PUBLISHED")
 
+    def test_delayed_stale_check_cannot_reopen_a_published_transaction(self) -> None:
+        with workspace({"latencies": "273 130"}) as env:
+            editor = self.draft(env)
+            self.update(env, "latencies", "273 78")
+            retry = Session(env, editor.coordinator, "editor", editor.txn)
+            original = CheckedOutput.mismatch
+
+            def delayed(
+                check: CheckedOutput, repo: Repo, head: str, writes: dict[str, str]
+            ) -> str | None:
+                problem = original(check, repo, head, writes)
+                with patch.object(CheckedOutput, "mismatch", original):
+                    retry.refresh()
+                    retry.write("claim", ratio(retry.read("latencies")))
+                    publish(retry)
+                return problem
+
+            with patch.object(CheckedOutput, "mismatch", delayed):
+                outcome = editor.commit()
+            self.assertEqual(outcome.status, "REJECTED")
+            self.assertIsNone(open_session(env, REACTIVE, "editor").txn)
+            self.assertEqual(contents(env)["claim"], "7/2")
+
     def test_matching_output_never_bypasses_another_write_or_a_changed_base(self) -> None:
         with workspace({"latencies": "273 130"}) as env:
             editor = self.draft(env)

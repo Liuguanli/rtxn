@@ -11,7 +11,7 @@ from contextlib import closing
 from typing import Any, Dict, List
 from unittest.mock import patch
 
-from rtxn import shared
+from rtxn import cli, shared
 from rtxn.gitstore import git
 
 SEED = {
@@ -64,6 +64,14 @@ class SharedDirectoryTest(unittest.TestCase):
 
     def tearDown(self) -> None:
         self.tmp.cleanup()
+
+    def test_explicit_transaction_id_can_pause_and_resume(self) -> None:
+        target = cli.resolve_target(root=self.root)
+        assert target is not None
+        for action, state in (("pause", "PAUSED"), ("resume", "ACTIVE")):
+            cli.change_session_state(target, action, "T1-A", False)
+            states = dict(self.rows("SELECT id, state FROM txn"))
+            self.assertEqual(states, {"T1-A": state, "T2-B": "ACTIVE"})
 
     # helpers -----------------------------------------------------------------
     def hook(self, event: str, agent: str, tool: str = "", **args: Any) -> Dict[str, Any]:
