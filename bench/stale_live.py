@@ -139,8 +139,16 @@ def worker(t: live.Trial, state: stale.Setup, code: live.CodeTask) -> dict:
 def rescore(target: Path, case: stale.Case) -> None:
     """Finish a saved attempt offline without launching another model session."""
     row = json.loads(target.with_suffix(".worker").read_bytes())
-    if row["suite"] != case.key:
-        raise ValueError("wrong case for saved worker")
+    marker = target.with_suffix(".pending")
+    attempt = json.loads(marker.read_bytes())
+    trial = live.Trial(**attempt["trial"])
+    charge = receipt(trial, row)
+    if (
+        trial.suite != case.key
+        or target.parts[-len(trial.path.parts) :] != trial.path.parts
+        or attempt.get("totalNanoAiu", charge) != charge
+    ):
+        raise ValueError("unmatched saved attempt")
     client_file = target.with_suffix(".client")
     client = client_file.read_text() if client_file.exists() else ""
     if (stale.digest(client) if client else None) != row["published_client_sha256"]:
@@ -162,6 +170,7 @@ def rescore(target: Path, case: stale.Case) -> None:
     with target.open("x") as stream:
         json.dump(result, stream)
         stream.write("\n")
+    marker.unlink()
 
 
 def save_and_grade(target: Path, case: stale.Case, row: dict, client: str) -> None:
@@ -230,7 +239,6 @@ def run(t: live.Trial, case: stale.Case, out: Path) -> None:
                 record["totalNanoAiu"] = json.loads(usage.read_bytes())["totalNanoAiu"]
             marker.write_text(json.dumps(record))
             raise
-        marker.unlink()
 
 
 def execute(args: argparse.Namespace, selected: list[stale.Case]) -> None:

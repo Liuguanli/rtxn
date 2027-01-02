@@ -25,6 +25,13 @@ The new measurements cost 14,232.51294 AI credits: 5,954.72914 for 168
 Table 3a trials, 147.95728 for scans and 8,129.82652 for Figure 4.
 The reused 24 trials cost 742.00588 credits in the earlier pilot.
 
+**Separate dependency pilot, excluded from Figure 4.** In the
+[STALE-bench adaptation](logs/paired/stale-pilot/), all four gates deliver
+24/24 correct clients. `rtxn` publishes on the first stop in 24/24 sessions.
+MQ, OCC and CTR each require a second stop in 24/24. The supplement includes
+the 96 model sessions, a separate 36-case replay with compatible controls
+and an offline audit: `python3.12 -B -m bench.stale_summary`.
+
 **Figure 4.** The [120 coding trials](logs/paired/asyn-live/trials.jsonl)
 use [these assignments and tests](logs/paired/asyn-live/tasks.json) and
 the [measured driver](https://github.com/Liuguanli/rtxn/tree/d76000fed1c18a8708132ade8b8c8df20f77ea35/bench).

@@ -1,12 +1,15 @@
+import json
 import tempfile
 import unittest
 from collections import Counter
 from contextlib import ExitStack
+from dataclasses import asdict
 from pathlib import Path
 from unittest.mock import patch
 
 from bench import paired_live as live
 from bench import stale, stale_live
+from tests.test_asyn_live import receipt
 from tests.test_stale import example
 
 
@@ -79,11 +82,21 @@ class LiveTests(unittest.TestCase):
         case = example()
         t = live.Trial(case.key, "mq", "gpt-6.3-astra", 1)
         with tempfile.TemporaryDirectory() as tmp:
-            target = Path(tmp) / "trial.json"
+            root = Path(tmp)
+            target = root / t.path
+            target.parent.mkdir(parents=True)
+            marker = target.with_suffix(".pending")
+            marker.write_text(json.dumps({"trial": asdict(t), "totalNanoAiu": 10}))
             client = case.caller(True)
             row = {
-                "suite": t.suite,
-                "hooks": {"B": [{"event": "stop", "outcome": "MERGED"}]},
+                **asdict(t),
+                "hooks": {
+                    "B": [{"event": "stop", "outcome": "MERGED", "t0": 1, "t1": 2}]
+                },
+                "wall_s": 3,
+                "sessions": {
+                    "B": {**receipt(t.model, 10), "started": "1970-01-01T00:00:00Z"}
+                },
                 "changed": ["client.py"],
                 "published_client_sha256": stale.digest(client),
             }
@@ -93,5 +106,10 @@ class LiveTests(unittest.TestCase):
             self.assertFalse(target.exists())
             self.assertTrue(target.with_suffix(".worker").is_file())
             self.assertEqual(target.with_suffix(".client").read_text(), client)
+            with self.assertRaisesRegex(ValueError, "unresolved"):
+                stale_live.reserve(root, 3000, 4)
             stale_live.rescore(target, case)
             self.assertIn('"outcome": "output"', target.read_text())
+            self.assertFalse(marker.exists())
+            stale_live.check_scope(root, [t])
+            self.assertEqual(stale_live.reserve(root, 3000, 4), 10)
