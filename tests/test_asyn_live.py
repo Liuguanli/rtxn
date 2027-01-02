@@ -21,7 +21,60 @@ def assignment(role: str, path: str) -> dict:
     }
 
 
+def receipt(model: str, charge: int) -> dict:
+    return {
+        "model": model,
+        "credit_status": "complete",
+        "totalNanoAiu": charge,
+        "requests": 1,
+        "usage": {"inputTokens": 15, "outputTokens": 3},
+    }
+
+
 class AsynLiveTests(unittest.TestCase):
+    def test_timeout_only_covers_workers_still_running_at_deadline(self) -> None:
+        t = next(study.plan())
+        data = {"cutoff": "timeout", "wall_s": t.timeout, "running_at_deadline": ["B"]}
+        with self.assertRaises(ValueError):
+            study.cutoff_workers(t, {**data, "hooks": {"A": [], "B": []}})
+        hooks = {"A": [{"event": "stop", "outcome": "MERGED"}], "B": []}
+        self.assertEqual(study.cutoff_workers(t, {**data, "hooks": hooks}), ["B"])
+
+    def test_credit_cutoff_cannot_excuse_an_unrelated_missing_stop(self) -> None:
+        t = next(study.plan())
+        sessions = {
+            tag: receipt(t.model, cost)
+            for tag, cost in (("A", 10), ("B", 60 * study.NANO))
+        }
+        completed = [{"event": "stop", "outcome": "MERGED"}]
+        gave_up = [{"event": "stop", "outcome": "REJECTED", "gave_up": True}]
+        data = {"cutoff": "credits", "sessions": sessions}
+        with self.assertRaises(ValueError):
+            study.cutoff_workers(t, {**data, "hooks": {"A": [], "B": gave_up}})
+        self.assertEqual(
+            study.cutoff_workers(t, {**data, "hooks": {"A": completed, "B": []}}), ["B"]
+        )
+
+    def test_partial_meter_is_not_an_available_balance(self) -> None:
+        t = next(study.plan())
+        first = receipt(t.model, 20)
+        partial = {**first, "usage": {"inputTokens": 12}}
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / t.path
+            path.parent.mkdir(parents=True)
+            for sessions in ({"A": first}, {"A": first, "B": partial}):
+                path.write_text(json.dumps({"sessions": sessions}))
+                with self.assertRaises(ValueError):
+                    study.spent(Path(tmp))
+
+    def test_interrupted_pytest_is_not_a_broken_candidate(self) -> None:
+        with self.assertRaises(ValueError):
+            study.test_report(2, "KeyboardInterrupt\n1 passed in 1s", 3, {})
+        result = study.test_report(
+            2, "!!! Interrupted: 1 error during collection !!!\n1 error in 1s", 3, {}
+        )
+        self.assertTrue(result["collection_error"])
+
     def test_import_failure_is_not_a_missing_evaluator(self) -> None:
         report = study.test_report(
             4, "", 8, {}, "ImportError while loading conftest 'tests/conftest.py'."
@@ -95,7 +148,10 @@ class AsynLiveTests(unittest.TestCase):
                 "outcome": "failure" if rep == 1 and method == "ctr" else "output",
                 "wall_s": rep * 5,
                 "sessions": {
-                    tag: {"usage": {"inputTokens": rep * 10, "outputTokens": 1}}
+                    tag: {
+                        "usage": {"inputTokens": rep * 10, "outputTokens": 1},
+                        "totalNanoAiu": study.NANO,
+                    }
                     for tag in ("A", "B")
                 },
             }
@@ -104,6 +160,7 @@ class AsynLiveTests(unittest.TestCase):
         ]
         cells = {r["method"]: r for r in summary.tabulate(rows)}
         self.assertEqual(cells["ctr"]["outputs"], 2)
+        self.assertEqual(cells["ctr"]["credits_per_output"], 3.0)
         self.assertEqual(cells["rtxn"]["outputs"], 3)
         for cell in cells.values():
             self.assertEqual(cell["matched"], 2)
@@ -204,7 +261,7 @@ class AsynLiveTests(unittest.TestCase):
             path.parent.mkdir(parents=True)
             row = {
                 "outcome": "failure",
-                "sessions": {"A": {"totalNanoAiu": 8}, "B": {"totalNanoAiu": 11}},
+                "sessions": {"A": receipt(t.model, 8), "B": receipt(t.model, 11)},
             }
             path.write_text(json.dumps(row))
             self.assertEqual(study.spent(Path(tmp)), 19)

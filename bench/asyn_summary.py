@@ -34,8 +34,11 @@ def check_output(row: dict, spec: dict) -> None:
     else:
         require(
             report.get("timeout")
-            or report.get("exit") in (1, 2)
-            or (report.get("exit") == 4 and report.get("collection_error")),
+            or (
+                report.get("exit") == 1
+                and (counts.get("failed") or counts.get("error"))
+            )
+            or (report.get("exit") in (2, 4) and report.get("collection_error")),
             "unsubstantiated failing suite",
         )
     published = set(row["published"])
@@ -71,29 +74,9 @@ def check(rows: list[dict], tasks: dict) -> None:
     require(len({r["cli"] for r in rows}) == 1, "mixed CLI versions")
     require(set(tasks) == set(study.TASKS), "incomplete task catalog")
     for trial, row in zip(trials, rows):
-        require(set(row["sessions"]) == {"A", "B"}, "incorrect worker count")
-        for session in row["sessions"].values():
-            require(
-                session["model"] == trial.model
-                and session["credit_status"] == "complete"
-                and session["totalNanoAiu"] > 0
-                and session["usage"]["inputTokens"] > 0
-                and session["requests"] > 0,
-                "invalid model receipt",
-            )
-        if row.get("cutoff") == "timeout":
-            require(row["wall_s"] >= trial.timeout, "early timeout")
-        elif row.get("cutoff") == "credits":
-            require(
-                any(
-                    s["totalNanoAiu"] >= live.SESSION_CREDITS * study.NANO
-                    for s in row["sessions"].values()
-                ),
-                "unsubstantiated credit cutoff",
-            )
-        else:
-            require(not row.get("cutoff"), "unknown cutoff")
-            live.require_trace(trial, row)
+        study.charge(trial.model, row["sessions"])
+        cutoff = study.cutoff_workers(trial, row)
+        require(row.get("cutoff_workers", cutoff) == cutoff, "incorrect cutoff workers")
         audit.check_timing(trial, row)
         check_output(row, tasks[trial.suite])
 
@@ -117,11 +100,19 @@ def tabulate(rows: list[dict]) -> list[dict]:
             matched = [
                 r for r in runs if successes[r["suite"], r["rep"]] == len(study.METHODS)
             ]
+            outputs = sum(r["outcome"] == "output" for r in runs)
+            credits = (
+                sum(s["totalNanoAiu"] for r in runs for s in r["sessions"].values())
+                / study.NANO
+            )
             cell = {
                 "model": model,
                 "method": method,
                 "n": len(runs),
-                "outputs": sum(r["outcome"] == "output" for r in runs),
+                "outputs": outputs,
+                "cutoffs": sum(bool(r.get("cutoff")) for r in runs),
+                "credits": credits,
+                "credits_per_output": round(credits / outputs, 4) if outputs else None,
                 "matched": len(matched),
             }
             for metric, value in (

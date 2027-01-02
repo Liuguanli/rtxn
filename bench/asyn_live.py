@@ -60,11 +60,27 @@ def pending(out: Path) -> Iterator[live.Trial]:
     return (trial for trial in plan() if not (out / trial.path).exists())
 
 
+def charge(model: str, sessions: dict) -> int:
+    if set(sessions) != {"A", "B"}:
+        raise ValueError("incomplete worker receipts")
+    for s in sessions.values():
+        usage = s.get("usage", {})
+        if (
+            s.get("model") != model
+            or s.get("credit_status") != "complete"
+            or s.get("requests", 0) <= 0
+            or s.get("totalNanoAiu", 0) <= 0
+            or usage.get("inputTokens", 0) <= 0
+            or usage.get("outputTokens", -1) < 0
+        ):
+            raise ValueError("invalid worker receipt")
+    return sum(s["totalNanoAiu"] for s in sessions.values())
+
+
 def spent(out: Path) -> int:
     return sum(
-        s["totalNanoAiu"]
+        charge(path.parent.name, json.loads(path.read_bytes())["sessions"])
         for path in out.glob("*/*/*/r*.json")
-        for s in json.loads(path.read_bytes())["sessions"].values()
     )
 
 
@@ -170,7 +186,11 @@ def load(data: Path, name: str) -> Case:
 def test_report(
     code: int, text: str, total: int, probes: dict[str, list[str]], stderr: str = ""
 ) -> dict:
-    if code == 4 and "ImportError while loading conftest" in stderr:
+    if (code == 4 and "ImportError while loading conftest" in stderr) or (
+        code == 2
+        and re.search(r"ERROR collecting|\b\d+ errors? during collection\b", text)
+        and "KeyboardInterrupt" not in text + stderr
+    ):
         return {
             "passed": False,
             "exit": code,
@@ -183,7 +203,7 @@ def test_report(
         k.rstrip("s"): int(n)
         for n, k in re.findall(r"(\d+) (passed|failed|errors?|skipped)\b", summary)
     }
-    if code not in (0, 1, 2) or not counts:
+    if code not in (0, 1) or not counts:
         raise ValueError(f"missing evaluator evidence (exit {code}): {summary[:160]}")
     if code == 0 and (
         sum(counts.values()) != total
@@ -360,6 +380,28 @@ def finish(t: live.Trial, root: Path, case: Case) -> dict:
     }
 
 
+def cutoff_workers(t: live.Trial, row: dict) -> list[str]:
+    """An exhausted worker cannot excuse a missing decision from its peer."""
+    if not row.get("cutoff"):
+        live.require_trace(t, row)
+        return []
+    unfinished = [a for a in ("A", "B") if not live.terminal(t, row["hooks"][a])]
+    if not unfinished:
+        raise ValueError("cutoff without an unfinished worker")
+    if (
+        row["cutoff"] == "timeout"
+        and row["wall_s"] >= t.timeout
+        and row.get("running_at_deadline") == unfinished
+    ):
+        return unfinished
+    if row["cutoff"] == "credits" and all(
+        row["sessions"][a]["totalNanoAiu"] >= live.SESSION_CREDITS * NANO
+        for a in unfinished
+    ):
+        return unfinished
+    raise ValueError("missing stop without a matching worker cutoff")
+
+
 def measure(
     t: live.Trial, root: Path, dirs: dict[str, str], code: live.CodeTask
 ) -> dict:
@@ -368,30 +410,22 @@ def measure(
         data = live.sessions(t, root, dirs, code)
         live.require_trace(t, data)
         return data
-    except (TimeoutError, RuntimeError, ValueError) as exc:
+    except (live.SessionTimeout, RuntimeError, ValueError) as exc:
         elapsed = time.monotonic() - start
-        if not all((root / f"{name}-usage.json").is_file() for name in dirs):
-            raise
-        sessions = {name: live.usage(root, name, t.model) for name in dirs}
-        hooks = {name: live.hooks(root, name) for name in dirs}
-        if isinstance(exc, TimeoutError) and elapsed >= t.timeout:
-            cutoff = "timeout"
-        elif any(
-            s["totalNanoAiu"] >= live.SESSION_CREDITS * NANO
-            and not any(
-                e.get("outcome", "").startswith(("MERGED", "PUBLISHED"))
-                for e in hooks[tag]
-            )
-            for tag, s in sessions.items()
+        if set(dirs) != {"A", "B"} or not all(
+            (root / f"{name}-usage.json").is_file() for name in dirs
         ):
-            cutoff = "credits"
-        else:
             raise
+        cutoff = (
+            {"cutoff": "timeout", "running_at_deadline": exc.running}
+            if isinstance(exc, live.SessionTimeout)
+            else {"cutoff": "credits"}
+        )
         return {
             "wall_s": round(elapsed, 3),
-            "cutoff": cutoff,
-            "sessions": sessions,
-            "hooks": hooks,
+            **cutoff,
+            "sessions": {name: live.usage(root, name, t.model) for name in dirs},
+            "hooks": {name: live.hooks(root, name) for name in dirs},
             "barrier": [],
         }
 
@@ -409,6 +443,9 @@ def run(t: live.Trial, out: Path, case: Case) -> None:
             json.dump({"reserved_credits": RESERVE_PER_TRIAL}, stream)
         try:
             data = measure(t, root, dirs, case.task)
+            charge(t.model, data["sessions"])
+            if data.get("cutoff"):
+                data = {**data, "cutoff_workers": cutoff_workers(t, data)}
             audit.check_timing(t, data)
             verdict = finish(t, root, case)
             if data.get("cutoff"):

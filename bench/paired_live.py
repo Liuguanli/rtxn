@@ -458,6 +458,28 @@ def check_barrier(t: Trial, holds: list[Row]) -> None:
         raise ValueError(f"{t.path}: missing or broken draft barrier")
 
 
+def terminal(t: Trial, events: list[Row]) -> bool:
+    if not events or events[-1].get("event") != "stop":
+        return False
+    last = events[-1]
+    status = last.get("outcome", "").partition(" ")[0]
+    expected = {
+        "git": "PASSED",
+        "storm": "PASSED",
+        "mq": "MERGED",
+        "rtxn": "ADMITTED" if t.suite == "shared" else "PUBLISHED",
+    }.get(t.method, "PUBLISHED")
+    gave_up = last.get("gave_up") and status in {
+        "REJECTED",
+        "CONFLICT",
+        "STALE",
+        "ABORTED",
+        "PAUSED",
+        "RETRY_LATER",
+    }
+    return status == expected or bool(gave_up)
+
+
 def require_trace(t: Trial, data: Row) -> None:
     if t.method == "storm" and any(
         s.get("storm") != "connected" for s in data["sessions"].values()
@@ -469,24 +491,9 @@ def require_trace(t: Trial, data: Row) -> None:
         if not events or events[-1].get("event") != "stop":
             raise ValueError(f"{t.path}: no recorded stop decision for {name}")
     check_barrier(t, data.get("barrier", []))
-    expected = {
-        "git": "PASSED",
-        "storm": "PASSED",
-        "mq": "MERGED",
-        "rtxn": "ADMITTED" if t.suite == "shared" else "PUBLISHED",
-    }.get(t.method, "PUBLISHED")
     for name in names:
         last = data["hooks"][name][-1]
-        status = last.get("outcome", "").partition(" ")[0]
-        gave_up = last.get("gave_up") and status in {
-            "REJECTED",
-            "CONFLICT",
-            "STALE",
-            "ABORTED",
-            "PAUSED",
-            "RETRY_LATER",
-        }
-        if status != expected and not gave_up:
+        if not terminal(t, data["hooks"][name]):
             raise ValueError(f"{t.path}: no terminal stop decision for {name}")
         if t.suite == "click":
             report = last.get("tests", "") + last["outcome"]
@@ -496,6 +503,12 @@ def require_trace(t: Trial, data: Row) -> None:
             ):
                 raise ValueError(f"{t.path}: no Click pytest evidence for {name}")
     check_retry(t, data)
+
+
+class SessionTimeout(TimeoutError):
+    def __init__(self, path: Path, running: list[str]) -> None:
+        super().__init__(str(path))
+        self.running = running
 
 
 def sessions(
@@ -513,7 +526,8 @@ def sessions(
                     procs[name] = launch(t, root, a, name, dirs[name], stack, code)
             while len(order) < len(tasks):
                 if time.monotonic() - start > t.timeout:
-                    raise TimeoutError(str(t.path))
+                    running = sorted(k for k, p in procs.items() if p.poll() is None)
+                    raise SessionTimeout(t.path, running)
                 for name, proc in procs.items():
                     if name not in order and proc.poll() is not None:
                         order.append(name)
