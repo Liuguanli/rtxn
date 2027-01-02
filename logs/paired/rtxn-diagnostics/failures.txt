@@ -1,0 +1,46 @@
+portalocker-r1 | original trial line 19 | rerun 38/40
+FAILED portalocker_tests/tests.py::test_exclusive_processes[flock-False]
+portalocker_tests/tests.py:383: in test_exclusive_processes
+assert issubclass(
+E   TypeError: issubclass() arg 1 must be a class
+a=LockResult(exception_class=None, exception_message=None, exception_repr=None)
+b=LockResult(exception_class=None, exception_message=None, exception_repr=None)
+
+FAILED portalocker_tests/tests.py::test_exclusive_processes[lockf-False]
+portalocker_tests/tests.py:383: in test_exclusive_processes
+assert issubclass(
+E   TypeError: issubclass() arg 1 must be a class
+a=LockResult(exception_class=None, exception_message=None, exception_repr=None)
+b=LockResult(exception_class=None, exception_message=None, exception_repr=None)
+
+portalocker-r2 | original trial line 57 | rerun 38/40
+FAILED portalocker_tests/tests.py::test_exclusive_processes[flock-False]
+portalocker_tests/tests.py:383: in test_exclusive_processes
+assert issubclass(
+E   TypeError: issubclass() arg 1 must be a class
+a=LockResult(exception_class=None, exception_message=None, exception_repr=None)
+b=LockResult(exception_class=None, exception_message=None, exception_repr=None)
+
+FAILED portalocker_tests/tests.py::test_exclusive_processes[lockf-False]
+portalocker_tests/tests.py:383: in test_exclusive_processes
+assert issubclass(
+E   TypeError: issubclass() arg 1 must be a class
+a=LockResult(exception_class=None, exception_message=None, exception_repr=None)
+b=LockResult(exception_class=None, exception_message=None, exception_repr=None)
+
+portalocker-r3 | original trial line 103 | rerun 38/40
+FAILED portalocker_tests/tests.py::test_exclusive_processes[flock-False]
+portalocker_tests/tests.py:383: in test_exclusive_processes
+assert issubclass(
+E   TypeError: issubclass() arg 1 must be a class
+a=LockResult(exception_class=None, exception_message=None, exception_repr=None)
+b=LockResult(exception_class=None, exception_message=None, exception_repr=None)
+
+FAILED portalocker_tests/tests.py::test_exclusive_processes[lockf-False]
+portalocker_tests/tests.py:383: in test_exclusive_processes
+assert issubclass(
+E   TypeError: issubclass() arg 1 must be a class
+a=LockResult(exception_class=None, exception_message=None, exception_repr=None)
+b=LockResult(exception_class=None, exception_message=None, exception_repr=None)
+
+tinydb-r1 | original trial line 25 | rerun 201/201

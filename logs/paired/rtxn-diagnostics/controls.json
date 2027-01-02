@@ -1,0 +1,260 @@
+{
+  "reference_version": "2.10.1",
+  "reference": {
+    "passed": true,
+    "exit": 0,
+    "counts": {
+      "passed": 40
+    },
+    "probes": {
+      "portalocker.backend_to_utilities.exception_timeout_contract": true,
+      "portalocker.backend_to_utilities.flags_fileno_contract": true,
+      "portalocker.utilities_to_integration.lifecycle_contract": true
+    }
+  },
+  "reference_sha256": {
+    "portalocker/portalocker.py": "4294b2c657f8fe7cccc195fe43d9bf3e6f872eb6d599d51527f242eb4d1117ab",
+    "portalocker/utils.py": "621680c3e174ba5e963de3bf904664b0b77dcc0947a1e046eaf93fa2ce34e760"
+  },
+  "cases": [
+    {
+      "trial": "portalocker-r1",
+      "model_files_sha256": {
+        "portalocker/portalocker.py": "bb9bc7be8e5cc754be76eff38ffd2fa7e4bb7e72cddc00e8cbb1164bf3629ab2",
+        "portalocker/utils.py": "ffca6102aa9534a94f79360e51109cf399e2e90201a91c7a3d20104baf74a61b"
+      },
+      "guard_after_line": 138,
+      "patched_sha256": "31b99e332262a84e4d9711a59d1b614df9fad4e0a2705d235f7fea504a6bc877",
+      "new_model_calls": 0,
+      "observed": {
+        "passed": false,
+        "exit": 1,
+        "counts": {
+          "failed": 2,
+          "passed": 38
+        },
+        "probes": {
+          "portalocker.backend_to_utilities.exception_timeout_contract": true,
+          "portalocker.backend_to_utilities.flags_fileno_contract": true,
+          "portalocker.utilities_to_integration.lifecycle_contract": true
+        }
+      },
+      "agent_A_reference_B": {
+        "passed": true,
+        "exit": 0,
+        "counts": {
+          "passed": 40
+        },
+        "probes": {
+          "portalocker.backend_to_utilities.exception_timeout_contract": true,
+          "portalocker.backend_to_utilities.flags_fileno_contract": true,
+          "portalocker.utilities_to_integration.lifecycle_contract": true
+        }
+      },
+      "reference_A_agent_B": {
+        "passed": false,
+        "exit": 1,
+        "counts": {
+          "failed": 2,
+          "passed": 38
+        },
+        "probes": {
+          "portalocker.backend_to_utilities.exception_timeout_contract": true,
+          "portalocker.backend_to_utilities.flags_fileno_contract": true,
+          "portalocker.utilities_to_integration.lifecycle_contract": true
+        }
+      },
+      "deadline_recheck_only": {
+        "passed": true,
+        "exit": 0,
+        "counts": {
+          "passed": 40
+        },
+        "probes": {
+          "portalocker.backend_to_utilities.exception_timeout_contract": true,
+          "portalocker.backend_to_utilities.flags_fileno_contract": true,
+          "portalocker.utilities_to_integration.lifecycle_contract": true
+        }
+      }
+    },
+    {
+      "trial": "portalocker-r2",
+      "model_files_sha256": {
+        "portalocker/portalocker.py": "a201426efd6cb88e2aba0e8c20f223f50cc2d5c361d72722503f5e9ceb51d7e8",
+        "portalocker/utils.py": "c5fc536d5d9801196eafe3907f13a401aa34d091cfafdc55655ae4fcf8b5fc73"
+      },
+      "guard_after_line": 140,
+      "patched_sha256": "65c332ea1ccf0ac09a8e03f87b4157c72474696fda9784bb1a9d15d7d1733441",
+      "new_model_calls": 0,
+      "observed": {
+        "passed": false,
+        "exit": 1,
+        "counts": {
+          "failed": 2,
+          "passed": 38
+        },
+        "probes": {
+          "portalocker.backend_to_utilities.exception_timeout_contract": true,
+          "portalocker.backend_to_utilities.flags_fileno_contract": true,
+          "portalocker.utilities_to_integration.lifecycle_contract": true
+        }
+      },
+      "agent_A_reference_B": {
+        "passed": true,
+        "exit": 0,
+        "counts": {
+          "passed": 40
+        },
+        "probes": {
+          "portalocker.backend_to_utilities.exception_timeout_contract": true,
+          "portalocker.backend_to_utilities.flags_fileno_contract": true,
+          "portalocker.utilities_to_integration.lifecycle_contract": true
+        }
+      },
+      "reference_A_agent_B": {
+        "passed": false,
+        "exit": 1,
+        "counts": {
+          "failed": 2,
+          "passed": 38
+        },
+        "probes": {
+          "portalocker.backend_to_utilities.exception_timeout_contract": true,
+          "portalocker.backend_to_utilities.flags_fileno_contract": true,
+          "portalocker.utilities_to_integration.lifecycle_contract": true
+        }
+      },
+      "deadline_recheck_only": {
+        "passed": true,
+        "exit": 0,
+        "counts": {
+          "passed": 40
+        },
+        "probes": {
+          "portalocker.backend_to_utilities.exception_timeout_contract": true,
+          "portalocker.backend_to_utilities.flags_fileno_contract": true,
+          "portalocker.utilities_to_integration.lifecycle_contract": true
+        }
+      }
+    },
+    {
+      "trial": "portalocker-r3",
+      "model_files_sha256": {
+        "portalocker/portalocker.py": "598fd3820e0380c5e115a87a2d8de2bcfdebf7a08c82bcd984f7820b07a612ca",
+        "portalocker/utils.py": "7399d054b3d83e7af55e4cbba2bea12b100dcee89e9aafd7071f16e181e185d9"
+      },
+      "guard_after_line": 122,
+      "patched_sha256": "5bbf8cd1e1a25048af61c59b94f139f1ef746aa52582cba023fb6bb6fe38af83",
+      "new_model_calls": 0,
+      "observed": {
+        "passed": false,
+        "exit": 1,
+        "counts": {
+          "failed": 2,
+          "passed": 38
+        },
+        "probes": {
+          "portalocker.backend_to_utilities.exception_timeout_contract": true,
+          "portalocker.backend_to_utilities.flags_fileno_contract": true,
+          "portalocker.utilities_to_integration.lifecycle_contract": true
+        }
+      },
+      "agent_A_reference_B": {
+        "passed": true,
+        "exit": 0,
+        "counts": {
+          "passed": 40
+        },
+        "probes": {
+          "portalocker.backend_to_utilities.exception_timeout_contract": true,
+          "portalocker.backend_to_utilities.flags_fileno_contract": true,
+          "portalocker.utilities_to_integration.lifecycle_contract": true
+        }
+      },
+      "reference_A_agent_B": {
+        "passed": false,
+        "exit": 1,
+        "counts": {
+          "failed": 2,
+          "passed": 38
+        },
+        "probes": {
+          "portalocker.backend_to_utilities.exception_timeout_contract": true,
+          "portalocker.backend_to_utilities.flags_fileno_contract": true,
+          "portalocker.utilities_to_integration.lifecycle_contract": true
+        }
+      },
+      "deadline_recheck_only": {
+        "passed": true,
+        "exit": 0,
+        "counts": {
+          "passed": 40
+        },
+        "probes": {
+          "portalocker.backend_to_utilities.exception_timeout_contract": true,
+          "portalocker.backend_to_utilities.flags_fileno_contract": true,
+          "portalocker.utilities_to_integration.lifecycle_contract": true
+        }
+      }
+    }
+  ],
+  "timing_probe": {
+    "method": "log elapsed time immediately after sleep in a separate offline copy; run the two failing parameterizations",
+    "records": [
+      {
+        "trial": "portalocker-r1",
+        "tests": {
+          "failed": 2
+        },
+        "measurements": [
+          {
+            "timeout_s": 0.1,
+            "interval_s": 0.25,
+            "elapsed_s": 0.110027
+          },
+          {
+            "timeout_s": 0.1,
+            "interval_s": 0.25,
+            "elapsed_s": 0.100473
+          }
+        ]
+      },
+      {
+        "trial": "portalocker-r2",
+        "tests": {
+          "failed": 2
+        },
+        "measurements": [
+          {
+            "timeout_s": 0.1,
+            "interval_s": 0.25,
+            "elapsed_s": 0.100516
+          },
+          {
+            "timeout_s": 0.1,
+            "interval_s": 0.25,
+            "elapsed_s": 0.110044
+          }
+        ]
+      },
+      {
+        "trial": "portalocker-r3",
+        "tests": {
+          "failed": 2
+        },
+        "measurements": [
+          {
+            "timeout_s": 0.1,
+            "interval_s": 0.25,
+            "elapsed_s": 0.11002
+          },
+          {
+            "timeout_s": 0.1,
+            "interval_s": 0.25,
+            "elapsed_s": 0.10633
+          }
+        ]
+      }
+    ]
+  }
+}

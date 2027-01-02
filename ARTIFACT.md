@@ -56,6 +56,11 @@ TinyDB on both models. In particular, the Astra wall-time comparison
 reverses: `rtxn`/CTR is 69.02/76.95 seconds overall versus 67.69/60.41
 on the matched subset. These five tasks do not establish a general speedup.
 
+**Separate diagnostic, excluded from Figure 4.** [Four failure-only reruns](logs/paired/rtxn-diagnostics/)
+omit the per-session credit flag. TinyDB passes. All three Portalocker reruns
+fail two exclusive-lock tests. The offline controls isolate a retry after
+the deadline in the generated utilities, not a missed notification.
+
 **Table 3a.** Claude Opus 5.6 and GPT-6.3 Astra each run 32 configurations
 three times: 153 correct outputs, no alert-only outcomes and 39 failures.
 The [revision index](logs/paired/live-new/revisions.csv) distinguishes the
