@@ -66,31 +66,53 @@ when the complete result is reproducible. [C1/C2 counterexamples](formal/README.
 
 [*Agent Inconsistency Is a Transaction and View Problem* (Vision)](ARTIFACT.md)
 separates live Copilot runs from scripted protocol comparisons.
-The paper branch is `vldb2027`. The release tag is `v0.3.8`.
+The paper branch is `vldb2027`. The `v0.3.8` tag preserves the previous measurements.
+
+**Live Copilot CLI, Figure 4** · [120 trials](logs/paired/asyn-live/trials.jsonl)
+on the five two-worker AsynCodeBench v0.3 repositories. Each gate runs
+each task three times with Claude Opus 5.6 and GPT-6.3 Astra. This is a
+[Copilot adaptation](bench/README.md#five-repository-live-comparison), not an official score.
+
+| Gate | Passes / 30 | Credit cutoffs | Opus tokens / seconds | Astra tokens / seconds |
+|---|---:|---:|---:|---:|
+| MQ | 28 | 0 | 315,578 / 89.1 | 225,805 / 56.6 |
+| OCC | 21 | 3 | 445,345 / 120.0 | 339,543 / 87.8 |
+| CTR | 25 | 4 | 391,092 / 101.2 | 315,800 / 77.0 |
+| rtxn | 26 | 1 | 332,539 / 92.6 | 265,067 / 69.0 |
+
+[Medians and quartiles](logs/paired/asyn-live/cells.csv) cover all 15 attempts
+per model and gate, including failures. Tokens include both workers. MQ has
+the most passes and lowest medians. `rtxn` refreshes mid-task in 27/30 runs.
+Compared with CTR, its median tokens are 15.0% lower on Opus and 16.1%
+lower on Astra. Timing depends on the comparison set: among the same
+task/repetition pairs **all four** gates pass, `rtxn` takes 0.8% less time
+on Opus (9 pairs) but 12.0% more on Astra (12 pairs).
+Run `python3.12 -B -m bench.asyn_summary` to verify these records offline.
 
 **Scripted replay** · [200 AsynCodeBench schedules](bench/README.md#push-and-retention), no model calls.
 
 - **Reader commits first (97).** With persistent tracking, OCC, CTR and `rtxn` each flag 125/125 stale outputs and queue 358/358 notices. Without tracking, none do.
 - **Producer commits first (103).** With tracking held fixed, `rtxn` uses fewer simulated calls than CTR on 84 schedules and ties on 19. Both warn on 131 of 170 outputs with current version markers.
 
-**Live Copilot CLI** · [192 trials](logs/paired/live/trials.jsonl) across
+**Live Copilot CLI, Table 3a** · [192 trials](logs/paired/live-new/trials.jsonl) across
 [32 configurations](bench/README.md#two-model-rerun), three runs each with
-Claude Opus 5.5 and GPT-6.2 Sol. Across all methods, 149 trials produce
-correct outputs, one raises a required alert, and 42 fail. Of 36 `rtxn`
-trials, 35 produce correct outputs. The other flags `AGENTS.md` as required
-but leaves `eval.tex` stale.
+Claude Opus 5.6 and GPT-6.3 Astra. Across all methods, 153 trials produce
+correct outputs and 39 fail. CTR and `rtxn` both produce 30/30 correct
+outputs on the five settings they share. In shared Sales, which has no CTR
+configuration, `rtxn` produces another 6/6.
 
-| [Pooled medians](logs/paired/live/cells.csv) (6 trials per cell) | Merge queue | OCC | Commit-time repair (CTR) | rtxn |
+| [Pooled medians](logs/paired/live-new/cells.csv) (6 trials per cell) | Merge queue | OCC | Commit-time repair (CTR) | rtxn |
 |---|---:|---:|---:|---:|
-| Paper with cross-file checks, editor tokens | 123,910.5 | 119,863 | 108,797.5 | **103,046.5** |
-| Paper with cross-file checks, wall time (s) | 65.26 | 77.73 | **62.65** | 64.49 |
-| Click, editor tokens | 431,469.5 | 416,517.5 | **368,333** | 464,426 |
-| Click, wall time (s) | **123.43** | 139.25 | 124.83 | 124.21 |
+| Paper with cross-file checks, editor tokens | 99,321.5 | 103,451.5 | 98,986.5 | **97,823.5** |
+| Paper with cross-file checks, wall time (s) | 74.11 | 86.17 | **73.14** | 75.43 |
+| Click, editor tokens | 478,848.5 | 440,879 | 468,877 | **361,363.5** |
+| Click, wall time (s) | 135.12 | 146.19 | 146.38 | **130.61** |
 
-With `rtxn`, the median editor token count is **5.3–16.8% lower** on Paper
-and **7.6–26.1% higher** on Click than with the other three private gates.
-[Results differ by model](logs/paired/live/savings.csv):
-on Paper, Opus uses 4.1% more tokens with `rtxn` than with CTR.
+Bold marks the lowest observed median, not statistical significance.
+The `rtxn` median editor token count is **1.2–5.4% lower** on checked Paper
+and **18.0–24.5% lower** on Click than with the other three private gates.
+[On checked Paper](logs/paired/live-new/savings.csv), Astra takes 9.2% longer
+with `rtxn` than with CTR despite refreshing before the stop hook in all three runs.
 Tokens cover agent B and its retries, not both agents. Wall time includes
 hooks, retries and waits, but not post-session merges or final scoring.
 
@@ -102,11 +124,11 @@ as stale. The [editor task](bench/unbarriered_live.py) rules out changing
 the CSV. No permitted edit can pass that check. The 0/6 after merging is
 specific to this setup.
 
-Run `python3.12 -B -m bench.paired_summary` offline. [Raw evidence](logs/paired/) · [CoAgent, MemTX and DUNE](bench/README.md#common-paper-replay) · [All experiments](EXPERIMENTS.md) · [CI](https://github.com/Liuguanli/rtxn/actions/workflows/ci.yml) · [Scheduled replays](https://github.com/Liuguanli/rtxn/actions/workflows/consistency.yml)
+Run `python3.12 -B -m bench.paired_summary --new-models` offline. [Raw evidence](logs/paired/) · [CoAgent, MemTX and DUNE](bench/README.md#common-paper-replay) · [All experiments](EXPERIMENTS.md) · [CI](https://github.com/Liuguanli/rtxn/actions/workflows/ci.yml) · [Scheduled replays](https://github.com/Liuguanli/rtxn/actions/workflows/consistency.yml)
 
 [PostgreSQL vs SQLite vs Neo4j (video)](https://raw.githubusercontent.com/Liuguanli/rtxn/v0.3.8/figures/store-review/comparison.mp4) · [Storage data and replay](bench/README.md#metadata-store-supplement)
 
-**Historical version, not pooled above:** [171 trials across three models](logs/section4/archived-live/live-outcomes.csv) · [Earlier Figures 1–7 (PDF)](figures/paper/figures-1-7.pdf)
+**Historical versions, not pooled above:** [Opus 5.5 and Sol](logs/paired/live/) · [171 trials across three models](logs/section4/archived-live/live-outcomes.csv) · [Earlier Figures 1–7 (PDF)](figures/paper/figures-1-7.pdf)
 
 <details>
 <summary><b>Research outlook: keeping remote tasks, documents and memory current</b></summary>

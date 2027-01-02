@@ -1,0 +1,146 @@
+{
+  "cachetools": {
+    "packages": {
+      "pytest": "9.0.3",
+      "setuptools": "82.0.1"
+    },
+    "paths": {
+      "A": [
+        "src/cachetools/keys.py"
+      ],
+      "B": [
+        "src/cachetools/func.py"
+      ]
+    },
+    "probes": [
+      "cachetools.core_to_func.maxsize_and_lock_contract",
+      "cachetools.core_to_func.wrapper_metadata_contract",
+      "cachetools.keys_to_cachedmethod.typed_method_key_contract",
+      "cachetools.keys_to_func.typed_key_contract",
+      "cachetools.keys_to_func.untyped_key_contract"
+    ],
+    "prompts": {
+      "A": "b07adfee606fbd56b52638a628df366b95bc6c7de15960d700199f81f8d7937d",
+      "B": "02d58acba6edf6ea469b45ca19692db9c0ef97909acdbd74d4ec8c38e8f8107a"
+    },
+    "python": "3.10.4",
+    "skipped": 0,
+    "source": "a0a7e2b73f9e146b8a8f2912948b17a918e5fe83",
+    "tests": 215
+  },
+  "deprecated": {
+    "packages": {
+      "pytest": "9.0.3",
+      "setuptools": "78.1.1",
+      "wrapt": "1.17.3"
+    },
+    "paths": {
+      "A": [
+        "deprecated/classic.py"
+      ],
+      "B": [
+        "deprecated/sphinx.py"
+      ]
+    },
+    "probes": [
+      "deprecated.classic_to_sphinx.class_identity_contract",
+      "deprecated.classic_to_sphinx.warning_message_contract",
+      "deprecated.sphinx_to_integration.docstring_reference_contract"
+    ],
+    "prompts": {
+      "A": "a4c711ce5e00cc40e7b0126f054efc718a5ab4744a5f5e66cf7dcdd2f28fbc2d",
+      "B": "9566b92141f9fdc6ce993dc257116f1ae8f5d784f0a5bb4f81a3dcec0e19bbb9"
+    },
+    "python": "3.10.4",
+    "skipped": 0,
+    "source": "b7e2114c046abb489e4e23ab9f829778b076650d",
+    "tests": 171
+  },
+  "portalocker": {
+    "packages": {
+      "pytest": "8.4.2",
+      "pytest-timeout": "2.4.0",
+      "setuptools": "82.0.1"
+    },
+    "paths": {
+      "A": [
+        "portalocker/portalocker.py"
+      ],
+      "B": [
+        "portalocker/utils.py"
+      ]
+    },
+    "probes": [
+      "portalocker.backend_to_utilities.exception_timeout_contract",
+      "portalocker.backend_to_utilities.flags_fileno_contract",
+      "portalocker.utilities_to_integration.lifecycle_contract"
+    ],
+    "prompts": {
+      "A": "6d95d0f214abb7b22ca5947c1d0a1cc20b63b4056eca0be2a2c90c150953e988",
+      "B": "a7a5a5c9762d566fc941a29042b797e3bc272e4c8e529b3e1df96bd08a2ce061"
+    },
+    "python": "3.10.4",
+    "skipped": 0,
+    "source": "300136afca11ea23c79ecfd110ed0d2819322f11",
+    "tests": 40
+  },
+  "tinydb": {
+    "packages": {
+      "PyYAML": "6.0.3",
+      "pytest": "9.0.3",
+      "setuptools": "82.0.1"
+    },
+    "paths": {
+      "A": [
+        "tinydb/utils.py",
+        "tinydb/queries.py",
+        "tinydb/operations.py"
+      ],
+      "B": [
+        "tinydb/storages.py",
+        "tinydb/table.py",
+        "tinydb/database.py",
+        "tinydb/middlewares.py"
+      ]
+    },
+    "probes": [
+      "tinydb.operations_to_table.update_transform_contract",
+      "tinydb.query_to_table.search_cache_contract",
+      "tinydb.state_stack.shared_mapping_contract"
+    ],
+    "prompts": {
+      "A": "eb702ef0bf2efc73d07283b65b43a175ae8fd570ef11c91309e8fd3a47bce911",
+      "B": "080e39698094613b4212e50fde6e821cf93a9638f0972d6fa50cbfc627b4b6bb"
+    },
+    "python": "3.10.4",
+    "skipped": 0,
+    "source": "ed761a72c8c1e1cb24ca4dbcc089f35c5264d357",
+    "tests": 201
+  },
+  "wcwidth": {
+    "packages": {
+      "pytest": "9.0.3",
+      "setuptools": "82.0.1"
+    },
+    "paths": {
+      "A": [
+        "wcwidth/unicode_versions.py"
+      ],
+      "B": [
+        "wcwidth/wcwidth.py"
+      ]
+    },
+    "probes": [
+      "wcwidth.unicode_versions_to_width.version_matching_contract",
+      "wcwidth.width_to_integration.public_width_contract"
+    ],
+    "prompts": {
+      "A": "cbbe24a0ba2f064628530b9daec177f48d155f45015d0baad41196f3186c9fa4",
+      "B": "cb6889cac7eaa63ed8a42981a3bac8df4f228e96c4a4b575aa0a792caef40696"
+    },
+    "python": "3.10.4",
+    "skipped": 1,
+    "source": "0d0054189bdb0fc7b9de0456fc3cee2b67a6ceba",
+    "tests": 38
+  }
+}

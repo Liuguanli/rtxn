@@ -2,39 +2,81 @@
 
 This repository holds code, results and recorded sessions for *Agent
 Inconsistency Is a Transaction and View Problem [Vision]*. The paper links
-to **`vldb2027`**. To reproduce the release independently of later branch
-changes, use the **`v0.3.8`** tag:
+to **`vldb2027`**. To audit the current records offline:
 
 ```bash
-git clone --branch v0.3.8 https://github.com/Liuguanli/rtxn.git
+git clone --branch vldb2027 https://github.com/Liuguanli/rtxn.git
 cd rtxn
-python3.12 -B -m bench.paired_summary
+python3.12 -B -m bench.paired_summary --new-models
+python3.12 -B -m bench.asyn_summary
 ```
 
 ## Two-model rerun
 
-**Sections 4.2–4.3.** [Trial-level evidence](logs/paired/live/trials.jsonl) ·
-[Table 3a](logs/paired/live/cells.csv) · [Table 3b–c and derived values](logs/paired/direct/) ·
-[Table 4](logs/paired/formal/checks.csv) · [Figure 4 medians](logs/paired/live/cells.csv) and [ranges](logs/paired/live/trials.jsonl) ·
+**Sections 4.2–4.3.** [Trial-level evidence](logs/paired/live-new/trials.jsonl) ·
+[Table 3a](logs/paired/live-new/cells.csv) · [Table 3b–c and derived values](logs/paired/direct/) ·
+[Table 4](logs/paired/formal/checks.csv) · [Figure 4](logs/paired/asyn-live/cells.csv) ·
 [Figure 5](logs/paired/live/cooper.csv) · [Reproduction](bench/README.md#two-model-rerun).
 
-The command above checks the recorded trials offline without calling a model.
-The [revision index](logs/paired/revisions.csv) identifies the code that ran
-each trial. The release adds runtime and audit fixes, not new model runs.
-The live cohort uses Claude Opus 5.5 and GPT-6.2 Sol, three repetitions each.
-The 192 trials yield 149 correct outputs, one
-required alert and 42 failures. They do **not** pool the three-model archive
-below. The alert (`free/rtxn/gpt-6.2-sol/r2`, 35 other rtxn outputs correct)
-concerns `AGENTS.md`, not a repaired `eval.tex`. The unguarded C2 counterexamples
-remain available for [CTR](logs/paired/formal/ignored-ctr-CommitConsistency.log)
-and [rtxn](logs/paired/formal/ignored-rtxn-CommitConsistency.log).
+The [measurement ledger](logs/paired/model-refresh.json) separates 192
+Table 3a trials from 120 Figure 4 trials (606 agent sessions in total).
+The 30 read-only scans are additional model calls, not editing trials.
+The new measurements cost 14,232.51294 AI credits: 5,954.72914 for 168
+Table 3a trials, 147.95728 for scans and 8,129.82652 for Figure 4.
+The reused 24 trials cost 742.00588 credits in the earlier pilot.
 
-Figure 4 shows absolute editor tokens (thousands) and wall time (seconds)
-for Paper with cross-file checks, not [percentage savings](logs/paired/live/savings.csv).
-The pooled median for `rtxn` is 103,046.5 editor tokens, 5.3–16.8% below
-the other private gates. On Click, the median is 464,426, 7.6–26.1% higher.
-On Paper, CTR has the lowest median time on both models. The separate
-[detection scans](logs/paired/live/scan.csv) are not editing trials.
+**Figure 4.** The [120 coding trials](logs/paired/asyn-live/trials.jsonl)
+use [these assignments and tests](logs/paired/asyn-live/tasks.json) and
+the [measured driver](https://github.com/Liuguanli/rtxn/tree/d76000fed1c18a8708132ade8b8c8df20f77ea35/bench).
+Later checks verify both workers' receipts and scope, distinguish interrupted
+tests from candidate failures, and attribute credit cutoffs per worker.
+The [Copilot adaptation](bench/README.md#five-repository-live-comparison)
+is separate from both the official benchmark protocols and the model-free
+200-schedule dependency replay.
+
+| Original task | MQ | OCC | CTR | rtxn |
+|---|---:|---:|---:|---:|
+| cachetools | 6/6 | 6/6 | 6/6 | 6/6 |
+| deprecated | 6/6 | 6/6 | 6/6 | 6/6 |
+| portalocker | 4/6 | 3/6 | 4/6 | 3/6 |
+| tinydb | 6/6 | 0/6 | 3/6 | 5/6 |
+| wcwidth | 6/6 | 6/6 | 6/6 | 6/6 |
+| All | 28/30 | 21/30 | 25/30 | 26/30 |
+
+All 20 failures fail the original tests. In eight, worker B reaches the
+credit guard before publication (one Portalocker and seven TinyDB runs,
+all on Opus). Both workers publish in the other 12 failures.
+Figure 4 uses inclusive quartiles and medians across **all** attempts,
+including cutoffs. `tokens` sums input and output for both workers.
+`wall_s` runs from first launch to last exit, before final scoring.
+The `matched_*` columns restrict the medians to task/repetition pairs with
+four correct outputs for the same model. These pairs cover cachetools,
+deprecated and wcwidth on Opus, plus portalocker on Astra. They exclude
+TinyDB on both models. In particular, the Astra wall-time comparison
+reverses: `rtxn`/CTR is 69.02/76.95 seconds overall versus 67.69/60.41
+on the matched subset. These five tasks do not establish a general speedup.
+
+**Table 3a.** Claude Opus 5.6 and GPT-6.3 Astra each run 32 configurations
+three times: 153 correct outputs, no alert-only outcomes and 39 failures.
+The [revision index](logs/paired/live-new/revisions.csv) distinguishes the
+24 checked-Paper pilot trials at `115aaff` from the 168 trials at `6f319fd`.
+The pilot is counted once, not repeated. On Paper, the pooled median for
+`rtxn` is [1.2–5.4% below](logs/paired/live-new/savings.csv) the other
+private gates in editor tokens. Compared with CTR, median wall time is
+3.1% higher on checked Paper and 10.8% lower on Click.
+
+**Detection.** The [30 read-only calls](logs/paired/live-new/scans.jsonl)
+are independent of the editing trials. All six five-step sequences detect
+the change at step four. Two flag the still-stale `AGENTS.md` at step five.
+The [programmatic checks](logs/paired/live-new/program.csv) use no LLM.
+The five-step medians are 0.37 s for SQLite and 0.47 s for PostgreSQL.
+
+**Earlier results.** The unmodified [Opus 5.5 and Sol cohort](logs/paired/live/)
+at `v0.3.8` remains auditable with `python3.12 -B -m bench.paired_summary`.
+Its 149 correct outputs, one required alert and 42 failures are not pooled
+with the new trials. The scripted replays and unguarded C2 counterexamples
+for [CTR](logs/paired/formal/ignored-ctr-CommitConsistency.log) and
+[rtxn](logs/paired/formal/ignored-rtxn-CommitConsistency.log) do not use models.
 
 ## Paper evidence
 

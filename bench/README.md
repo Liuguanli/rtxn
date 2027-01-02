@@ -301,7 +301,9 @@ environment with `python -B -m bench.store_ablation --quick --backends neo4j`.
 ## Two-model rerun
 
 The [paired evidence](../logs/paired/) is separate from the original
-three-model results. `python3.12 -B -m bench.paired_summary` checks the
+three-model results. `python3.12 -B -m bench.paired_summary --new-models`
+checks Claude Opus 5.6 and GPT-6.3 Astra. Omitting `--new-models` checks
+the archived Opus 5.5 and Sol cohort instead. Both commands check the
 population, terminal decisions, retry receipts, usage, publication order,
 TLC status and source fingerprints. It checks that final reports cover all
 required tasks and that elapsed time covers the recorded hooks and holds.
@@ -327,31 +329,34 @@ by B first and a note notification on the later source update. Output and
 alert counts are separate. The Click validator applies the original two
 patches, with 68 and 76 tests, to isolated copies of the candidate.
 
-**Figure 4.** Select `suite=checks` and `method` in `mq`, `occ`, `ctr`,
-`rtxn` from [the 24 relevant trials](../logs/paired/live/trials.jsonl).
-Group by method and model. The dots are [medians](../logs/paired/live/cells.csv)
-and the lines span the three observations in each group. Divide editor
-tokens by 1,000 and use `wall_s` in seconds. The four private gates share
-cross-file assertions, not identical test counts. Git tests isolated branches
-and STORM tests a shared checkout, so neither appears in this plot.
+**Paper and Click costs (not the five-repository comparison).** Select
+`suite=checks` or `suite=click` and `method` in `mq`, `occ`, `ctr`, `rtxn`
+from [these trials](../logs/paired/live-new/trials.jsonl). Group by method
+and model for the [medians](../logs/paired/live-new/cells.csv).
+The four private gates share cross-file assertions on Paper, not identical
+test counts. Git tests isolated branches and STORM tests a shared checkout.
 `writer_tokens` sums input and output
 tokens of B and any B2 restart (C on Note). `session_wall_s` measures the
 agent sessions including holds, stop hooks and retries, not the independent
 final scorer. Plain Git integrates **after** those sessions, so its times
-are not compared to the gates. [Savings](../logs/paired/live/savings.csv)
+are not compared to the gates. [Savings](../logs/paired/live-new/savings.csv)
 in the text are `100 × (1 − median(rtxn) /
 median(baseline))`; negative values mean higher cost. The pooled median uses
 six observations, not two model medians.
 
 **Provenance.** Copilot CLI 1.0.124 runs 366 agent sessions for 192 trials,
 including 18 B2 restarts, plus 30 read-only calls for six five-step scans.
-The [revision index](../logs/paired/revisions.csv) maps each trial to its driver.
+The [revision index](../logs/paired/live-new/revisions.csv) maps each trial to
+its driver. The 24 existing Opus 5.6 and Astra pilot runs on checked Paper
+use `115aaff`. The remaining 168 runs and 30 scan calls use `6f319fd`.
+Each driver uses the new model ID with the corresponding CLI tool profile
+(Opus 5.5 for Opus 5.6, Sol for Astra), not a substitute model. A direct
+rerun of every cell on the current branch is a new cohort.
 The retained records include model usage, tools, stop decisions, barrier
 events and final checks. They exclude private prompts and local usernames.
-[Six runs without working hooks and ten without a connected STORM editor](../logs/paired/preflight.csv)
-are setup diagnostics, regardless of outcome. Other startup errors and
-interrupted attempts do not have complete trial records. The final matrix
-retains every completed, instrumented trial, including 42 failures.
+All 39 failures remain in this cohort. The [setup diagnostics](../logs/paired/preflight.csv)
+and [old revision index](../logs/paired/revisions.csv) belong to the
+previous Opus 5.5 and Sol run only.
 
 **Table 3b–c.** [Original comparison](#common-paper-replay) and
 [ablation](#push-and-retention) rules still apply. The additional
@@ -380,8 +385,8 @@ counterexample. A passing run requires exit 0 and the TLC completion marker.
 the pinned [benchmark checkouts](../eval/setup.sh). `BASELINES` contains
 `memtx/` and `dune/` at the revisions in `bench/consistency.py`.
 `ASYNC` points to the AsynCodeBench checkout. The live runners use the
-STORM and Click prerequisites in [pilot](../pilot/README.md). Set `PG_URL`
-to a disposable local PostgreSQL database for the separate scan workload.
+STORM and Click prerequisites in [pilot](../pilot/README.md). The model
+refresh reuses the recorded model-free SQLite and PostgreSQL checks.
 
 ```bash
 python3.12 -B -m formal.paired --out build/paired/formal
@@ -390,7 +395,7 @@ python3.12 -B -m bench.paper_replay --baselines "$BASELINES" --asyncodebench "$A
 python3.12 -B -m bench.retention --asyncodebench "$ASYNC" --workers 3
 python3.12 -B -m bench.lifecycle --baselines "$BASELINES"
 python3.12 -B -m bench.paired_litmus --baselines "$BASELINES" --asyncodebench "$ASYNC" --out build/paired/peer-litmus.json
-python3.12 -B -m bench.paired_live     # print all trial IDs without spending credits
+python3.12 -B -m bench.paired_live --new-models  # list IDs without spending credits
 ```
 
 The following commands **spend Copilot credits**. Completed trials, including
@@ -400,25 +405,101 @@ model-free inputs; it does not overwrite the public logs.
 
 ```bash
 export STORM_PY=python3.12
-python3.12 -B -m bench.paired_live --live --extension --workers 4
-python3.12 -B -m bench.paired_live --live --workers 4
-uv run --no-project --python 3.12 --with 'psycopg[binary]==3.2.13' python -B - <<'PY'
+python3.12 -B -m bench.paired_live --new-models --live --workers 4
+python3.12 -B - <<'PY'
 from bench import paired_live, scan_compare as scan
-from dataclasses import asdict
 from pathlib import Path
 import json, os, tempfile
 
-base = Path("build/paired").resolve()
+base = Path("build/paired-new").resolve()
 scan.LOGS_DIR = str(base / "scan")
-scan.MODELS = tuple(m for m in scan.MODELS if m[0] in paired_live.MODELS)
+scan.MODELS = (("gpt-6.3-astra", "GPT-6.3 Astra (scan)", 60.0),
+               ("claude-opus-5.6", "Claude Opus 5.6 (scan)", 60.0))
 with tempfile.TemporaryDirectory() as home:
     os.environ["COPILOT_HOME"] = home
     scan.run_live_llm_scans(workers=2)
-rows = scan.run_programmatic_baselines(pg_url=os.environ["PG_URL"])
+rows = paired_live.records(Path("logs/paired/live/program.jsonl"))
 with (base / "program-scans.json").open("x") as stream:
-    json.dump([asdict(r) for r in rows], stream)
+    json.dump(rows, stream)
 PY
-python3.12 -B -m bench.paired_summary --pack build/paired --out build/paired/report
+python3.12 -B -m bench.paired_summary --new-models --pack build/paired-new --out build/paired-new/report
+```
+
+## Five-repository live comparison
+
+The Copilot adaptation takes **all five** two-worker `async_private`
+assignments among the 15 v0.3 Commit0 tasks at
+[`2a639b0`](https://github.com/KaituoZhang/AsynCodeBench/tree/2a639b049f249e79eb2031876bc06a110be9ac3a).
+The unit is a repository task, not a dependency point. The other ten
+tasks assign three or four workers. This is not the official Linux/Docker
+protocol or an official aggregate. The [driver](asyn_live.py) runs on
+macOS with Git, `sandbox-exec`, Python 3.12, `uv` and Copilot CLI 1.0.124.
+The [offline audit](asyn_summary.py) needs no model or task downloads.
+
+Both workers start together from the same source in private Git checkouts.
+Each gets the public statement, role, writable paths and primary test
+targets. Source and test files come from the task SHA, with the pinned
+bootstrap patches for TinyDB and Portalocker. The text-only workspace
+omits binary documentation and the wcwidth README symlink. No reference
+implementation is present. All gates check Python syntax before publication,
+not whether the other worker has already finished. OCC restarts a stale
+transaction within the same session, as on Click. The independent evaluator
+restores the original tests and applies the assigned source files from
+the final `main`. Success requires both publications, no out-of-scope
+edits and a passing upstream suite. A missing stop or an incomplete usage
+receipt is not evidence of an ordinary task failure. A documented worker
+cutoff counts as failure, not a free retry.
+
+Each model and gate has 15 trials (five repositories, three repetitions).
+The two agents share a 900-second deadline and each has a 60-credit CLI
+guard. Four trials can run at once. A soft credit guard can overshoot.
+`--budget` is cumulative for one output directory, including the first
+eight cachetools trials. It reserves 125% of the guards for each batch.
+Do not share a budget across independently launched output directories.
+An interrupted measurement leaves a `.diagnostic` marker for review.
+
+To prepare a clean workspace, run these commands from the repository root.
+The task environments use the Python and package versions in each upstream
+quality record. The driver checks the initial pass, failure, error and skip
+counts before launching any workers.
+
+```bash
+mkdir -p build/asyn-data/repos
+git clone -q https://github.com/KaituoZhang/AsynCodeBench.git build/asyn-data/AsynCodeBench
+git -C build/asyn-data/AsynCodeBench switch --detach 2a639b049f249e79eb2031876bc06a110be9ac3a
+python3.12 -B - <<'PY'
+from pathlib import Path
+from subprocess import check_call
+import json
+from bench.asyn_live import TASKS, MANIFESTS
+
+data = Path("build/asyn-data")
+base = data / "AsynCodeBench" / MANIFESTS
+for name in TASKS:
+    repo = data / "repos" / name
+    sha = json.loads((base / "tasks" / f"commit0_{name}.json").read_bytes())["upstream_version"]
+    check_call(["git", "init", "-q", repo])
+    check_call(["git", "-C", repo, "fetch", "-q", "--depth=1", "--no-tags",
+                f"https://github.com/commit-0/{name}.git", sha])
+    env = data / "py3104" / name
+    record = json.loads((base / "quality" / f"commit0_{name}.json").read_bytes())
+    snapshot = record["evaluation_snapshots"][-2]
+    check_call(["uv", "venv", "--python", snapshot["python_version"], env])
+    packages = [f"{k}=={v}" for k, v in snapshot["dependency_versions"].items()]
+    check_call(["uv", "pip", "install", "--python", env / "bin/python", *packages])
+PY
+python3.12 -B -m bench.asyn_live --data build/asyn-data --out build/asyn-runs
+```
+
+Only the commands with `--live` below spend credits. Set `ASYN_CREDITS`
+to the authorized budget for these five repositories. Keep the same
+output directory to avoid repeating the first eight runs.
+
+```bash
+python3.12 -B -m bench.asyn_live --data build/asyn-data --out build/asyn-runs --task cachetools --rep 1 --live --budget "$ASYN_CREDITS"
+python3.12 -B -m bench.asyn_live --data build/asyn-data --out build/asyn-runs --live --budget "$ASYN_CREDITS"
+python3.12 -B -m bench.asyn_summary --pack build/asyn-runs --out build/asyn-report
+python3.12 -B -m bench.asyn_summary --out build/asyn-report
 ```
 
 ## Common paper replay
