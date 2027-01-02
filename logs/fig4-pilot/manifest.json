@@ -1,0 +1,117 @@
+{
+  "scope": "Separate controlled Paper pilot; not part of the 192-trial cohort",
+  "measurement_commit": "115aaffddf85ced2bd8f12fc7db31170e813ba30",
+  "audit_commit": "6f319fd3a0d34ddcac92fee6a6e3320b2992a2e9",
+  "cli": "GitHub Copilot CLI 1.0.124.",
+  "python": "3.12.13",
+  "system": "Darwin",
+  "machine": "arm64",
+  "storage": "SQLite",
+  "suite": "checks",
+  "models": {
+    "claude-opus-5.6": {
+      "tools_from": "claude-opus-5.5",
+      "tools": [
+        "bash",
+        "read_bash",
+        "stop_bash",
+        "list_bash",
+        "view",
+        "create",
+        "edit",
+        "grep",
+        "glob"
+      ],
+      "context": null
+    },
+    "gpt-6.3-astra": {
+      "tools_from": "gpt-6.2-sol",
+      "tools": [
+        "bash",
+        "read_bash",
+        "stop_bash",
+        "list_bash",
+        "view",
+        "create",
+        "edit",
+        "grep",
+        "glob",
+        "apply_patch",
+        "rg"
+      ],
+      "context": "default"
+    }
+  },
+  "methods": [
+    "mq",
+    "occ",
+    "ctr",
+    "rtxn"
+  ],
+  "replicates": [
+    1,
+    2,
+    3
+  ],
+  "workers_max": 4,
+  "primary_timeout_s": 900,
+  "occ_restart_timeout_s": 900,
+  "max_credits_per_session": 60,
+  "batches": [
+    [
+      "checks/mq/claude-opus-5.6/r1.json",
+      "checks/mq/gpt-6.3-astra/r1.json"
+    ],
+    [
+      "checks/occ/claude-opus-5.6/r1.json",
+      "checks/occ/gpt-6.3-astra/r1.json",
+      "checks/ctr/claude-opus-5.6/r1.json",
+      "checks/ctr/gpt-6.3-astra/r1.json"
+    ],
+    [
+      "checks/rtxn/claude-opus-5.6/r1.json",
+      "checks/rtxn/gpt-6.3-astra/r1.json"
+    ],
+    [
+      "checks/mq/claude-opus-5.6/r2.json",
+      "checks/mq/gpt-6.3-astra/r2.json",
+      "checks/occ/claude-opus-5.6/r2.json",
+      "checks/occ/gpt-6.3-astra/r2.json"
+    ],
+    [
+      "checks/ctr/claude-opus-5.6/r2.json",
+      "checks/ctr/gpt-6.3-astra/r2.json",
+      "checks/rtxn/claude-opus-5.6/r2.json",
+      "checks/rtxn/gpt-6.3-astra/r2.json"
+    ],
+    [
+      "checks/occ/claude-opus-5.6/r3.json",
+      "checks/occ/gpt-6.3-astra/r3.json"
+    ],
+    [
+      "checks/ctr/claude-opus-5.6/r3.json",
+      "checks/ctr/gpt-6.3-astra/r3.json",
+      "checks/rtxn/claude-opus-5.6/r3.json",
+      "checks/rtxn/gpt-6.3-astra/r3.json"
+    ],
+    [
+      "checks/mq/claude-opus-5.6/r3.json",
+      "checks/mq/gpt-6.3-astra/r3.json"
+    ]
+  ],
+  "trials": 24,
+  "sessions": 54,
+  "totalNanoAiu": 742005880000,
+  "measured_sha256": {
+    "bench/paired_live.py": "16c21fca3a872124fbbae35a7a9b45cae59166cc2ee99027f603b6b3edb4e0f9",
+    "bench/equal_gate_live.py": "2232518eaf796c42707e0effeeb3bf0aa57038cbe07a39976041d1172c3b5259",
+    "bench/unbarriered_live.py": "54f48472dc412810b159fea7d1be4d5980535e77e9b008327c0d23d5f50ad077",
+    "pilot/barrier_hook.py": "a22a9b9998f0a5b1eb77d0f3400e2cb169b62cf545f40281ea5cb723b12e4d32",
+    "pilot/cooper.py": "9c16a20d142779c3aadb92036a5b569eb9e0bc7aeb7836905fb51f23dc9ba738",
+    "rtxn/hooks.py": "3eb071b33aa5f9ae041c595b367fd876671c4d10030f461f039237b5de85b280"
+  },
+  "sha256": {
+    "trials.jsonl": "e28eaf1a8f54aca26742c89d83b34bd90721dfb9915b968566cf8fe931eed6c4",
+    "cells.csv": "01f2d316164a7df74ebc260d63085cc90791f7261fbb806809d4e5f05d49cdff"
+  }
+}
