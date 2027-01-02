@@ -14,7 +14,7 @@ import time
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -29,7 +29,12 @@ from pilot.run import cli_version, stop
 from rtxn.gitstore import MAIN_REF, Repo, git
 from rtxn.validator import Validator
 
-MODELS = ("claude-opus-5.5", "gpt-6.2-sol")
+MODELS: tuple[str, ...] = ("claude-opus-5.5", "gpt-6.2-sol")
+NEW_PROFILES = {
+    "claude-opus-5.6": "claude-opus-5.5",
+    "gpt-6.3-astra": "gpt-6.2-sol",
+}
+SESSION_CREDITS = 60
 METHODS = ("git", "mq", "occ", "ctr", "storm", "rtxn")
 MATRIX = {
     "sales": tuple(b for b in METHODS if b != "storm"),
@@ -47,6 +52,27 @@ EXTRA = {
     "free": ("mq", "occ", "ctr", "storm"),
 }
 Row = dict[str, Any]
+
+
+def use_new_models() -> None:
+    """Select the new CLI cohort only in the process running the experiment."""
+    global MODELS
+    MODELS = tuple(NEW_PROFILES)
+    cooper.MODELS = {
+        **cooper.MODELS,
+        **{
+            name: replace(cooper.MODELS[profile], name=name)
+            for name, profile in NEW_PROFILES.items()
+        },
+    }
+
+
+@dataclass(frozen=True)
+class CodeTask:
+    agents: tuple[Agent, Agent]
+    files: dict[str, str]
+    python: Path
+    import_root: str
 
 
 @dataclass(frozen=True)
@@ -139,7 +165,7 @@ def shared_checkout(t: Trial, work: str, checks: str) -> dict[str, str]:
     return {name: ws for name in names}
 
 
-def branches(t: Trial, work: str) -> dict[str, str]:
+def branches(t: Trial, work: str, code: CodeTask | None = None) -> dict[str, str]:
     repo = os.path.join(work, "repo")
     checks = os.path.join(work, "checks")
     if t.suite == "note":
@@ -150,7 +176,9 @@ def branches(t: Trial, work: str) -> dict[str, str]:
         checks = fig1.CHECKS
     else:
         git(["init", "-q", "-b", "main", repo])
-        if t.suite == "click":
+        if code is not None:
+            files = code.files
+        elif t.suite == "click":
             files, checks = cooper_tasks.seed(), cooper_tasks.ACCEPTANCE
         else:
             files = free._seed_files()
@@ -161,7 +189,7 @@ def branches(t: Trial, work: str) -> dict[str, str]:
         git(["commit", "-qm", "seed"], cwd=repo)
     role = "mq" if t.method == "mq" else "ci"
     dirs = {}
-    for a in agents(t):
+    for a in code.agents if code is not None else agents(t):
         cwd = os.path.join(work, a.name)
         git(["clone", "-q", "--shared", repo, cwd])
         git(["switch", "-qc", f"agent-{a.name}"], cwd=cwd)
@@ -230,9 +258,17 @@ def prepare(t: Trial, work: str) -> dict[str, str]:
 
 
 def launch(
-    t: Trial, root: Path, a: Any, tag: str, cwd: str, stack: ExitStack
+    t: Trial,
+    root: Path,
+    a: Any,
+    tag: str,
+    cwd: str,
+    stack: ExitStack,
+    code: CodeTask | None = None,
 ) -> subprocess.Popen:
-    limit = cooper.MODELS[t.model].max_credits if t.suite == "click" else 60.0
+    limit = (
+        cooper.MODELS[t.model].max_credits if t.suite == "click" else SESSION_CREDITS
+    )
     if tag == "B2":
         spent = json.loads((root / "B-usage.json").read_bytes())["totalNanoAiu"]
         limit = int((limit * 1e9 - spent) / 1e9)
@@ -258,6 +294,18 @@ def launch(
     home.mkdir()
     # Hooks read the benchmark modules and coordinate through this trial's private store.
     paths = {"readonlyPaths": [gate.ROOT], "readwritePaths": [str(root)]}
+    if code is not None:
+        venv = code.python.parent.parent
+        paths["readonlyPaths"].extend(
+            [str(venv), str(code.python.resolve().parents[1])]
+        )
+        env.update(
+            VIRTUAL_ENV=str(venv),
+            PATH=str(code.python.parent) + os.pathsep + env["PATH"],
+            PYTHONPATH=str(Path(cwd) / code.import_root),
+            PYTHONDONTWRITEBYTECODE="1",
+            TMPDIR=str(root),
+        )
     if t.method == "storm":
         paths["readonlyPaths"].extend([storm_live.STORM_SYNC, storm_live.OH_EDITOR])
     if t.suite == "click":
@@ -450,17 +498,19 @@ def require_trace(t: Trial, data: Row) -> None:
     check_retry(t, data)
 
 
-def sessions(t: Trial, root: Path, dirs: dict[str, str]) -> Row:
-    tasks = {a.name: a for a in agents(t)}
+def sessions(
+    t: Trial, root: Path, dirs: dict[str, str], code: CodeTask | None = None
+) -> Row:
+    tasks = {a.name: a for a in (code.agents if code is not None else agents(t))}
     marks = root / "barrier"
     start = time.monotonic()
     procs: dict[str, subprocess.Popen] = {}
-    order = []
+    order: list[str] = []
     with ExitStack() as stack:
         try:
             for name, a in tasks.items():
                 if not t.barrier or name != "A":
-                    procs[name] = launch(t, root, a, name, dirs[name], stack)
+                    procs[name] = launch(t, root, a, name, dirs[name], stack, code)
             while len(order) < len(tasks):
                 if time.monotonic() - start > t.timeout:
                     raise TimeoutError(str(t.path))
@@ -680,7 +730,8 @@ def run(t: Trial, output: Path) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--live", action="store_true", help="spends Copilot credits")
-    parser.add_argument("--out", type=Path, default=Path("build/paired/live"))
+    parser.add_argument("--new-models", action="store_true", help="Opus 5.6 and Astra")
+    parser.add_argument("--out", type=Path)
     parser.add_argument("--only", help="comma-separated suite:method pairs")
     parser.add_argument("--rep", type=int, choices=(1, 2, 3))
     parser.add_argument(
@@ -688,6 +739,12 @@ def main() -> None:
     )
     parser.add_argument("--workers", type=int, default=2)
     args = parser.parse_args()
+    if args.new_models:
+        use_new_models()
+    if args.out is None:
+        args.out = Path(
+            "build/paired-new/live" if args.new_models else "build/paired/live"
+        )
     selected = args.only.split(",") if args.only else []
     trials = [
         t

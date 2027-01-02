@@ -573,8 +573,13 @@ def main() -> None:
     parser.add_argument(
         "--pack", type=Path, help="new measurements: live/, scan/, program-scans.json"
     )
-    parser.add_argument("--out", type=Path, default=BASE / "live")
+    parser.add_argument("--new-models", action="store_true", help="Opus 5.6 and Astra")
+    parser.add_argument("--out", type=Path)
     args = parser.parse_args()
+    if args.new_models:
+        live.use_new_models()
+    if args.out is None:
+        args.out = BASE / ("live-new" if args.new_models else "live")
     audit_direct()
     audit_tlc()
     if args.pack:
