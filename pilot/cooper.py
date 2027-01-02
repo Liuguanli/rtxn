@@ -356,13 +356,14 @@ def copilot_argv(agent: tasks.Agent, work: str, args: argparse.Namespace,
     def out(suffix: str) -> str:
         return os.path.join(work, f"{agent.name}-{suffix}")
     mcp = (["--additional-mcp-config", "@" + out("mcp.json")] if cell == STORM else [])
+    credits = [] if args.max_credits is None else ["--max-ai-credits", f"{args.max_credits:g}"]
     argv = ["copilot", "-p", agent.prompt, "--model", model.name, *mcp,
             "--available-tools", *cell_tools(model, cell), "--allow-all-tools",
             "--disable-builtin-mcps",
             "--no-custom-instructions", "--no-ask-user", "--no-auto-update",
             "--trust-folder", "--output-format", "json",
             "--usage-output-file", out("usage.json"), "--share", out("session.md"),
-            "--max-ai-credits", f"{args.max_credits:g}", "--sync-session=off",
+            *credits, "--sync-session=off",
             "--log-dir", out("cli-logs")]
     return argv + (["--context", model.context] if model.context else [])
 

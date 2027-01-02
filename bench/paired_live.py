@@ -265,11 +265,13 @@ def launch(
     cwd: str,
     stack: ExitStack,
     code: CodeTask | None = None,
+    *,
+    session_credits: int | None = SESSION_CREDITS,
 ) -> subprocess.Popen:
     limit = (
-        cooper.MODELS[t.model].max_credits if t.suite == "click" else SESSION_CREDITS
+        cooper.MODELS[t.model].max_credits if t.suite == "click" else session_credits
     )
-    if tag == "B2":
+    if tag == "B2" and limit is not None:
         spent = json.loads((root / "B-usage.json").read_bytes())["totalNanoAiu"]
         limit = int((limit * 1e9 - spent) / 1e9)
     args = argparse.Namespace(model=t.model, max_credits=limit)
