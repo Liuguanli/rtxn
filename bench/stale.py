@@ -291,16 +291,22 @@ def grade(
                 PROTECTION,
                 *cmd,
             ]
+        env = {"HOME": str(root), "TMPDIR": str(root), "PATH": os.defpath}
+        if "SystemRoot" in os.environ:
+            env["SystemRoot"] = os.environ["SystemRoot"]
         result = subprocess.run(
             cmd,
             cwd=root,
-            env={"HOME": str(root), "TMPDIR": str(root), "PATH": os.defpath},
+            env=env,
             capture_output=True,
             text=True,
             timeout=30,
             check=False,
         )
-        if "Ran 1 test" not in result.stderr:
+        if (
+            "Ran 1 test" not in result.stderr
+            or "Failed to import test module:" in result.stderr
+        ):
             raise ValueError(f"no test verdict: {result.stderr[-200:]}")
         reason = next(
             (
